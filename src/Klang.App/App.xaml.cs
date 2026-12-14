@@ -301,16 +301,16 @@ public partial class App : Application
             overlay.SetState(OperationState.Recording);
             overlay.AddLevel(.5f);
             await Task.Delay(240);
-            VerifyAndSaveOverlay("pill-listening.png",152,56,"Hört zu");
+            VerifyAndSaveOverlay("pill-listening.png",152,56,"");
             overlay.ShowLivePreview("A locally recorded phrase preview.");
             await Task.Delay(120);
-            var livePreviewVisible=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-152)<1&&Math.Abs(overlay.ActualHeight-56)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption=="Hört zu";
-            VerifyAndSaveOverlay("full-pill-live-preview.png",152,56,"Hört zu");
+            var livePreviewVisible=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-152)<1&&Math.Abs(overlay.ActualHeight-56)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption.Length==0;
+            VerifyAndSaveOverlay("full-pill-live-preview.png",152,56,"");
             overlay.ShowLivePreview(null);
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             overlay.SetState(OperationState.Transcribing);
             await Task.Delay(240);
-            VerifyAndSaveOverlay("pill-processing.png",152,56,"Wird transkribiert…","Lokal auf diesem PC");
+            VerifyAndSaveOverlay("pill-processing.png",152,56,"");
             overlay.ShowPreparing();await Task.Delay(200);
             VerifyAndSaveOverlay("full-pill-idle.png",152,56,"Wird vorbereitet","Auf diesem PC");
             if(e.Args.Contains("--smoke-microphone"))
@@ -356,7 +356,7 @@ public partial class App : Application
             overlay.SetState(OperationState.Recording);
             await Task.Delay(300);
             overlay.UpdateLayout();
-            var recordingRestored=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-152)<1&&Math.Abs(overlay.ActualHeight-56)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption=="Hört zu";
+            var recordingRestored=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-152)<1&&Math.Abs(overlay.ActualHeight-56)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption.Length==0;
             overlay.SetState(OperationState.Idle);
             overlay.ShowNotice("Preview: test error details remain accessible. No dictation was attempted.",true);
             await Task.Delay(220);

@@ -18,8 +18,8 @@ public sealed class OverlayTests
     [Fact]
     public void OverlayWindowLeavesASafeZoneAroundThePill()
     {
-        Assert.True(RecordingOverlay.SafeWidth > RecordingOverlay.ActiveWidth + 20);
-        Assert.True(RecordingOverlay.SafeHeight > RecordingOverlay.ActiveHeight + 16);
+        Assert.True(RecordingOverlay.SafeWidth >= RecordingOverlay.ActiveWidth + 16);
+        Assert.True(RecordingOverlay.SafeHeight >= RecordingOverlay.ActiveHeight + 20);
         Assert.True(RecordingOverlay.IdleWidth < RecordingOverlay.ActiveWidth / 3);
         Assert.True(RecordingOverlay.ErrorWidth <= RecordingOverlay.SafeWidth);
     }

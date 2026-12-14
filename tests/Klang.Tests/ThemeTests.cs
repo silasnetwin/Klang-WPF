@@ -333,7 +333,7 @@ public class ThemeTests
                     var overlayRoot=Assert.IsType<Grid>(overlay.Content);
                     var pillHost=Assert.IsType<Grid>(overlayRoot.Children[0]);
                     var pill=Assert.IsType<Border>(pillHost.Children[0]);
-                    Assert.Equal(new CornerRadius(15), pill.CornerRadius);
+                    Assert.Equal(new CornerRadius(18), pill.CornerRadius);
                     CaptureOverlayArtifact("preparing");
                     pill.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.1,.2,TimeSpan.FromSeconds(5)));
                     Thread.Sleep(30);DrainDispatcher();overlay.UpdateLayout();
@@ -345,9 +345,10 @@ public class ThemeTests
                     overlay.UpdateLayout();
                     Assert.Equal(152,overlay.Width);
                     Assert.Equal(152,overlay.ActualWidth);
-                    // compact widget has no action column
-                    Assert.Equal("Hört zu",overlay.StatusCaption);
-                    AssertStatusFits();
+                    // The active pill is icon + waveform + stop square, without status text.
+                    Assert.Equal("",overlay.StatusCaption);
+                    var stopButton=Descendants(overlay).OfType<Button>().Single(button=>AutomationProperties.GetName(button)=="Aufnahme stoppen");
+                    Assert.True(stopButton.IsEnabled);
                     
                     
                     var recordingMenu=Assert.IsType<ContextMenu>(overlay.CreateOverlayContextMenu());
@@ -367,15 +368,15 @@ public class ThemeTests
                     Assert.Equal(152,overlay.Width);
                     overlay.SetState(OperationState.Transcribing);
                     overlay.UpdateLayout();
-                    Assert.Equal("Wird transkribiert…",overlay.StatusCaption);
-                    Assert.Equal("Lokal auf diesem PC",overlay.StatusDetail);
+                    Assert.Equal("",overlay.StatusCaption);
+                    Assert.False(stopButton.IsEnabled);
                     
                     // compact widget has no action column
                     CaptureOverlayArtifact("processing");
                     overlay.SetState(OperationState.Enhancing);overlay.UpdateLayout();
-                    Assert.Equal("Text wird verbessert…",overlay.StatusCaption);
+                    Assert.Equal("",overlay.StatusCaption);
                     overlay.SetState(OperationState.Inserting);overlay.UpdateLayout();
-                    Assert.Equal("Wird eingefügt…",overlay.StatusCaption);
+                    Assert.Equal("",overlay.StatusCaption);
                     overlay.SetState(OperationState.Cancelled);overlay.UpdateLayout();
                     Assert.Equal("Abgebrochen",overlay.StatusCaption);
                     overlay.SetState(OperationState.Transcribing);
