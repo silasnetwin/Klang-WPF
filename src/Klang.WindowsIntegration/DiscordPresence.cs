@@ -24,7 +24,7 @@ public sealed record DiscordActivity(
 /// </summary>
 public sealed class DiscordPresence : IDisposable
 {
-    public const string DiscordApplicationId = "DEINE_APPLICATION_ID";
+    public const string DiscordApplicationId = "1502095434900574291";
     private const int MaxFrameBytes = 1024 * 1024;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(15);
 
@@ -40,6 +40,17 @@ public sealed class DiscordPresence : IDisposable
     private volatile bool disposed;
     private NamedPipeClientStream? pipe;
     private volatile bool pipeClosed;
+    private volatile string status = "Bereit";
+
+    /// <summary>A short, user-readable connection state for the settings page.</summary>
+    public string Status => status;
+    public event Action<string>? StatusChanged;
+    private void SetStatus(string value)
+    {
+        if (status == value) return;
+        status = value;
+        try { StatusChanged?.Invoke(value); } catch { }
+    }
 
     public DiscordPresence()
     {
@@ -62,6 +73,9 @@ public sealed class DiscordPresence : IDisposable
                 : settings.DiscordApplicationId.Trim();
             desired = enabled ? ActivityFor(state, speechModelName) : null;
             version++;
+            if (!enabled) SetStatus("Rich Presence aus");
+            else if (!IsUsableApplicationId(applicationId)) SetStatus("Application ID fehlt");
+            else if (status is "Rich Presence aus" or "Application ID fehlt") SetStatus("Verbinde…");
         }
         wake.Set();
     }
@@ -137,12 +151,14 @@ public sealed class DiscordPresence : IDisposable
                 connection = Connect();
                 if (connection is null)
                 {
+                    SetStatus("Discord nicht erreichbar");
                     if (wake.Wait(RetryDelay)) wake.Reset();
                     continue;
                 }
                 pipeClosed = false;
                 lock (gate) pipe = connection;
                 WriteFrame(connection, 0, JsonSerializer.Serialize(new Dictionary<string, object?> { ["v"] = 1, ["client_id"] = appId }));
+                SetStatus("Verbinde…");
                 var reader = new Thread(() => ReadLoop(connection)) { IsBackground = true, Name = "Klang Discord Rich Presence reader" };
                 reader.Start();
 
@@ -206,8 +222,16 @@ public sealed class DiscordPresence : IDisposable
                 var frame = ReadFrame(connection);
                 if (frame is null) break;
                 if (frame.Value.Opcode == 3) WriteFrame(connection, 4, frame.Value.Json); // ping -> pong
-                else if (frame.Value.Opcode == 2) break; // Discord closes the connection
-                else if (frame.Value.Opcode == 1 && IsErrorFrame(frame.Value.Json)) break;
+                else if (frame.Value.Opcode == 2)
+                {
+                    SetStatus(frame.Value.Json.Contains("Invalid Client ID", StringComparison.OrdinalIgnoreCase) ? "Application ID ungültig" : "Discord getrennt");
+                    break;
+                }
+                else if (frame.Value.Opcode == 1)
+                {
+                    if (IsErrorFrame(frame.Value.Json)) { SetStatus("Application ID ungültig"); break; }
+                    if (frame.Value.Json.Contains("\"evt\":\"READY\"", StringComparison.Ordinal)) SetStatus("Verbunden");
+                }
             }
         }
         catch
@@ -216,6 +240,7 @@ public sealed class DiscordPresence : IDisposable
         }
         finally
         {
+            if (status == "Verbunden") SetStatus("Discord getrennt");
             pipeClosed = true;
             wake.Set();
         }

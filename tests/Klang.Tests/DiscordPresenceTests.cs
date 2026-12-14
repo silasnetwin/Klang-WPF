@@ -58,10 +58,11 @@ public sealed class DiscordPresenceTests
     }
 
     [Fact]
-    public void PlaceholderApplicationIdNeverConnects()
+    public void ApplicationIdValidationAcceptsTheConfiguredId()
     {
-        Assert.False(DiscordPresence.IsUsableApplicationId(DiscordPresence.DiscordApplicationId));
+        Assert.False(DiscordPresence.IsUsableApplicationId("DEINE_APPLICATION_ID"));
         Assert.False(DiscordPresence.IsUsableApplicationId(""));
+        Assert.True(DiscordPresence.IsUsableApplicationId(DiscordPresence.DiscordApplicationId));
         Assert.True(DiscordPresence.IsUsableApplicationId("123456789012345678"));
     }
 
@@ -70,6 +71,6 @@ public sealed class DiscordPresenceTests
     {
         var settings = new AppSettings();
         Assert.True(settings.DiscordRichPresence);
-        Assert.Equal("", settings.DiscordApplicationId);
+        Assert.Equal(DiscordPresence.DiscordApplicationId, settings.DiscordApplicationId);
     }
 }

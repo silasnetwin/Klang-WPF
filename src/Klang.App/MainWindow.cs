@@ -693,6 +693,8 @@ public sealed partial class MainWindow : ThemedWindow
             c.Settings.DiscordApplicationId=value;
             c.ApplyDiscordPresence();
         };
+        var discordStatus=Ui.Text("",12,true);
+        discordStatus.SetBinding(TextBlock.TextProperty,new Binding(nameof(AppController.DiscordStatus)));
 
         var dayItems = new System.Collections.Generic.List<string> { "—" };
         for (int i = 1; i <= 31; i++) dayItems.Add(i.ToString());
@@ -713,7 +715,8 @@ public sealed partial class MainWindow : ThemedWindow
             Ui.CompactSettingRow("Automatic update checks","Optional GitHub release discovery. Never downloads or installs automatically.",updates),Ui.Button("Update Center",()=>Navigate("Updates"))),
             Ui.CompactCard(Ui.Text("Discord Rich Presence",18),
                 Ui.CompactSettingRow("Discord Rich Presence anzeigen","Teilt nur den Diktat-Status und den Modellnamen mit Discord. Niemals Transkripte, Wörter oder Ziel-Apps.",discord),
-                Ui.CompactSettingRow("Application ID (optional)","Leer lassen für die eingebaute Klang-ID. Wird beim Verlassen des Feldes übernommen.",discordId)),
+                Ui.CompactSettingRow("Application ID (optional)","Leer lassen für die eingebaute Klang-ID. Wird beim Verlassen des Feldes übernommen.",discordId),
+                discordStatus),
             Ui.CompactCard(Ui.Text("Persönliche Extras",18),
                 Ui.CompactSettingRow("Geburtstag (optional)","Nur für ein kleines Überraschungs-Icon am Taskleisten-Widget. Wird nirgends sonst angezeigt.", birthdayRow),
                 Ui.Row(Ui.Button("Intro erneut starten",()=>{ c.Settings.Onboarded=false; welcomeStep=0; Navigate("Welcome"); }))));
