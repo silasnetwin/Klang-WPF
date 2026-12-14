@@ -77,7 +77,7 @@ public partial class App : Application
         var registry = new ServiceCollection();
         registry.AddSingleton(new SettingsStore()); registry.AddSingleton(p => p.GetRequiredService<SettingsStore>().Load());
         registry.AddSingleton(new HistoryRepository()); registry.AddSingleton(new ModelManager());
-        registry.AddSingleton<AudioCaptureService>(); registry.AddSingleton<AudioDucker>(); registry.AddSingleton<ClipboardService>(); registry.AddSingleton<TextInsertionService>(); registry.AddSingleton<GlobalHotkeyService>();
+        registry.AddSingleton<AudioCaptureService>(); registry.AddSingleton<AudioDucker>(); registry.AddSingleton<ClipboardService>(); registry.AddSingleton<TextInsertionService>(); registry.AddSingleton<GlobalHotkeyService>(); registry.AddSingleton<DiscordPresence>();
         registry.AddSingleton<WhisperEngine>(); registry.AddSingleton<ParakeetEngine>(); registry.AddSingleton<QwenEngine>(); registry.AddSingleton<ITranscriptionEngine, TranscriptionEngineRouter>(); registry.AddSingleton<IEnhancementEngine, LocalEnhancementEngine>(); registry.AddSingleton<AppController>();
         services = registry.BuildServiceProvider(); controller = services.GetRequiredService<AppController>();
 #if KLANG_DEVELOPMENT

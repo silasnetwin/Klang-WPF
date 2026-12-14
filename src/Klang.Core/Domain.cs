@@ -183,6 +183,10 @@ public sealed class AppSettings
     public bool LaunchAtLogin { get; set; } = true;
     public bool AutomaticUpdates { get; set; } = true;
     public bool GithubUpdateChecks {get;set;}
+    /// <summary>Shares only the dictation state and model name with Discord. On by default.</summary>
+    public bool DiscordRichPresence { get; set; } = true;
+    /// <summary>Optional Discord application id; empty uses the built-in Klang id.</summary>
+    public string DiscordApplicationId { get; set; } = "";
     public string ReleaseChannel {get;set;}="development";
     public bool DebugLogging { get; set; }
     public double OverlayLeft { get; set; } = -1;

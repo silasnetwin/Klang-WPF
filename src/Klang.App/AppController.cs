@@ -29,6 +29,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private readonly TextInsertionService insertion;
     private readonly GlobalHotkeyService hotkeys;
     private readonly AudioDucker ducker;
+    private readonly DiscordPresence? discordPresence;
     private readonly FeedbackSounds feedback = new();
     public OperationMachine Machine { get; } = new();
     private HardwareProfile? hardware;
@@ -182,10 +183,10 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public string LivePreview { get => livePreview; private set { livePreview=value; Changed(); } }
     private CancellationTokenSource? previewCts;
     public event PropertyChangedEventHandler? PropertyChanged;
-    public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, ClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null,NoteRepository? notes=null)
+    public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, ClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null,NoteRepository? notes=null,DiscordPresence? discordPresence=null)
     {
         localGrammar=grammar??new LocalGrammarService();
-        Settings = settings; SettingsStore = settingsStore; History = history; Notes=notes??new NoteRepository();Models = models; Audio = audio; Speech = speech; Enhancement = enhancement; Clipboard = clipboard; this.insertion = insertion; this.hotkeys = hotkeys; this.ducker = ducker;
+        Settings = settings; SettingsStore = settingsStore; History = history; Notes=notes??new NoteRepository();Models = models; Audio = audio; Speech = speech; Enhancement = enhancement; Clipboard = clipboard; this.insertion = insertion; this.hotkeys = hotkeys; this.ducker = ducker; this.discordPresence = discordPresence;
         hotkeys.ExpandTypedSnippet = snippet =>
         {
             try { return TextProcessing.ExpandSnippet(snippet, DateTime.Now, Clipboard.Text); }
@@ -194,7 +195,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         hotkeys.TypedExpansionBlocked = () => Paused || shuttingDown;
         idleSignal.TrySetResult();
         startupSignal.TrySetResult();
-        Machine.Changed += state => { if(state==OperationState.Idle)idleSignal.TrySetResult();else if(idleSignal.Task.IsCompleted)idleSignal=new(TaskCreationOptions.RunContinuationsAsynchronously); Changed(nameof(Busy)); overlay?.SetState(state); };
+        Machine.Changed += state => { if(state==OperationState.Idle)idleSignal.TrySetResult();else if(idleSignal.Task.IsCompleted)idleSignal=new(TaskCreationOptions.RunContinuationsAsynchronously); Changed(nameof(Busy)); overlay?.SetState(state); ApplyDiscordPresence(state); };
         Audio.Level += QueueLevel;
         Audio.Faulted += message => Application.Current.Dispatcher.BeginInvoke(() => { Notify(message); if (Machine.State == OperationState.Recording) ToggleDictation(); });
         if (speech is WhisperEngine whisper)
@@ -202,6 +203,15 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         else if (speech is TranscriptionEngineRouter router)
             router.BackendNotice += BackendFallback;
         ApplyEngineSettings();
+        ApplyDiscordPresence(Machine.State);
+    }
+    /// <summary>Re-applies the Discord Rich Presence after the user changes its settings.</summary>
+    public void ApplyDiscordPresence() => ApplyDiscordPresence(Machine.State);
+    private void ApplyDiscordPresence(OperationState state)
+    {
+        if (discordPresence is null) return;
+        try { discordPresence.Apply(Settings, state, SpeechModelName); }
+        catch (Exception error) { SafeLog.Write("DiscordPresence", error); }
     }
     private void BackendFallback(string message)
     {
@@ -837,7 +847,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         var result = new { trayCreated, settingsOpened, modelCount = Models.Catalog.Count, microphoneCount = Audio.Microphones().Count, settingsValid = true, state = Machine.State.ToString(), pagesRendered = pagesRendered ?? [], pagesFailed = pagesFailed ?? [] };
         Settings.Validate(); return File.WriteAllTextAsync(Path.Combine(Brand.DataRoot, "smoke-test.json"), System.Text.Json.JsonSerializer.Serialize(result));
     }
-    public void Dispose() { operation?.Cancel(); preparation?.Cancel(); localGrammar.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
+    public void Dispose() { operation?.Cancel(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
     public async Task StopSafelyAsync() { shuttingDown=true;preparation?.Cancel();operation?.Cancel();await startupSignal.Task;Cancel();await idleSignal.Task;await preparationTask;await Audio.StopAsync();await Task.Run(()=>Speech.UnloadAsync(CancellationToken.None));ducker.Dispose();feedback.Dispose(); }
     public Task PrepareQualityAsync() => preparationTask=PrepareQualityCoreAsync();
     private async Task PrepareQualityCoreAsync()

@@ -692,6 +692,17 @@ public sealed partial class MainWindow : ThemedWindow
         var appearance=Ui.Choice(new[]{"System","Light","Dark"},c.Settings.Theme,x=> { c.Settings.Theme=x; Theme.Apply(x); });
         var startup=Ui.Check("",c.Settings.LaunchAtLogin,x=>c.Settings.LaunchAtLogin=x);
         var updates=Ui.Check("",c.Settings.GithubUpdateChecks,x=>{c.Settings.GithubUpdateChecks=x;c.SaveDesktopPreferences();});
+        var discord=Ui.Check("",c.Settings.DiscordRichPresence,x=>{c.Settings.DiscordRichPresence=x;c.ApplyDiscordPresence();});
+        var discordId=Ui.Input(c.Settings.DiscordApplicationId);
+        discordId.Width=180;
+        discordId.ToolTip="Numerische Application ID aus dem Discord Developer Portal. Leer lassen für die eingebaute Klang-ID.";
+        discordId.LostKeyboardFocus+=(_,_)=>
+        {
+            var value=discordId.Text.Trim();
+            if(value==c.Settings.DiscordApplicationId)return;
+            c.Settings.DiscordApplicationId=value;
+            c.ApplyDiscordPresence();
+        };
 
         var dayItems = new System.Collections.Generic.List<string> { "—" };
         for (int i = 1; i <= 31; i++) dayItems.Add(i.ToString());
@@ -710,6 +721,9 @@ public sealed partial class MainWindow : ThemedWindow
             Ui.CompactSettingRow("Keep window on top","For this window session.",Ui.Check("",Topmost,x=>Topmost=x)),
             Ui.CompactSettingRow("Start with Windows","Keep Klang available from the tray.",startup),
             Ui.CompactSettingRow("Automatic update checks","Optional GitHub release discovery. Never downloads or installs automatically.",updates),Ui.Button("Update Center",()=>Navigate("Updates"))),
+            Ui.CompactCard(Ui.Text("Discord Rich Presence",18),
+                Ui.CompactSettingRow("Discord Rich Presence anzeigen","Teilt nur den Diktat-Status und den Modellnamen mit Discord. Niemals Transkripte, Wörter oder Ziel-Apps.",discord),
+                Ui.CompactSettingRow("Application ID (optional)","Leer lassen für die eingebaute Klang-ID. Wird beim Verlassen des Feldes übernommen.",discordId)),
             Ui.CompactCard(Ui.Text("Persönliche Extras",18),
                 Ui.CompactSettingRow("Geburtstag (optional)","Nur für ein kleines Überraschungs-Icon am Taskleisten-Widget. Wird nirgends sonst angezeigt.", birthdayRow),
                 Ui.Row(Ui.Button("Intro erneut starten",()=>{ c.Settings.Onboarded=false; welcomeStep=0; Navigate("Welcome"); }))));
