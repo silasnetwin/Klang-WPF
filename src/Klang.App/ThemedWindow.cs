@@ -11,14 +11,28 @@ public class ThemedWindow : Window
             mascotIconUri,
             System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
             System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
-        // The ICO is ordered from 16px to 256px. BitmapImage without an explicit
-        // frame selection can use the first (16px) frame for the HWND taskbar icon.
-        // Give WPF the largest real frame so Windows can downscale it for the shell.
-        var taskbarIcon = mascotIcon.Frames.OrderByDescending(frame => frame.PixelWidth).First();
+        // The ICO carries dedicated frames from 16px to 256px. Pick a frame that is at
+        // least twice the logical small-icon size so a high-DPI taskbar gets a crisp
+        // downscale instead of a blown-up 16px image.
+        var frames = mascotIcon.Frames.Cast<System.Windows.Media.Imaging.BitmapFrame>().Where(frame => frame.PixelWidth > 0).ToArray();
+        var wanted = SmallIconTargetPixels();
+        var taskbarIcon = frames.Where(frame => frame.PixelWidth >= wanted).OrderBy(frame => frame.PixelWidth).FirstOrDefault()
+            ?? frames.OrderByDescending(frame => frame.PixelWidth).First();
         taskbarIcon.Freeze();
         Icon = taskbarIcon;
         SetResourceReference(StyleProperty,"AppWindow");
         SourceInitialized+=(_,_)=>Theme.ApplyWindow(this);
+    }
+    [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetDpiForSystem();
+    /// <summary>The ICO frame that stays sharp at the current system DPI (32/48/64 px).</summary>
+    private static int SmallIconTargetPixels()
+    {
+        try
+        {
+            var dpi = GetDpiForSystem() / 96.0;
+            return Math.Max(32, (int)Math.Round(32 * dpi));
+        }
+        catch { return 48; }
     }
 
     /// <summary>
