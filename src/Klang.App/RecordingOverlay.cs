@@ -11,7 +11,9 @@ public sealed class RecordingOverlay : ThemedWindow
 {
     // The window is a transparent safe zone around the pill. The soft shadow and the
     // seasonal hat must never touch the window edge.
-    internal const double SafeWidth=152, SafeHeight=56;
+    /// <summary>Overall pill scale. The window grows with the content so nothing is clipped.</summary>
+    internal const double PillScale=1.5;
+    internal const double SafeWidth=152*PillScale, SafeHeight=56*PillScale;
     internal const double IdleWidth=30, IdleHeight=6;
     internal const double ActiveWidth=136, ActiveHeight=36;
     internal const double ErrorWidth=140, ErrorHeight=36;
@@ -32,7 +34,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly DispatcherTimer timer;
     private readonly DispatcherTimer dismiss;
     private readonly DispatcherTimer anchorTimer;
-    private readonly ContentControl decorHost=new(){IsHitTestVisible=false,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,-10,-4,0)};
+    private readonly ContentControl decorHost=new(){IsHitTestVisible=false,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,-6,0,0)};
     private string decorKey="";
     private string lastTimerText="";
     private DateTime lastToggle=DateTime.MinValue;
@@ -96,7 +98,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(3),Padding=new Thickness(0),Child=compact,BorderThickness=new Thickness(1),Background=new SolidColorBrush(Color.FromRgb(0x16,0x16,0x18)),BorderBrush=new SolidColorBrush(Color.FromRgb(0x2A,0x2A,0x2E)),SnapsToDevicePixels=true,Opacity=0,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
         compact.Opacity=0;
         RenderOptions.SetEdgeMode(pill, EdgeMode.Unspecified);
-        var pillHost=new Grid{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        var pillHost=new Grid{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,LayoutTransform=new ScaleTransform(PillScale,PillScale)};
         pillHost.Children.Add(pill);
         pillHost.Children.Add(decorHost);
         var root=new Grid{ClipToBounds=false,SnapsToDevicePixels=true};
@@ -382,7 +384,7 @@ public sealed class RecordingOverlay : ThemedWindow
         Width=SafeWidth;Height=SafeHeight;
         pill.Margin=new Thickness(0);
         pill.Background=new SolidColorBrush(Color.FromRgb(0x16,0x16,0x18));pill.BorderBrush=new SolidColorBrush(Color.FromRgb(0x2A,0x2A,0x2E));pill.BorderThickness=new Thickness(1);
-        pill.Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=Colors.Black,BlurRadius=10,ShadowDepth=1,Direction=270,Opacity=.35};
+        pill.Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=Colors.Black,BlurRadius=7,ShadowDepth=1,Direction=270,Opacity=.35};
         waveform.Width=76;waveform.Height=22;
         waveform.Visibility=Visibility.Visible;
         statusIcon.Visibility=Visibility.Visible;
@@ -537,7 +539,7 @@ public sealed class RecordingOverlay : ThemedWindow
         canvas.Children.Add(pom);
         var g = new TransformGroup();
         g.Children.Add(new ScaleTransform(0.8, 0.8));
-        g.Children.Add(new RotateTransform(-14, 20, 10));
+        g.Children.Add(new RotateTransform(18, 20, 10));
         canvas.RenderTransform = g;
         canvas.Width = 28; canvas.Height = 20;
         return new Viewbox { Child = canvas, Width = 24, Height = 18, Stretch = Stretch.Uniform };
