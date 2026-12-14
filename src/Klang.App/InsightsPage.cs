@@ -78,8 +78,8 @@ public sealed partial class MainWindow
         Metric(secondaryMetrics,"Aufnahmezeit",seconds>0?FormatLongDuration(seconds):"—",avgSeconds>0?$"Durchschnitt {FormatShortDuration(avgSeconds)} pro Diktat":"Aufnahmedauer nicht verfügbar");
         Metric(primaryMetrics,"Diktate",count.ToString("N0",CultureInfo.CurrentCulture),"Erfolgreich eingefügt; Meetings und Dateien ausgenommen");
         Metric(primaryMetrics,"Durchschnittliche Diktatlänge",avgWords.ToString("N1",CultureInfo.CurrentCulture)+" Wörter","Durchschnittlich eingefügte Wörter pro Diktat");
-        Metric(secondaryMetrics,"Aktuelle Serie",$"{streaks.Current:N0} days","Aufeinanderfolgende Diktat-Tage bis heute oder gestern");
-        Metric(secondaryMetrics,"Längste Serie",$"{streaks.Longest:N0} days","Längste zusammenhängende Serie in den gespeicherten Daten");
+        Metric(secondaryMetrics,"Aktuelle Serie",$"{streaks.Current:N0} Tage","Aufeinanderfolgende Diktat-Tage bis heute oder gestern");
+        Metric(secondaryMetrics,"Längste Serie",$"{streaks.Longest:N0} Tage","Längste zusammenhängende Serie in den gespeicherten Daten");
         Metric(secondaryMetrics,"Aktivste Stunde",hourlyTotals.Length==0?"Nicht verfügbar":$"{activeHour.Hour:00}:00–{(activeHour.Hour+1)%24:00}:00",
             hourlyTotals.Length==0?"Ältere Aktivität enthält keine Stunden-Daten":$"Basierend auf {hourCoverage:N0} Diktaten mit erfasster Stunde; ältere Daten können fehlen");
         void ConfigureMetrics(UniformGrid grid,int wideColumns)
@@ -127,7 +127,7 @@ public sealed partial class MainWindow
             }).ToArray();
             var chart=BuildActivityChart(buckets);
             var savedDays=Enumerable.Range(0,days).Select(offset=>first.AddDays(offset)).Where(dailyByDate.ContainsKey).Select(day=>dailyByDate[day]).ToArray();
-            activitySummary.Text=$"{savedDays.Sum(day=>day.Words):N0} words · {savedDays.Sum(day=>day.Dictations):N0} dictations · {savedDays.Length} days with saved activity";
+            activitySummary.Text=$"{savedDays.Sum(day=>day.Words):N0} Wörter · {savedDays.Sum(day=>day.Dictations):N0} Diktate · {savedDays.Length} Tage mit gespeicherter Aktivität";
             activityChartHost.Content=chart;
         }
         period.SelectionChanged+=(_,_)=>RefreshActivity();
@@ -151,7 +151,7 @@ public sealed partial class MainWindow
             Ui.Text("Details",18),
             secondaryMetrics,
             heatmapCard,
-            Ui.Card(Ui.Text("Daten & Datenschutz",16),Ui.Text($"Based on successfully delivered dictations saved on this PC. Transcript history is {(c.Settings.StoreHistory?"on":"off")} and is stored separately from these aggregate counts. Days without saved activity have no bar; missing recording-time measurements do not produce a speaking-speed value.",12,true)));
+            Ui.Card(Ui.Text("Daten & Datenschutz",16),Ui.Text($"Basierend auf erfolgreich eingefügten Diktaten auf diesem PC. Der Transkript-Verlauf ist {(c.Settings.StoreHistory?"an":"aus")} und wird getrennt von diesen Aggregatwerten gespeichert. Tage ohne gespeicherte Aktivität haben keinen Balken; fehlende Aufnahmezeit ergibt kein Sprechtempo.",12,true)));
     }
 
     private UIElement BuildActivityChart(IReadOnlyList<ActivityBucket> buckets)
@@ -163,7 +163,7 @@ public sealed partial class MainWindow
         {
             var bucket=buckets[index];
             var summary=bucket.HasData
-                ?$"{bucket.Start:d MMM}–{bucket.End:d MMM}: {bucket.Words:N0} words, {bucket.Dictations:N0} dictations"+(bucket.Seconds>0?$", {bucket.Words*60d/bucket.Seconds:N0} WPM":", speaking speed unavailable because recording time is missing")
+                ?$"{bucket.Start:d MMM}–{bucket.End:d MMM}: {bucket.Words:N0} Wörter, {bucket.Dictations:N0} Diktate"+(bucket.Seconds>0?$", {bucket.Words*60d/bucket.Seconds:N0} WPM":", Sprechtempo nicht verfügbar, weil die Aufnahmezeit fehlt")
                 :"Keine gespeicherte Aktivität.";
             var column=new Grid{Margin=new Thickness(2,0,2,0),ToolTip=summary};
             column.RowDefinitions.Add(new RowDefinition{Height=new GridLength(72)});
@@ -201,7 +201,7 @@ public sealed partial class MainWindow
             amount.TextTrimming=TextTrimming.CharacterEllipsis;
             amount.ToolTip=summary;
             Grid.SetRow(amount,1);column.Children.Add(amount);
-            var dictations=Ui.Text(bucket.HasData?$"{bucket.Dictations:N0} dictation{(bucket.Dictations==1?"":"s")}":"—",11,true);
+            var dictations=Ui.Text(bucket.HasData?$"{bucket.Dictations:N0} Diktat{(bucket.Dictations==1?"":"e")}":"—",11,true);
             dictations.Margin=new Thickness(0);
             dictations.TextAlignment=TextAlignment.Center;
             dictations.HorizontalAlignment=HorizontalAlignment.Center;
@@ -221,7 +221,7 @@ public sealed partial class MainWindow
             rate.TextAlignment=TextAlignment.Center;
             rate.HorizontalAlignment=HorizontalAlignment.Center;
             rate.TextTrimming=TextTrimming.CharacterEllipsis;
-            rate.ToolTip=bucket.HasData&&bucket.Seconds<=0?"Speaking speed unavailable because recording time is missing.":summary;
+            rate.ToolTip=bucket.HasData&&bucket.Seconds<=0?"Sprechtempo nicht verfügbar, weil die Aufnahmezeit fehlt.":summary;
             Grid.SetRow(rate,4);column.Children.Add(rate);
             AutomationProperties.SetName(column,summary);
             Grid.SetColumn(column,index);chart.Children.Add(column);
@@ -267,7 +267,7 @@ public sealed partial class MainWindow
                 Margin=new Thickness(2),
                 CornerRadius=new CornerRadius(3),
                 BorderThickness=new Thickness(1),
-                ToolTip=hasData?$"{day:D} · {dictations:N0} dictations · {words:N0} words":$"{day:D} · No saved activity"
+                ToolTip=hasData?$"{day:D} · {dictations:N0} Diktate · {words:N0} Wörter":$"{day:D} · Keine gespeicherte Aktivität"
             };
             cell.SetResourceReference(Border.BackgroundProperty,level==0?"Surface":level<=2?"AccentSoft":"Accent");
             cell.SetResourceReference(Border.BorderBrushProperty,level==0?"Line":"Accent");
@@ -278,7 +278,7 @@ public sealed partial class MainWindow
             grid.Children.Add(cell);
         }
         var legend=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,4,0,0)};
-        legend.Children.Add(Ui.Text("Fewer",10,true));
+        legend.Children.Add(Ui.Text("Weniger",10,true));
         for(var level=1;level<=4;level++)
         {
             var sample=new Border{Width=12,Height=12,Margin=new Thickness(3,0,0,0),CornerRadius=new CornerRadius(2)};
@@ -286,7 +286,7 @@ public sealed partial class MainWindow
             sample.Opacity=level switch{1=>.5,2=>.7,3=>.85,_=>1};
             legend.Children.Add(sample);
         }
-        legend.Children.Add(Ui.Text("More",10,true));
+        legend.Children.Add(Ui.Text("Mehr",10,true));
         return Ui.Stack(grid,legend);
     }
 
@@ -303,8 +303,8 @@ public sealed partial class MainWindow
         baseline.Width=84;
         baseline.MaxLength=3;
         baseline.VerticalContentAlignment=VerticalAlignment.Center;
-        baseline.ToolTip="Manual typing speed in words per minute";
-        AutomationProperties.SetName(baseline,"Manual typing speed in words per minute");
+        baseline.ToolTip="Manuelle Tippgeschwindigkeit in Wörtern pro Minute";
+        AutomationProperties.SetName(baseline,"Manuelle Tippgeschwindigkeit in Wörtern pro Minute");
         var status=Ui.Text("",12,true);
         status.Margin=new Thickness(0);
         void Refresh()
@@ -312,23 +312,23 @@ public sealed partial class MainWindow
             estimate=TimeSavings.Calculate(snapshot.Savings,SavingsRange.For("All time",today),c.Settings.TypingWordsPerMinute);
             if(estimate.MeasuredDictations==0)
             {
-                headline.Text="Collecting timed data";
-                comparison.Text="No successfully delivered dictations have a complete start-to-insertion measurement yet.";
+                headline.Text="Zeitdaten werden gesammelt";
+                comparison.Text="Noch keine erfolgreich eingefügten Diktate mit vollständiger Messung von Start bis Einfügen.";
             }
             else
             {
                 var measured=FormatLongDuration(estimate.ElapsedSeconds);
                 var manual=FormatLongDuration(estimate.TypingSeconds);
                 headline.Text=InsightsMetrics.HasEnoughSavingsData(estimate)?FormatSignedDuration(estimate.SavedSeconds):"Vorläufige Schätzung";
-                comparison.Text=$"{estimate.MeasuredWords:N0} timed words at {c.Settings.TypingWordsPerMinute:N0} WPM: {manual} estimated typing time versus {measured} measured dictation-to-insertion time. Preliminary difference: {FormatSignedDuration(estimate.SavedSeconds)}.";
+                comparison.Text=$"{estimate.MeasuredWords:N0} gemessene Wörter bei {c.Settings.TypingWordsPerMinute:N0} WPM: {manual} geschätzte Tippzeit gegenüber {measured} gemessene Diktat-bis-Einfügen-Zeit. Vorläufige Differenz: {FormatSignedDuration(estimate.SavedSeconds)}.";
             }
-            coverage.Text=$"Measured: {estimate.MeasuredDictations:N0} dictations and {estimate.MeasuredWords:N0} words. {estimate.MissingDictations:N0} dictations without complete timing are excluded.";
+            coverage.Text=$"Gemessen: {estimate.MeasuredDictations:N0} Diktate und {estimate.MeasuredWords:N0} Wörter. {estimate.MissingDictations:N0} Diktate ohne vollständige Zeitmessung sind ausgeschlossen.";
         }
-        var save=Ui.Button("Save",()=>
+        var save=Ui.Button("Speichern",()=>
         {
             if(!int.TryParse(baseline.Text,NumberStyles.None,CultureInfo.InvariantCulture,out var wordsPerMinute)||wordsPerMinute is <10 or >300)
             {
-                status.Text="Enter a manual typing speed from 10 to 300 words per minute.";
+                status.Text="Bitte eine manuelle Tippgeschwindigkeit zwischen 10 und 300 Wörtern pro Minute eingeben.";
                 return;
             }
             var previous=c.Settings.TypingWordsPerMinute;
@@ -336,7 +336,7 @@ public sealed partial class MainWindow
             {
                 c.Settings.TypingWordsPerMinute=wordsPerMinute;
                 c.SaveSettings();
-                status.Text="Manual typing speed saved.";
+                status.Text="Manuelle Tippgeschwindigkeit gespeichert.";
                 Refresh();
             }
             catch
@@ -348,7 +348,7 @@ public sealed partial class MainWindow
         save.MinWidth=64;
         baseline.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;save.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));}};
         Refresh();
-        var settings=Ui.Row(Ui.Text("Manual typing speed",13),baseline,Ui.Text("words per minute",12,true),save);
+        var settings=Ui.Row(Ui.Text("Manuelle Tippgeschwindigkeit",13),baseline,Ui.Text("Wörter pro Minute",12,true),save);
         return Ui.Card(
             Ui.Text("Geschätzte Zeitersparnis",18),
             headline,
@@ -356,7 +356,7 @@ public sealed partial class MainWindow
             coverage,
             settings,
             status,
-            Ui.Text("Formula: timed delivered words ÷ manual typing speed − measured time from recording start through verified insertion. Overlapping processing counts once. Negative results mean dictation took longer than the stated typing estimate. Only complete measurements are used.",12,true));
+            Ui.Text("Formel: gemessene eingefügte Wörter ÷ manuelle Tippgeschwindigkeit − gemessene Zeit von Aufnahmestart bis bestätigtem Einfügen. Überlappende Verarbeitung zählt einmal. Negative Werte bedeuten, dass das Diktat länger dauerte als die angegebene Tippschätzung. Es werden nur vollständige Messungen verwendet.",12,true));
     }
 
     private static double ValidSeconds(double value)=>double.IsFinite(value)&&value>0&&value<TimeSpan.MaxValue.TotalSeconds?value:0;

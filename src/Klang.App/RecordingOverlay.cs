@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using System.Windows.Threading;
@@ -30,6 +31,11 @@ public sealed class RecordingOverlay : ThemedWindow
     private string decorKey="";
     private string lastTimerText="";
     private DateTime lastToggle=DateTime.MinValue;
+    private bool pointerDown;
+    private bool dragMoved;
+    private bool positioning;
+    private System.Drawing.Point dragStartCursor;
+    private (int Left,int Top) dragStartWindow;
     private bool notice;
     private bool expanded;
     private bool closed;
@@ -74,11 +80,14 @@ public sealed class RecordingOverlay : ThemedWindow
         waveform.ShowIdle();
         SetStatus("Bereit","Auf diesem PC");
         RefreshSeasonalDecor();
-        SourceInitialized+=(_,_)=>{var handle=new WindowInteropHelper(this).Handle;WindowIntegration.MakeNonActivating(handle);WindowIntegration.RemoveOverlayFrame(handle);PositionOnTaskbar();};
-        SizeChanged+=(_,_)=>PositionOnTaskbar();
-        DpiChanged+=(_,_)=>PositionOnTaskbar();
+        SourceInitialized+=(_,_)=>{var handle=new WindowInteropHelper(this).Handle;WindowIntegration.MakeNonActivating(handle);WindowIntegration.RemoveOverlayFrame(handle);PositionOverlay();};
+        SizeChanged+=(_,_)=>{ if(!pointerDown)PositionOverlay(); };
+        DpiChanged+=(_,_)=>{ if(!pointerDown)PositionOverlay(); };
         MouseRightButtonUp+=(_,e)=>{e.Handled=true;OpenOverlayContextMenu();};
-        MouseLeftButtonDown+=(_,e)=>{if(e.OriginalSource is System.Windows.Controls.Button) return; e.Handled=true; var now=DateTime.UtcNow; if((now-lastToggle).TotalMilliseconds<350)return; lastToggle=now; if(controller.Machine.State==OperationState.Recording){ SetState(OperationState.Transcribing); } else { ShowPreparing(); } Dispatcher.BeginInvoke(() => controller.ToggleDictation(), System.Windows.Threading.DispatcherPriority.Input); };
+        MouseLeftButtonDown+=BeginPointer;
+        MouseMove+=MovePointer;
+        MouseLeftButtonUp+=EndPointer;
+        LostMouseCapture+=(_,_)=>{ if(pointerDown)FinishPointer(save:true,allowClick:false); };
         anchorTimer=new DispatcherTimer(TimeSpan.FromSeconds(10),DispatcherPriority.Background,(_,_)=>{EnsureVisible(); RefreshSeasonalDecor();},Dispatcher);
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=OnDisplaySettingsChanged;
         Deactivated+=(_,_)=>EnsureVisible();
@@ -119,7 +128,7 @@ public sealed class RecordingOverlay : ThemedWindow
         if(!IsVisible) Show();
         // Never kill a running fade/slide animation from the 10 s anchor timer.
         if(!pill.HasAnimatedProperties)pill.Opacity=1;
-        PositionOnTaskbar();
+        PositionOverlay();
     }
     /// <summary>Collapses to a tiny bar when idle and unfolds smoothly while recording.</summary>
     private void SetExpanded(bool value)
@@ -153,16 +162,97 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(150)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
         slide.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(6,0,TimeSpan.FromMilliseconds(150)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
     }
-    private void PositionOnTaskbar()
+    private void BeginPointer(object sender,System.Windows.Input.MouseButtonEventArgs e)
     {
+        if(e.OriginalSource is System.Windows.Controls.Button)return;
+        if(pointerDown)return;
         var handle=new WindowInteropHelper(this).Handle;
         if(handle==nint.Zero)return;
-        WindowIntegration.PositionOverlayOnTaskbar(handle,Width,Height);
+        e.Handled=true;
+        dragStartCursor=System.Windows.Forms.Cursor.Position;
+        dragStartWindow=WindowIntegration.WindowPosition(handle);
+        dragMoved=false;pointerDown=true;
+        CaptureMouse();
+    }
+    private void MovePointer(object sender,System.Windows.Input.MouseEventArgs e)
+    {
+        if(!pointerDown)return;
+        if(e.LeftButton!=MouseButtonState.Pressed){FinishPointer(save:true,allowClick:false);return;}
+        var cursor=System.Windows.Forms.Cursor.Position;
+        var dx=cursor.X-dragStartCursor.X;var dy=cursor.Y-dragStartCursor.Y;
+        // A short click must still toggle dictation; only a real movement drags.
+        if(!dragMoved&&Math.Abs(dx)<=4&&Math.Abs(dy)<=4)return;
+        dragMoved=true;
+        var handle=new WindowInteropHelper(this).Handle;
+        if(handle==nint.Zero)return;
+        var bounds=WindowIntegration.WindowBounds(handle);
+        var width=Math.Max(1,bounds.Right-bounds.Left);var height=Math.Max(1,bounds.Bottom-bounds.Top);
+        var (left,top)=ClampToDesktop(dragStartWindow.Left+dx,dragStartWindow.Top+dy,width,height);
+        WindowIntegration.MoveFloatingOverlay(handle,left,top,width,height);
+    }
+    private void EndPointer(object sender,System.Windows.Input.MouseButtonEventArgs e)
+    {
+        if(!pointerDown)return;
+        FinishPointer(save:true,allowClick:true);
+    }
+    private void FinishPointer(bool save,bool allowClick)
+    {
+        pointerDown=false;
+        try{ReleaseMouseCapture();}catch{}
+        if(dragMoved)
+        {
+            if(save)
+            {
+                var handle=new WindowInteropHelper(this).Handle;
+                if(handle!=nint.Zero)
+                {
+                    var (left,top)=WindowIntegration.WindowPosition(handle);
+                    controller.Settings.OverlayPixelLeft=left;
+                    controller.Settings.OverlayPixelTop=top;
+                    controller.Settings.OverlayPositionCustom=true;
+                    // Save directly: SaveSettings() would refresh the idle overlay and collapse it.
+                    controller.SettingsStore.Save(controller.Settings);
+                }
+            }
+            dragMoved=false;
+            return;
+        }
+        if(!allowClick)return;
+        var now=DateTime.UtcNow;
+        if((now-lastToggle).TotalMilliseconds<350)return;
+        lastToggle=now;
+        if(controller.Machine.State==OperationState.Recording){SetState(OperationState.Transcribing);}else{ShowPreparing();}
+        Dispatcher.BeginInvoke(()=>controller.ToggleDictation(),System.Windows.Threading.DispatcherPriority.Input);
+    }
+    private static (int Left,int Top) ClampToDesktop(int left,int top,int width,int height)
+    {
+        var screens=System.Windows.Forms.Screen.AllScreens;
+        if(screens.Length==0)return(left,top);
+        var minLeft=screens.Min(screen=>screen.Bounds.Left);
+        var minTop=screens.Min(screen=>screen.Bounds.Top);
+        var maxRight=screens.Max(screen=>screen.Bounds.Right);
+        var maxBottom=screens.Max(screen=>screen.Bounds.Bottom);
+        return (Math.Clamp(left,minLeft,Math.Max(minLeft,maxRight-width)),
+                Math.Clamp(top,minTop,Math.Max(minTop,maxBottom-height)));
+    }
+    private void PositionOverlay()
+    {
+        // SetWindowPos can raise SizeChanged synchronously; never re-enter while positioning.
+        if(closed||positioning||pointerDown)return;
+        var handle=new WindowInteropHelper(this).Handle;
+        if(handle==nint.Zero)return;
+        positioning=true;
+        try
+        {
+            var custom=controller.Settings.OverlayPositionCustom;
+            WindowIntegration.PositionFloatingOverlay(handle,Width,Height,custom?controller.Settings.OverlayPixelLeft:null,custom?controller.Settings.OverlayPixelTop:null);
+        }
+        finally{positioning=false;}
     }
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
-        if(!Dispatcher.CheckAccess()){Dispatcher.BeginInvoke(PositionOnTaskbar);return;}
-        if(IsVisible)PositionOnTaskbar();
+        if(!Dispatcher.CheckAccess()){Dispatcher.BeginInvoke(PositionOverlay);return;}
+        if(IsVisible)PositionOverlay();
     }
     public void SetState(OperationState value)
     {
@@ -233,7 +323,7 @@ public sealed class RecordingOverlay : ThemedWindow
         statusIcon.Visibility=Visibility.Visible;
         caption.Foreground=Brushes.White;detail.Foreground=new SolidColorBrush(Color.FromRgb(0xC8,0xCC,0xD2));
         detail.MaxWidth=90;
-        if(IsVisible)PositionOnTaskbar();
+        if(IsVisible&&!pointerDown)PositionOverlay();
     }
     private void StopOpacityAnimation()
     {
@@ -296,6 +386,7 @@ public sealed class RecordingOverlay : ThemedWindow
         menu.Items.Add(new Separator());
         var settingsItem=new MenuItem{Header="Einstellungen…",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=Brushes.White};settingsItem.Click+=(_,_)=>{ dismiss.Stop(); controller.OpenWorkspace("General"); };menu.Items.Add(settingsItem);
         var open=new MenuItem{Header="Klang öffnen",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=Brushes.White};open.Click+=(_,_)=>controller.OpenWorkspace("Overview");menu.Items.Add(open);
+        var reset=new MenuItem{Header="Position zurücksetzen",Icon=Ui.Icon(Ui.RetrySvgIcon,14),Foreground=Brushes.White};reset.Click+=(_,_)=>{controller.Settings.OverlayPixelLeft=null;controller.Settings.OverlayPixelTop=null;controller.Settings.OverlayPositionCustom=false;controller.SettingsStore.Save(controller.Settings);PositionOverlay();};menu.Items.Add(new Separator());menu.Items.Add(reset);
         return menu;
     }
 

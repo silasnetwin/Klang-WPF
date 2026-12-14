@@ -176,7 +176,7 @@ public sealed partial class MainWindow : ThemedWindow
         Grid.SetColumn(dragArea, 1); top.Children.Add(dragArea);
 
         var actions = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Center };
-        var privacy = Ui.StatusPill("●  Local & private");
+        var privacy = Ui.StatusPill("●  Lokal & privat");
         privacy.Margin = new Thickness(0, 0, 6, 0);
         actions.Children.Add(privacy);
         var pin = new Button
@@ -206,7 +206,7 @@ public sealed partial class MainWindow : ThemedWindow
         navRow = new Grid { Margin = new Thickness(0, 8, 0, 0) };
         navRow.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         navRow.ColumnDefinitions.Add(new ColumnDefinition());
-        var navLabel = Ui.Text("Go to", 11, true);
+        var navLabel = Ui.Text("Gehe zu", 11, true);
         navLabel.Margin = new Thickness(0, 0, 10, 0);
         navLabel.VerticalAlignment = VerticalAlignment.Center;
         navRow.Children.Add(navLabel);
@@ -216,7 +216,7 @@ public sealed partial class MainWindow : ThemedWindow
         pageChoice.FontSize = 12;
         pageChoice.HorizontalAlignment = HorizontalAlignment.Stretch;
         pageChoice.VerticalAlignment = VerticalAlignment.Center;
-        System.Windows.Automation.AutomationProperties.SetName(pageChoice, "Go to");
+        System.Windows.Automation.AutomationProperties.SetName(pageChoice, "Gehe zu");
         pageChoice.SelectionChanged += (_, _) =>
         {
             if (selectingPage) return;
@@ -544,7 +544,7 @@ public sealed partial class MainWindow : ThemedWindow
             Child = statusLeft
         };
         homeStatusCard.SetResourceReference(Border.BackgroundProperty, "Card");
-        homeStatusCard.BorderBrush = new SolidColorBrush(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+        homeStatusCard.SetResourceReference(Border.BorderBrushProperty, "Border");
 
         // Last transcription (large, readable)
         var lastHeader = new Grid { Margin = new Thickness(0, 0, 0, 10) };
@@ -579,14 +579,14 @@ public sealed partial class MainWindow : ThemedWindow
 
         var lastCard = new Border { Padding = new Thickness(20, 18, 20, 18), Margin = new Thickness(0, 0, 0, 16), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Child = Ui.Stack(lastHeader, lastArea) };
         lastCard.SetResourceReference(Border.BackgroundProperty, "Card");
-        lastCard.BorderBrush = new SolidColorBrush(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+        lastCard.SetResourceReference(Border.BorderBrushProperty, "Border");
 
         // Recent transcriptions (clean list)
         var recentTitle = Ui.Text("Letzte Diktate", 14); recentTitle.FontWeight=FontWeights.SemiBold; recentTitle.Margin=new Thickness(0,0,0,10);
         homeRecentList = new StackPanel();
         var recentCard = new Border { Padding = new Thickness(20, 18, 20, 12), Margin = new Thickness(0, 0, 0, 8), CornerRadius = new CornerRadius(16), BorderThickness = new Thickness(1), Child = Ui.Stack(recentTitle, homeRecentList) };
         recentCard.SetResourceReference(Border.BackgroundProperty, "Card");
-        recentCard.BorderBrush = new SolidColorBrush(Color.FromArgb(0x18, 0xFF, 0xFF, 0xFF));
+        recentCard.SetResourceReference(Border.BorderBrushProperty, "Border");
 
         UpdateHome();
         return Ui.Stack(homeStatusCard, lastCard, recentCard);
@@ -642,20 +642,11 @@ public sealed partial class MainWindow : ThemedWindow
             var listening = state == OperationState.Recording;
             var processing = state is OperationState.Transcribing or OperationState.Enhancing or OperationState.Inserting || c.Readiness.Stage == ReadinessStage.Starting;
             var error = c.Readiness.Stage == ReadinessStage.Error;
-            homeStatusCard.Background = listening
-                ? new SolidColorBrush(Color.FromRgb(0x1C,0x2A,0x24))
-                : processing
-                ? new SolidColorBrush(Color.FromRgb(0x1C,0x22,0x2C))
-                : error
-                ? new SolidColorBrush(Color.FromRgb(0x2A,0x1C,0x1E))
-                : new SolidColorBrush(Color.FromRgb(0x1C,0x1C,0x1E));
-            homeStatusCard.BorderBrush = listening
-                ? new SolidColorBrush(Color.FromArgb(0x40,0x30,0xD1,0x58))
-                : processing
-                ? new SolidColorBrush(Color.FromArgb(0x30,0x10,0xA8,0xFF))
-                : error
-                ? new SolidColorBrush(Color.FromArgb(0x40,0xFF,0x45,0x3A))
-                : new SolidColorBrush(Color.FromArgb(0x18,0xFF,0xFF,0xFF));
+            homeStatusCard.SetResourceReference(Border.BackgroundProperty, listening || processing ? "AccentSoft" : "Card");
+            if (listening) homeStatusCard.BorderBrush = new SolidColorBrush(Color.FromArgb(0x40,0x30,0xD1,0x58));
+            else if (processing) homeStatusCard.BorderBrush = new SolidColorBrush(Color.FromArgb(0x30,0x10,0xA8,0xFF));
+            else if (error) homeStatusCard.BorderBrush = new SolidColorBrush(Color.FromArgb(0x40,0xFF,0x45,0x3A));
+            else homeStatusCard.SetResourceReference(Border.BorderBrushProperty, "Border");
         }
         RefreshRecentTranscriptions();
     }
@@ -677,8 +668,7 @@ public sealed partial class MainWindow : ThemedWindow
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             var text = (string.IsNullOrWhiteSpace(item.Enhanced) ? item.Original : item.Enhanced ?? "").Trim();
-            if(text.Length>110) text = text.Substring(0,110)+"…";
-            var tb = Ui.Text(text, 13); tb.TextTrimming=TextTrimming.CharacterEllipsis; tb.MaxHeight=20; tb.Margin=new Thickness(0,0,12,0);
+            var tb = Ui.Text(text, 13); tb.TextWrapping=TextWrapping.NoWrap; tb.TextTrimming=TextTrimming.CharacterEllipsis; tb.MaxHeight=20; tb.Margin=new Thickness(0,0,12,0);
             row.Children.Add(tb);
             var copy = new Button{Content="Kopieren",FontSize=11,Height=28,Padding=new Thickness(10,2,10,2)};
             var captured = string.IsNullOrWhiteSpace(item.Enhanced) ? item.Original : item.Enhanced ?? "";
@@ -927,20 +917,21 @@ public sealed partial class MainWindow : ThemedWindow
         cardBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
         cardBorder.SetValue(Border.PaddingProperty, new Thickness(14));
         cardBorder.SetValue(Border.MarginProperty, new Thickness(0,0,0,8));
-        cardBorder.SetValue(Border.BackgroundProperty, new SolidColorBrush(Color.FromRgb(0x24,0x24,0x26)));
-        cardBorder.SetValue(Border.BorderBrushProperty, new SolidColorBrush(Color.FromArgb(0x18,0xFF,0xFF,0xFF)));
+        cardBorder.SetResourceReference(Border.BackgroundProperty, "Card");
+        cardBorder.SetResourceReference(Border.BorderBrushProperty, "Border");
         cardBorder.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         var stack = new FrameworkElementFactory(typeof(StackPanel));
         var meta = new FrameworkElementFactory(typeof(TextBlock));
         meta.SetBinding(TextBlock.TextProperty, new Binding("Entry.CreatedUtc") { StringFormat = "{}{0:dd.MM.yyyy HH:mm}" });
         meta.SetValue(TextBlock.FontSizeProperty, 11d);
         meta.SetValue(TextBlock.MarginProperty, new Thickness(0,0,0,6));
-        meta.SetValue(TextBlock.ForegroundProperty, new SolidColorBrush(Color.FromRgb(0x8E,0x8E,0x93)));
+        meta.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
         var rowText=new FrameworkElementFactory(typeof(TextBlock));
         rowText.SetBinding(TextBlock.TextProperty,new Binding(nameof(HistoryDisplayRow.DisplayText)));
         rowText.SetBinding(FrameworkElement.ToolTipProperty,new Binding(nameof(HistoryDisplayRow.DisplayText)));
         rowText.SetValue(TextBlock.TextWrappingProperty,TextWrapping.Wrap);
         rowText.SetValue(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis);
+        rowText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
         rowText.SetValue(TextBlock.FontSizeProperty, 13d);
         rowText.SetValue(TextBlock.LineHeightProperty, 20d);
         stack.AppendChild(meta);
@@ -987,14 +978,14 @@ public sealed partial class MainWindow : ThemedWindow
             view.SortDescriptions.Add(new SortDescription(nameof(HistoryDisplayRow.GroupDate),ListSortDirection.Descending));
             view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(HistoryDisplayRow.GroupDate)));
             list.ItemsSource=view;
-            empty.Text=entries.Count>0?"":!string.IsNullOrWhiteSpace(search.Text)?"No dictations match this search.":c.Settings.StoreHistory?"No dictations yet. Finish a dictation and it will appear here.":"History is off. Turn it on in Privacy to keep future dictations.";
+            empty.Text=entries.Count>0?"":!string.IsNullOrWhiteSpace(search.Text)?"Keine Diktate passen zu dieser Suche.":c.Settings.StoreHistory?"Noch keine Diktate. Beende ein Diktat – es erscheint dann hier.":"Verlauf ist aus. Aktiviere ihn unter Datenschutz, um künftige Diktate zu speichern.";
             empty.Visibility=entries.Count==0?Visibility.Visible:Visibility.Collapsed;
             emptyAction.Visibility=entries.Count==0&&!c.Settings.StoreHistory&&string.IsNullOrWhiteSpace(search.Text)?Visibility.Visible:Visibility.Collapsed;
             list.Visibility=entries.Count==0?Visibility.Collapsed:Visibility.Visible;
             UpdateActions();
         }
         list.SelectionChanged+=(_,_)=>UpdateActions(); search.TextChanged+=(_,_)=>Refresh(); range.SelectionChanged+=(_,_)=>Refresh();Refresh();
-        return Ui.Stack(Ui.Card(Ui.Text("Find your words again",22),Ui.Text("Search",12,true),search,range,list,empty,emptyAction,Ui.Row(copy,reuse,delete,clear)));
+        return Ui.Stack(Ui.Card(Ui.Text("Deine Wörter wiederfinden",22),Ui.Text("Suche",12,true),search,range,list,empty,emptyAction,Ui.Row(copy,reuse,delete,clear)));
     }
     private UIElement Privacy()=>Ui.Stack(
         Ui.CompactCard(

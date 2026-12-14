@@ -550,6 +550,54 @@ public static class WindowIntegration
         Native.SetWindowPos(panel,0,Math.Clamp(point.X-w/2,area.Left,area.Right-w),Math.Clamp(y,area.Top,area.Bottom-h),w,h,0x0010|0x0004);
     }
     public static (int Left,int Top) WindowPosition(nint window){if(!Native.GetWindowRect(window,out var rect))throw new InvalidOperationException("Could not save overlay position.");return(rect.Left,rect.Top);}
+    public static (int Left,int Top,int Right,int Bottom) WindowBounds(nint window)
+    {
+        if(!Native.GetWindowRect(window,out var rect))throw new InvalidOperationException("Could not read the overlay bounds.");
+        return (rect.Left,rect.Top,rect.Right,rect.Bottom);
+    }
+    /// <summary>
+    /// Places the overlay at its saved desktop position, or bottom-center just above the taskbar.
+    /// Off-screen saved positions (monitor removed, resolution changed) fall back to the default.
+    /// </summary>
+    public static void PositionFloatingOverlay(nint window,double width,double height,int? savedLeft,int? savedTop)
+    {
+        var primary = System.Windows.Forms.Screen.PrimaryScreen?.Bounds ?? new System.Drawing.Rectangle(0,0,1920,1080);
+        var anchor = savedLeft is int savedX && savedTop is int savedY
+            ? new Native.POINT { X = savedX, Y = savedY }
+            : new Native.POINT { X = primary.Left + primary.Width / 2, Y = primary.Top + primary.Height / 2 };
+        var monitor = Native.MonitorFromPoint(anchor, 2);
+        if (Native.GetDpiForMonitor(monitor, 0, out var dpi, out _) != 0) dpi = 96;
+        var scale = dpi / 96.0;
+        var pixelWidth = Math.Max(1, (int)Math.Ceiling(width * scale));
+        var pixelHeight = Math.Max(1, (int)Math.Ceiling(height * scale));
+        int x, y;
+        if (savedLeft is int left && savedTop is int top && OverlayIsVisible(left, top, pixelWidth, pixelHeight))
+        {
+            x = left; y = top;
+        }
+        else
+        {
+            var area = System.Windows.Forms.Screen.PrimaryScreen?.WorkingArea ?? primary;
+            x = area.Left + (area.Width - pixelWidth) / 2;
+            // The window carries a transparent safe zone; this puts the visible pill
+            // roughly 19 px above the taskbar edge.
+            y = area.Bottom - pixelHeight - (int)Math.Round(8 * scale);
+        }
+        Native.SetWindowPos(window, new nint(-1) /*HWND_TOPMOST*/, x, y, pixelWidth, pixelHeight, 0x0010 /*SWP_NOACTIVATE*/);
+    }
+    /// <summary>Moves the overlay without activating it (used while dragging).</summary>
+    public static void MoveFloatingOverlay(nint window,int left,int top,int width,int height)
+        => Native.SetWindowPos(window, new nint(-1) /*HWND_TOPMOST*/, left, top, Math.Max(1, width), Math.Max(1, height), 0x0010 /*SWP_NOACTIVATE*/);
+    private static bool OverlayIsVisible(int left,int top,int width,int height)
+    {
+        var rect = new System.Drawing.Rectangle(left, top, width, height);
+        foreach (var screen in System.Windows.Forms.Screen.AllScreens)
+        {
+            var intersection = System.Drawing.Rectangle.Intersect(screen.Bounds, rect);
+            if (intersection.Width >= 32 && intersection.Height >= 32) return true;
+        }
+        return false;
+    }
     public static void RemoveOverlayFrame(nint handle)
     {
         if(handle==0)return;

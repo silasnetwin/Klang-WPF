@@ -12,6 +12,7 @@ public sealed partial class MainWindow
     private readonly List<string?> fileQueueSources=[];
     private readonly Dictionary<string,FileResult> fileResults=new(StringComparer.OrdinalIgnoreCase);
     private bool queuePaused;
+    private bool fileRowsHandlerAttached;
     private TaskCompletionSource? queueResume;
     private CancellationTokenSource? fileQueue;
     private string exportFormat="TXT";
@@ -34,7 +35,7 @@ public sealed partial class MainWindow
         queueEmptyState=Ui.Text("No files queued yet. Choose files or a folder, or drop them here.",13,true);
         queueEmptyState.Margin=new Thickness(0,12,0,12);
         fileQueueList=CreateFileQueueList();
-        fileRows.CollectionChanged+=(_,_)=>UpdateFileQueueEmptyState();
+        if(!fileRowsHandlerAttached){fileRowsHandlerAttached=true;fileRows.CollectionChanged+=(_,_)=>UpdateFileQueueEmptyState();}
         var content=Ui.Stack(
             Ui.Card(Ui.Text("Turn recordings into words",24),Ui.Text("Drop audio, video, or a folder here. Files are processed locally, one at a time, including supported files in subfolders. Exports are saved in a Klang Transcripts subfolder beside each source.",14,true),Ui.Row(Ui.AsyncButton("Choose files…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio and video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true),Ui.AsyncButton("Choose folder…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);})),Ui.Text("Export format",12,true),Ui.Choice(new[]{"TXT","SRT","VTT"},exportFormat,x=>exportFormat=x)),
             Ui.Card(Ui.Text("Queue",17),queueProgress,queueProgressBar,queueEmptyState,fileQueueList,Ui.Row(pauseQueueButton,resumeQueueButton,cancelQueueButton)));

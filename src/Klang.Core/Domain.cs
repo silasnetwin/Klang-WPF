@@ -193,6 +193,8 @@ public sealed class AppSettings
     public double OverlayTop { get; set; } = -1;
     public int? OverlayPixelLeft {get;set;}
     public int? OverlayPixelTop {get;set;}
+    /// <summary>True only after the pill was dragged in the new floating mode; older pixel values are ignored.</summary>
+    public bool OverlayPositionCustom {get;set;}
     public List<string> CustomWords { get; set; } = ["Klang", "SilasNet"];
     public List<VocabularyImport> VocabularyImports {get;set;}=[];
     [System.Text.Json.Serialization.JsonIgnore]

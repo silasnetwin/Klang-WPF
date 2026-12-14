@@ -95,20 +95,22 @@ public sealed partial class MainWindow
         {
             var title = Ui.Text("Hotkey & Taskleisten-Pill", 28);
             title.Margin = new Thickness(0,0,0,6);
-            var lead = Ui.Text("Klang sitzt dezent in deiner Taskleiste. So steuerst du es blitzschnell:", 14, true);
+            var lead = Ui.Text("Klang schwebt dezent über deiner Taskleiste. So steuerst du es blitzschnell:", 14, true);
             lead.Margin = new Thickness(0,0,0,16);
 
             var pillHint = new Border
             {
                 CornerRadius = new CornerRadius(16), Padding = new Thickness(18,14,18,14), Margin = new Thickness(0,0,0,14),
-                Background = new SolidColorBrush(Color.FromRgb(0x1C,0x1C,0x1E)),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x30,0x10,0xA8,0xFF)), BorderThickness = new Thickness(1),
+                BorderThickness = new Thickness(1),
                 Child = Ui.Stack(
-                    Ui.Text("Taskleisten-Pill", 16),
+                    Ui.Text("Klang-Pill", 16),
                     Ui.Text("• Linksklick: Aufnahme sofort starten / stoppen", 13, true),
+                    Ui.Text("• Ziehen: Position frei verschieben (wird gespeichert)", 13, true),
                     Ui.Text("• Rechtsklick: Menü mit Einstellungen & Aktionen", 13, true),
                     Ui.Text("• Die Pill zeigt dir live, wenn Klang hört oder transkribiert.", 13, true))
             };
+            pillHint.SetResourceReference(Border.BackgroundProperty, "Card");
+            pillHint.SetResourceReference(Border.BorderBrushProperty, "Border");
 
             var hotkeyCard = Ui.Card(Ui.Text("Dein Hotkey", 18),
                 Ui.Text($"Aktueller Diktat-Hotkey: {c.Settings.PlainHotkey}", 14),
@@ -136,17 +138,18 @@ public sealed partial class MainWindow
             var title = Ui.Text("Alles bereit. Klang ist startklar.", 30);
             title.TextAlignment = TextAlignment.Center;
             title.Margin = new Thickness(0,0,0,8);
-            var lead = Ui.Text("Dein Mikro ist eingerichtet, dein Hotkey sitzt, und die Taskleisten-Pill ist bereit. Sprich einfach los – Klang erledigt den Rest lokal auf deinem PC.", 15, true);
+            var lead = Ui.Text("Dein Mikro ist eingerichtet, dein Hotkey sitzt, und die Klang-Pill ist bereit. Sprich einfach los – Klang erledigt den Rest lokal auf deinem PC.", 15, true);
             lead.TextAlignment = TextAlignment.Center;
             lead.Margin = new Thickness(0,0,0,18);
 
             var glow = new Border
             {
                 CornerRadius = new CornerRadius(24), Padding = new Thickness(28), Margin = new Thickness(0,0,0,10),
-                Background = new LinearGradientBrush(Color.FromRgb(0x1A,0x24,0x30), Color.FromRgb(0x14,0x1C,0x22), 45),
-                BorderBrush = new SolidColorBrush(Color.FromArgb(0x55,0x10,0xA8,0xFF)), BorderThickness = new Thickness(1),
+                BorderThickness = new Thickness(1),
                 Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0x10,0xA8,0xFF), BlurRadius = 28, ShadowDepth = 0, Opacity = 0.35 }
             };
+            glow.SetResourceReference(Border.BackgroundProperty, "AccentSoft");
+            glow.SetResourceReference(Border.BorderBrushProperty, "Accent");
             var tip = Ui.Text("✨ Tipp: Rechtsklick auf die Pill öffnet Einstellungen. Am Geburtstag wartet eine kleine Überraschung.", 13, true);
             tip.TextAlignment = TextAlignment.Center;
             glow.Child = Ui.Stack(logo, title, lead, tip);
