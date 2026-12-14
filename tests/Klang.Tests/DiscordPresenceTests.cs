@@ -71,6 +71,5 @@ public sealed class DiscordPresenceTests
     {
         var settings = new AppSettings();
         Assert.True(settings.DiscordRichPresence);
-        Assert.Equal(DiscordPresence.DiscordApplicationId, settings.DiscordApplicationId);
     }
 }

@@ -18,6 +18,11 @@ public sealed partial class MainWindow : ThemedWindow
     private readonly AppController c;
     private sealed record CasingChoice(string Label,string Hint,OutputCasing Value) { public override string ToString()=>Label; }
     private readonly ContentControl page = new();
+    private readonly Dictionary<string, FrameworkElement> pageCache = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, DateTime> pageCacheStamp = new(StringComparer.Ordinal);
+    private readonly Dictionary<string, double> pageScrollOffsets = new(StringComparer.Ordinal);
+    private string? lastPageKey, lastPageName;
+    private DispatcherOperation? pagePrefetch;
     private readonly TextBlock heading = Ui.Text("Overview",28);
     private readonly TextBlock subtitle = Ui.Text("",13,true);
     private readonly ScrollViewer pageScroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, IsTabStop = false };
@@ -114,8 +119,10 @@ public sealed partial class MainWindow : ThemedWindow
         c.Machine.Changed += MachineChanged;
         c.PropertyChanged += ControllerChanged;
         c.Audio.Level += AudioLevel;
+        c.History.Changed += OnHistoryChanged;
+        c.SettingsSaved += InvalidateSettingsPageCache;
         SourceInitialized += (_,_) => Theme.Apply(c.Settings.Theme);
-        Closed += (_,_) => { c.Machine.Changed -= MachineChanged; c.PropertyChanged -= ControllerChanged; c.Audio.Level -= AudioLevel; footerTimer?.Stop(); };
+        Closed += (_,_) => { c.Machine.Changed -= MachineChanged; c.PropertyChanged -= ControllerChanged; c.Audio.Level -= AudioLevel; c.History.Changed -= OnHistoryChanged; c.SettingsSaved -= InvalidateSettingsPageCache; footerTimer?.Stop(); };
         footerTimer = new DispatcherTimer(TimeSpan.FromMilliseconds(100),DispatcherPriority.Render,(_,_)=> { if(c.Machine.State==OperationState.Recording&&footerDetail is not null)footerDetail.Text="Listening   "+footerClock.Elapsed.ToString(@"mm\:ss"); },Dispatcher);
         footerTimer.Stop();
         Navigate("DictationHome");
@@ -483,14 +490,74 @@ public sealed partial class MainWindow : ThemedWindow
             "Updates"=>"Official releases, with explicit control over downloads.",
             _=>"Configure Klang for your workflow."
         };
+        var inSettings = InSettingsWorkspace(name);
+        var cacheKey = inSettings ? "settings:" + name : name;
+        if (lastPageKey is not null && lastPageKey != cacheKey && lastPageName is not null)
+        {
+            pageScrollOffsets[lastPageKey] = pageScroll.VerticalOffset;
+            SchedulePagePrefetch(lastPageKey, lastPageName);
+        }
+        if (!pageCache.TryGetValue(cacheKey, out var destination))
+        {
+            destination = BuildPage(name);
+            pageCache[cacheKey] = destination;
+            pageCacheStamp[cacheKey] = DateTime.UtcNow;
+        }
+        lastPageKey = cacheKey;
+        lastPageName = name;
+        pageScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+        page.Content=destination;
+        if (pageScrollOffsets.TryGetValue(cacheKey, out var scrollOffset)) pageScroll.ScrollToVerticalOffset(scrollOffset);
+        else pageScroll.ScrollToTop();
+        UpdateFooter();
+    }
+    private void OnHistoryChanged()
+    {
+        if (Dispatcher.CheckAccess()) InvalidateCachedPages("DictationHome","History","Insights");
+        else Dispatcher.BeginInvoke(() => InvalidateCachedPages("DictationHome","History","Insights"));
+    }
+    private void InvalidateCachedPages(params string[] names)
+    {
+        foreach (var name in names) { pageCache.Remove(name); pageCacheStamp.Remove(name); }
+    }
+    private void InvalidateSettingsPageCache()
+    {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(InvalidateSettingsPageCache); return; }
+        foreach (var key in pageCache.Keys.Where(key => key.StartsWith("settings:", StringComparison.Ordinal)).ToArray())
+        {
+            pageCache.Remove(key); pageCacheStamp.Remove(key);
+        }
+    }
+    /// <summary>Builds one page. Cached pages are reused; only data pages are refreshed in the background.</summary>
+    private FrameworkElement BuildPage(string name)
+    {
         UIElement destination = name switch
         {
             "Updates"=>UpdateCenter(), "Welcome"=>Welcome(), "DictationHome" => Overview(), "General" => General(), "Dictation"=>Dictation(), "Writing" => WritingTools(), "Models" => Models(), "Languages" => LanguagePage(), "Audio" => AudioPage(), "Shortcuts" => Shortcuts(), "Custom Words" => CustomWords(), "Snippets" => Snippets(), "Applications" => Applications(), "History" => History(), "Insights" => Insights(), "Privacy" => Privacy(), "Advanced" => Advanced(), "Debug" => Debug(), "About" => About(), "Help" => Help(), "Files" => Files(), "Meetings" => Meetings(), _ => General()
         };
-        pageScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
-        page.Content=InSettingsWorkspace(name)?SettingsWorkspace(name,destination):destination;
-        pageScroll.ScrollToTop();
-        UpdateFooter();
+        var built = InSettingsWorkspace(name) ? SettingsWorkspace(name, destination) : destination;
+        if (built is FrameworkElement element) return element;
+        return new ContentControl { Content = built };
+    }
+    /// <summary>
+    /// Rebuilds the page that was just left, at idle priority, so returning to it is instant and
+    /// fresh. Settings pages are never rebuilt automatically: they may hold unsaved edits.
+    /// </summary>
+    private void SchedulePagePrefetch(string cacheKey, string name)
+    {
+        if (InSettingsWorkspace(name) || name is "Welcome" or "DictationHome") return;
+        if (!pageCache.ContainsKey(cacheKey)) return;
+        if (DateTime.UtcNow - pageCacheStamp[cacheKey] < TimeSpan.FromMilliseconds(750)) return;
+        pagePrefetch?.Abort();
+        pagePrefetch = Dispatcher.BeginInvoke(DispatcherPriority.ApplicationIdle, new Action(() =>
+        {
+            if (currentPage == name) return;
+            var fresh = BuildPage(name);
+            // The user may have navigated back while the page was building.
+            if (currentPage == name) return;
+            pageCache[cacheKey] = fresh;
+            pageCacheStamp[cacheKey] = DateTime.UtcNow;
+        }));
     }
     private UIElement Overview()
     {
@@ -651,12 +718,25 @@ public sealed partial class MainWindow : ThemedWindow
         RefreshRecentTranscriptions();
     }
 
-    private void RefreshRecentTranscriptions()
+    private DateTime lastRecentRefresh=DateTime.MinValue;
+    private int recentRefreshGeneration;
+    private async void RefreshRecentTranscriptions()
     {
         if(homeRecentList is null) return;
-        homeRecentList.Children.Clear();
+        // Status changes arrive in bursts; at most one SQLite query per second, off the UI thread.
+        if((DateTime.UtcNow-lastRecentRefresh).TotalMilliseconds<1000) return;
+        lastRecentRefresh=DateTime.UtcNow;
+        var generation=++recentRefreshGeneration;
         IReadOnlyList<HistoryEntry> items;
-        try { items = c.History.Search().Take(8).ToList(); } catch { return; }
+        try { items = await Task.Run(()=>c.History.Search().Take(8).ToList()); } catch { return; }
+        // Await may resume on a pool thread when no dispatcher context exists (tests, shutdown).
+        if(!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(()=>ApplyRecentTranscriptions(items,generation)); return; }
+        ApplyRecentTranscriptions(items,generation);
+    }
+    private void ApplyRecentTranscriptions(IReadOnlyList<HistoryEntry> items,int generation)
+    {
+        if(generation!=recentRefreshGeneration||homeRecentList is null) return;
+        homeRecentList.Children.Clear();
         if(items.Count==0)
         {
             homeRecentList.Children.Add(Ui.Text("Noch keine Diktate.", 12, true));
@@ -683,16 +763,6 @@ public sealed partial class MainWindow : ThemedWindow
         var startup=Ui.Check("",c.Settings.LaunchAtLogin,x=>c.Settings.LaunchAtLogin=x);
         var updates=Ui.Check("",c.Settings.GithubUpdateChecks,x=>{c.Settings.GithubUpdateChecks=x;c.SaveDesktopPreferences();});
         var discord=Ui.Check("",c.Settings.DiscordRichPresence,x=>{c.Settings.DiscordRichPresence=x;c.ApplyDiscordPresence();});
-        var discordId=Ui.Input(c.Settings.DiscordApplicationId);
-        discordId.Width=180;
-        discordId.ToolTip="Numerische Application ID aus dem Discord Developer Portal. Leer lassen für die eingebaute Klang-ID.";
-        discordId.LostKeyboardFocus+=(_,_)=>
-        {
-            var value=discordId.Text.Trim();
-            if(value==c.Settings.DiscordApplicationId)return;
-            c.Settings.DiscordApplicationId=value;
-            c.ApplyDiscordPresence();
-        };
         var discordStatus=Ui.Text("",12,true);
         discordStatus.SetBinding(TextBlock.TextProperty,new Binding(nameof(AppController.DiscordStatus)));
 
@@ -715,7 +785,6 @@ public sealed partial class MainWindow : ThemedWindow
             Ui.CompactSettingRow("Automatic update checks","Optional GitHub release discovery. Never downloads or installs automatically.",updates),Ui.Button("Update Center",()=>Navigate("Updates"))),
             Ui.CompactCard(Ui.Text("Discord Rich Presence",18),
                 Ui.CompactSettingRow("Discord Rich Presence anzeigen","Teilt nur den Diktat-Status und den Modellnamen mit Discord. Niemals Transkripte, Wörter oder Ziel-Apps.",discord),
-                Ui.CompactSettingRow("Application ID (optional)","Leer lassen für die eingebaute Klang-ID. Wird beim Verlassen des Feldes übernommen.",discordId),
                 discordStatus),
             Ui.CompactCard(Ui.Text("Persönliche Extras",18),
                 Ui.CompactSettingRow("Geburtstag (optional)","Nur für ein kleines Überraschungs-Icon am Taskleisten-Widget. Wird nirgends sonst angezeigt.", birthdayRow),

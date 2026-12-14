@@ -68,9 +68,7 @@ public sealed class DiscordPresence : IDisposable
         lock (gate)
         {
             enabled = settings.DiscordRichPresence;
-            applicationId = string.IsNullOrWhiteSpace(settings.DiscordApplicationId)
-                ? DiscordApplicationId
-                : settings.DiscordApplicationId.Trim();
+            applicationId = DiscordApplicationId;
             desired = enabled ? ActivityFor(state, speechModelName) : null;
             version++;
             if (!enabled) SetStatus("Rich Presence aus");
@@ -151,7 +149,7 @@ public sealed class DiscordPresence : IDisposable
                 connection = Connect();
                 if (connection is null)
                 {
-                    SetStatus("Discord nicht erreichbar");
+                    SetStatus("Discord nicht aktiv");
                     if (wake.Wait(RetryDelay)) wake.Reset();
                     continue;
                 }
@@ -159,6 +157,13 @@ public sealed class DiscordPresence : IDisposable
                 lock (gate) pipe = connection;
                 WriteFrame(connection, 0, JsonSerializer.Serialize(new Dictionary<string, object?> { ["v"] = 1, ["client_id"] = appId }));
                 SetStatus("Verbinde…");
+                if (!WaitForReady(connection, TimeSpan.FromSeconds(3)))
+                {
+                    ClosePipe();
+                    if (wake.Wait(RetryDelay)) wake.Reset();
+                    continue;
+                }
+                SetStatus("Verbunden mit Discord");
                 var reader = new Thread(() => ReadLoop(connection)) { IsBackground = true, Name = "Klang Discord Rich Presence reader" };
                 reader.Start();
 
@@ -202,7 +207,7 @@ public sealed class DiscordPresence : IDisposable
             var candidate = new NamedPipeClientStream(".", "discord-ipc-" + index, PipeDirection.InOut);
             try
             {
-                candidate.Connect(80);
+                candidate.Connect(500);
                 return candidate;
             }
             catch
@@ -213,6 +218,35 @@ public sealed class DiscordPresence : IDisposable
         return null;
     }
 
+    /// <summary>Waits for Discord's READY frame, answering pings. Returns false with a final status on failure.</summary>
+    private bool WaitForReady(NamedPipeClientStream connection, TimeSpan timeout)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        try
+        {
+            while (DateTime.UtcNow < deadline)
+            {
+                var remaining = (int)Math.Max(100, (deadline - DateTime.UtcNow).TotalMilliseconds);
+                using var cancellation = new CancellationTokenSource(remaining);
+                var frame = ReadFrame(connection, cancellation.Token);
+                if (frame is null) break;
+                if (frame.Value.Opcode == 3) { WriteFrame(connection, 4, frame.Value.Json); continue; }
+                if (frame.Value.Opcode == 2)
+                {
+                    SetStatus(frame.Value.Json.Contains("Invalid Client ID", StringComparison.OrdinalIgnoreCase) ? "Application ID ungültig" : "Discord getrennt");
+                    return false;
+                }
+                if (frame.Value.Opcode == 1)
+                {
+                    if (IsErrorFrame(frame.Value.Json)) { SetStatus("Application ID ungültig"); return false; }
+                    if (frame.Value.Json.Contains("\"evt\":\"READY\"", StringComparison.Ordinal)) return true;
+                }
+            }
+        }
+        catch { }
+        if (status == "Verbinde…") SetStatus("Discord antwortet nicht");
+        return false;
+    }
     private void ReadLoop(NamedPipeClientStream connection)
     {
         try
@@ -230,7 +264,6 @@ public sealed class DiscordPresence : IDisposable
                 else if (frame.Value.Opcode == 1)
                 {
                     if (IsErrorFrame(frame.Value.Json)) { SetStatus("Application ID ungültig"); break; }
-                    if (frame.Value.Json.Contains("\"evt\":\"READY\"", StringComparison.Ordinal)) SetStatus("Verbunden");
                 }
             }
         }
@@ -299,24 +332,26 @@ public sealed class DiscordPresence : IDisposable
         }
     }
 
-    private static (int Opcode, string Json)? ReadFrame(NamedPipeClientStream connection)
+    private static (int Opcode, string Json)? ReadFrame(NamedPipeClientStream connection, CancellationToken token = default)
     {
-        Span<byte> header = stackalloc byte[8];
-        if (!ReadExactly(connection, header)) return null;
+        var header = new byte[8];
+        if (!ReadExactly(connection, header, token)) return null;
         var opcode = BinaryPrimitives.ReadInt32LittleEndian(header);
-        var length = BinaryPrimitives.ReadInt32LittleEndian(header[4..]);
+        var length = BinaryPrimitives.ReadInt32LittleEndian(header.AsSpan(4));
         if (length < 0 || length > MaxFrameBytes) return null;
         var payload = new byte[length];
-        if (!ReadExactly(connection, payload)) return null;
+        if (!ReadExactly(connection, payload, token)) return null;
         return (opcode, Encoding.UTF8.GetString(payload));
     }
 
-    private static bool ReadExactly(Stream stream, Span<byte> buffer)
+    private static bool ReadExactly(Stream stream, byte[] buffer, CancellationToken token)
     {
         var offset = 0;
         while (offset < buffer.Length)
         {
-            var read = stream.Read(buffer[offset..]);
+            var read = token.CanBeCanceled
+                ? stream.ReadAsync(buffer.AsMemory(offset), token).AsTask().GetAwaiter().GetResult()
+                : stream.Read(buffer, offset, buffer.Length - offset);
             if (read <= 0) return false;
             offset += read;
         }

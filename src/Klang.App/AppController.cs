@@ -30,6 +30,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private readonly GlobalHotkeyService hotkeys;
     private readonly AudioDucker ducker;
     private readonly DiscordPresence? discordPresence;
+    private readonly SemaphoreSlim settingsWriteGate = new(1,1);
+    private DispatcherTimer? settingsSaveTimer;
     private readonly FeedbackSounds feedback = new();
     public OperationMachine Machine { get; } = new();
     private HardwareProfile? hardware;
@@ -365,15 +367,71 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         // leave the in-memory engine settings changed when the save fails.
         hotkeys.Register(Settings);
         ApplyEngineSettings();
-        SettingsStore.Save(Settings);
-        if(Settings.StoreHistory)History.Prune(Settings.HistoryRetentionDays);
-        if(!Brand.DataRoot.EndsWith("Klang2Development",StringComparison.OrdinalIgnoreCase))WindowIntegration.SetStartup(Settings.LaunchAtLogin);
+        ScheduleSettingsPersistence();
         Theme.Apply(Settings.Theme);
         overlay?.RefreshIdle();
+        SettingsSaved?.Invoke();
+    }
+    /// <summary>
+    /// Coalesces rapid settings edits and writes them off the UI thread after 200 ms. The JSON is
+    /// serialized on the UI thread so a later edit cannot race the background write.
+    /// </summary>
+    private void ScheduleSettingsPersistence()
+    {
+        if(settingsSaveTimer is null)
+        {
+            settingsSaveTimer=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(200)};
+            settingsSaveTimer.Tick+=(_,_)=>FlushScheduledSettings();
+        }
+        settingsSaveTimer.Stop();
+        settingsSaveTimer.Start();
+    }
+    private void FlushScheduledSettings()
+    {
+        settingsSaveTimer?.Stop();
+        Settings.Validate();
+        var json=SettingsStore.Serialize(Settings);
+        var retention=Settings.StoreHistory?Settings.HistoryRetentionDays:(int?)null;
+        var launchAtLogin=Settings.LaunchAtLogin;
+        var skipStartup=Brand.DataRoot.EndsWith("Klang2Development",StringComparison.OrdinalIgnoreCase);
+        _=Task.Run(async()=>
+        {
+            await settingsWriteGate.WaitAsync().ConfigureAwait(false);
+            try
+            {
+                SettingsStore.SaveSerialized(json);
+                if(retention is int days)History.Prune(days);
+                if(!skipStartup)WindowIntegration.SetStartup(launchAtLogin);
+            }
+            catch(Exception error){SafeLog.Write("SettingsSave",error);}
+            finally{settingsWriteGate.Release();}
+        });
+    }
+    /// <summary>Writes any pending debounced settings synchronously (used on shutdown).</summary>
+    private void FlushPendingSettings()
+    {
+        if(settingsSaveTimer?.IsEnabled!=true)return;
+        settingsSaveTimer.Stop();
+        try
+        {
+            if(settingsWriteGate.Wait(TimeSpan.FromSeconds(2)))
+            {
+                try
+                {
+                    SettingsStore.Save(Settings);
+                    if(Settings.StoreHistory)History.Prune(Settings.HistoryRetentionDays);
+                    if(!Brand.DataRoot.EndsWith("Klang2Development",StringComparison.OrdinalIgnoreCase))WindowIntegration.SetStartup(Settings.LaunchAtLogin);
+                }
+                finally{settingsWriteGate.Release();}
+            }
+        }
+        catch(Exception error){SafeLog.Write("SettingsSave",error);}
     }
     public event Action<string>? WorkspaceRequested;
+    /// <summary>Raised after settings were applied, so cached settings pages can be refreshed.</summary>
+    public event Action? SettingsSaved;
     public void OpenWorkspace(string page)=>WorkspaceRequested?.Invoke(page);
-    public void SaveDesktopPreferences(){SettingsStore.Save(Settings);overlay?.RefreshIdle();}
+    public void SaveDesktopPreferences(){ScheduleSettingsPersistence();overlay?.RefreshIdle();SettingsSaved?.Invoke();}
     public async Task PasteLastTranscriptAsync()
     {
         if(string.IsNullOrWhiteSpace(LastText))throw new InvalidOperationException("There is no transcript in this session.");
@@ -849,7 +907,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         var result = new { trayCreated, settingsOpened, modelCount = Models.Catalog.Count, microphoneCount = Audio.Microphones().Count, settingsValid = true, state = Machine.State.ToString(), pagesRendered = pagesRendered ?? [], pagesFailed = pagesFailed ?? [] };
         Settings.Validate(); return File.WriteAllTextAsync(Path.Combine(Brand.DataRoot, "smoke-test.json"), System.Text.Json.JsonSerializer.Serialize(result));
     }
-    public void Dispose() { operation?.Cancel(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
+    public void Dispose() { FlushPendingSettings(); operation?.Cancel(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
     public async Task StopSafelyAsync() { shuttingDown=true;preparation?.Cancel();operation?.Cancel();await startupSignal.Task;Cancel();await idleSignal.Task;await preparationTask;await Audio.StopAsync();await Task.Run(()=>Speech.UnloadAsync(CancellationToken.None));ducker.Dispose();feedback.Dispose(); }
     public Task PrepareQualityAsync() => preparationTask=PrepareQualityCoreAsync();
     private async Task PrepareQualityCoreAsync()

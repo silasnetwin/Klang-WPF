@@ -185,6 +185,8 @@ public sealed partial class MainWindow
                 groupItems.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;
                 chevron.Data=Geometry.Parse(expanded?"M1,3 L4,6 L7,3":"M3,1 L6,4 L3,7");
                 AutomationProperties.SetHelpText(groupHeader,expanded?"Collapse category":"Expand category");
+                // Cached settings pages must pick up the new category state on their next visit.
+                InvalidateSettingsPageCache();
             };
             groupHeader.Content=groupHeaderContent;
             groupHeader.Style=(Style)FindResource("SidebarNavigationButton");

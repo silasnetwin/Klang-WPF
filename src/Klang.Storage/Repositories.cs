@@ -65,15 +65,23 @@ public sealed class SettingsStore
             return new();
         }
     }
+    public string Serialize(AppSettings settings) => JsonSerializer.Serialize(settings, SerializerOptions);
+    /// <summary>Writes an already serialized snapshot; safe to call from a background thread.</summary>
+    public void SaveSerialized(string json)
+    {
+        File.WriteAllText(path + ".new", json);
+        File.Move(path + ".new", path, true);
+    }
     public void Save(AppSettings settings)
     {
         settings.Validate();
-        File.WriteAllText(path + ".new", JsonSerializer.Serialize(settings, SerializerOptions));
-        File.Move(path + ".new", path, true);
+        SaveSerialized(Serialize(settings));
     }
 }
 public sealed class HistoryRepository
 {
+    /// <summary>Raised after history or aggregate data changed, so cached pages can be invalidated.</summary>
+    public event Action? Changed;
     private readonly string connectionString;
     public HistoryRepository(string? directory = null)
     {
@@ -157,6 +165,7 @@ public sealed class HistoryRepository
         { cmd.CommandText="UPDATE improvement_totals SET count=count+1 WHERE id=1";cmd.ExecuteNonQuery(); }
         transaction.Commit();
         if(storeText&&retentionDays>0)Prune(retentionDays);
+        Changed?.Invoke();
     }
     public int Prune(int days,DateTimeOffset? now=null)
     {
@@ -164,7 +173,9 @@ public sealed class HistoryRepository
         using var db=Open();using var command=db.CreateCommand();
         command.CommandText="PRAGMA secure_delete=ON; DELETE FROM history WHERE stamp < $cutoff";
         command.Parameters.AddWithValue("$cutoff",(now??DateTimeOffset.UtcNow).AddDays(-days).ToUniversalTime().ToString("O"));
-        return command.ExecuteNonQuery();
+        var deleted=command.ExecuteNonQuery();
+        if(deleted>0)Changed?.Invoke();
+        return deleted;
     }
     public IReadOnlyList<HistoryEntry> Search(string query = "", DateTimeOffset? after = null, DateTimeOffset? before = null, string language = "", string application = "")
     {
@@ -176,7 +187,7 @@ public sealed class HistoryRepository
         while (reader.Read()) result.Add(new(reader.GetInt64(0), DateTimeOffset.Parse(reader.GetString(1)), reader.GetString(2), reader.GetString(3), reader.GetDouble(4), reader.GetString(5), reader.GetString(6), reader.GetString(7)));
         return result;
     }
-    public void Delete(long id) { using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "DELETE FROM history WHERE id=$id"; cmd.Parameters.AddWithValue("$id", id); cmd.ExecuteNonQuery(); }
+    public void Delete(long id) { using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "DELETE FROM history WHERE id=$id"; cmd.Parameters.AddWithValue("$id", id); if(cmd.ExecuteNonQuery()>0)Changed?.Invoke(); }
     public bool UpdateRetainedText(long id,string text)
     {
         if(id<=0||string.IsNullOrWhiteSpace(text)||text.Length>50000)throw new ArgumentException("Enter 1â€“50,000 characters of saved text.");
@@ -191,12 +202,13 @@ public sealed class HistoryRepository
         command.Parameters.AddWithValue("$id",entry.Id);command.Parameters.AddWithValue("$stamp",entry.Timestamp.ToUniversalTime().ToString("O"));command.Parameters.AddWithValue("$original",entry.Original);command.Parameters.AddWithValue("$enhanced",entry.Enhanced);command.Parameters.AddWithValue("$duration",entry.Duration);command.Parameters.AddWithValue("$language",entry.Language);command.Parameters.AddWithValue("$application",entry.Application);command.Parameters.AddWithValue("$model",entry.Model);
         return command.ExecuteNonQuery()==1;
     }
-    public void ClearHistory() { using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "PRAGMA secure_delete=ON; DELETE FROM history; PRAGMA wal_checkpoint(TRUNCATE); VACUUM;"; cmd.ExecuteNonQuery(); }
+    public void ClearHistory() { using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "PRAGMA secure_delete=ON; DELETE FROM history; PRAGMA wal_checkpoint(TRUNCATE); VACUUM;"; cmd.ExecuteNonQuery(); Changed?.Invoke(); }
     public void ResetStatistics()
     {
         using var db=Open();using var transaction=db.BeginTransaction();using var command=db.CreateCommand();
         command.Transaction=transaction;command.CommandText="DELETE FROM statistics; DELETE FROM daily_activity; DELETE FROM hourly_activity; DELETE FROM savings_daily; DELETE FROM delivery_receipts; DELETE FROM dictation_verified_daily; DELETE FROM voice_daily; UPDATE improvement_totals SET count=0";
         command.ExecuteNonQuery();transaction.Commit();
+        Changed?.Invoke();
     }
     public long TextImprovements()
     {
