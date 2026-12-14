@@ -1,121 +1,252 @@
-# Klang 2.0
+<p align="center">
+  <img src="docs/assets/klang-logo.png" width="110" alt="Klang">
+</p>
 
-**Private, local-first voice dictation for Windows.** Klang turns speech into text in the application you are using, with a compact recording pill, a native desktop workspace and optional tools for notes and development.
+<h1 align="center">Klang</h1>
 
-![Klang Home in the light theme](docs/assets/readme/home-light.png)
+<p align="center"><em>Deine Worte. Fertig formuliert. — Native AI Voice-to-Text &amp; Smart-Dictation Suite für Windows.</em></p>
 
-Klang is an actively developed Windows application. Core speech recognition runs locally after you install a model. Some optional features can contact external services when you explicitly configure or use them; see [Privacy and connections](#privacy-and-connections).
+<p align="center">
+  <img src="https://img.shields.io/badge/.NET-10-512BD4?style=flat-square" alt=".NET 10">
+  <img src="https://img.shields.io/badge/WPF-Windows%2011-0078D4?style=flat-square" alt="WPF / Windows 11">
+  <img src="https://img.shields.io/badge/Local%20Whisper-AI-6A4C93?style=flat-square" alt="Local Whisper AI">
+  <img src="https://img.shields.io/badge/Privacy-First-2E7D32?style=flat-square" alt="Privacy First">
+  <img src="https://img.shields.io/badge/Status-Active%20Development-E0A800?style=flat-square" alt="Active Development">
+</p>
 
-## Features
+<p align="center">
+  Version 0.1.3 · Herausgeber: SilasNet · <a href="https://klang.silasnet.win">klang.silasnet.win</a> · <a href="https://github.com/silasnetwin/Klang-WPF">Quellcode</a>
+</p>
 
-- **Desktop dictation:** local Parakeet TDT 0.6B v3 is the current provisional default; Whisper.cpp is available as another engine. Select an editable field, start with the configured shortcut and insert the finished transcript. Password fields and unsafe or uninspectable targets are refused.
-- **Native workspace:** Home, history, Insights, dictionary, snippets, writing tools, Scratchpad, Notetaker and settings, with warm light and graphite dark themes.
-- **Personal vocabulary:** private dictionary, optional curated vocabulary pack, and explicit workspace vocabulary for technical terms. Vocabulary support is post-recognition correction; Parakeet's current decoder does not provide acoustic vocabulary boosting.
-- **Notetaker:** explicitly started local recordings, live batch transcription, editable and searchable notes, folders, tags, import/export and optional summaries using an already installed local Ollama model.
-- **Vibe Coding:** optional, approved local Git workspace vocabulary for coding terms. An optional VS Code extension hands off signed snapshots of approved symbols; it is not a continuous connection.
-- **Optional local MCP:** stdio helper for diagnostics and individually permitted, explicitly approved Notetaker content. Disabled by default.
-- **Calendar and update tools:** manually imported local ICS calendars, local upcoming-event reminders, public GitHub repository metadata and official release discovery are optional.
-- **Insights:** local usage totals, activity, speaking metrics and estimated time saved. Estimates are labeled and incomplete historical timing is not reconstructed.
+## Kurzüberblick
 
-## Screenshots
+Klang ist eine native Windows-Desktop-App, die gesprochene Sprache in fertig formulierten Text verwandelt – auf dem eigenen Rechner, in jeder Anwendung, ohne Konto und ohne Cloud-Transkription. Die App verbindet lokale Spracherkennung, eine deterministische Text-Pipeline und optionale lokale Sprachmodelle zu einem Diktier-Workflow, der sich nahtlos in Windows einfügt.
 
-These are screenshots of the running native application captured during verification. They show test/example content, not personal dictation history.
+### Warum Klang?
 
-### Home
+- **Lokal:** Spracherkennung und Textverarbeitung laufen auf dem Gerät. Es gibt keine Cloud-Transkription und keinen Kontozwang.
+- **Privat:** Keine Telemetrie, kein Cloud-Diktat. Verlauf und Notizen liegen in einer lokalen SQLite-Datenbank – der Verlauf ist optional.
+- **Nativ:** WPF-Oberfläche, WASAPI-Audioaufnahme, globale Hotkeys, UI Automation und Tray-Integration. Keine Browser-Runtime, kein Electron.
+- **Flexibel:** Austauschbare lokale Modelle für Spracherkennung, Textveredelung und Sprechererkennung.
+- **Ohne Cloud-Bindung:** Modelle, Einstellungen und Daten bleiben auf dem PC. Updates laufen über HTTPS-Manifeste mit SHA-256-Prüfsumme.
 
-| Light | Dark |
-|---|---|
-| ![Home workspace, light theme](docs/assets/readme/home-light.png) | ![Home workspace, dark theme](docs/assets/readme/home-dark.png) |
+Klang befindet sich in aktiver Entwicklung. Die aktuelle Version 0.1.3 ist ein früher, aber vollständig lokal nutzbarer Stand. Funktionsumfang und Oberfläche können sich noch ändern; die lokale Verarbeitung ist der Kern des Designs.
 
-### Insights
+## So funktioniert Klang
 
-| Light | Dark |
-|---|---|
-| ![Insights dashboard, light theme](docs/assets/readme/insights-light.png) | ![Insights dashboard, dark theme](docs/assets/readme/insights-dark.png) |
+1. **Start:** `Ctrl+Shift+Space` (Toggle) oder `Ctrl+Alt+Space` (Push-to-Talk) löst die Aufnahme aus.
+2. **Aufnahme:** Klang erfasst das Mikrofonsignal über WASAPI (NAudio). Die schwebende Pill zeigt Pegel und Dauer.
+3. **Erkennung:** Die gewählte lokale Engine – Whisper, Parakeet oder Qwen3-ASR – erzeugt das Rohtranskript.
+4. **Veredelung:** Die Text-Pipeline setzt Interpunktion, entfernt Füllwörter, löst Selbstkorrekturen auf und wendet Vokabular, Snippets und Sprachkommandos an.
+5. **Einfügung:** Der fertige Text geht per UI Automation in das aktive Eingabefeld – mit Zwischenablage-Fallback und Wiederherstellung des vorherigen Inhalts.
 
-### Notetaker
+Alles davon passiert auf dem eigenen PC. Für Diktat und Textverarbeitung ist keine Internetverbindung nötig – nur für den Modell-Download und optionale Update-Prüfungen.
 
-| Light | Dark |
-|---|---|
-| ![Notetaker workspace, light theme](docs/assets/readme/notetaker-light.png) | ![Notetaker workspace, dark theme](docs/assets/readme/notetaker-dark.png) |
+## Kern-Features
 
-### Vibe Coding
+### 🎙️ Schwebende Studio-Pill
 
-| Light | Dark |
-|---|---|
-| ![Vibe Coding workspace, light theme](docs/assets/readme/vibe-coding-light.png) | ![Vibe Coding workspace, dark theme](docs/assets/readme/vibe-coding-dark.png) |
+Während der Aufnahme erscheint eine kompakte, immer im Vordergrund liegende Pill. Sie ist frei verschiebbar, aktiviert aber nicht das Fenster darunter (non-activating), sodass der Fokus in der Zielanwendung bleibt.
 
-### Connectors settings
+- **18-Balken-Wellenform** zur Pegelanzeige, flüssig mit 60 FPS gerendert
+- **Live-Timer** für die laufende Aufnahme
+- **Saisonale Flüssigglas-Dekorationen** zu Weihnachten, Neujahr, Valentinstag, Ostern und Geburtstag
 
-| Light | Dark |
-|---|---|
-| ![Connectors settings, light theme](docs/assets/readme/settings-connectors-light.png) | ![Connectors settings, dark theme](docs/assets/readme/settings-connectors-dark.png) |
+### 🧠 Lokale KI-Transkription
 
-## Speech pipeline
+Klang erkennt Sprache mit drei lokalen Engines:
 
-Klang captures audio only after the user starts dictation or a Notetaker session. Speech recognition runs through local native runtimes: NeMo-Speech.cpp for Parakeet TDT 0.6B v3 and whisper.cpp for Whisper. Runtime components are packaged with the application; model weights are installed separately and remain on the device. Parakeet remains provisional: broad natural-speech accuracy and sustained resource behavior have not been established for every accent, language mix or environment.
+- **Whisper** über whisper.cpp – mehrthreadige Inferenz, Stille-Erkennung vor der Erkennung, CPU mit optionaler Vulkan-GPU und CPU-Fallback.
+- **NeMo Parakeet TDT 0.6B v3** – lokale Erkennung über NeMo-Speech.cpp und die offizielle C-ABI.
+- **Qwen3-ASR 1.7B** – läuft in einem authentifizierten Windows-Named-Pipe-Sidecar ohne Netzwerk-Listener.
 
-After recognition, deterministic formatting, approved dictionary rules and optional coding vocabulary may adjust text. Ordinary dictation does not require a writing model. Optional grammar review and Notetaker summaries use an already installed local Ollama model when explicitly requested; model quality and latency need user review. If local correction fails, the original transcript is retained.
+Standardmäßig sind Deutsch (`de`) als Sprache und `small` als Spracherkennungsmodell eingestellt. Der Modellkatalog ist in die App eingebettet; Download und Verifikation erfolgen direkt in Klang.
 
-## Privacy and connections
+> **Schweizerdeutsch:** Deutsch ist Standard; die deutschen Whisper-Modelle geben schweizerdeutsche Äußerungen in der Regel hochdeutsch wieder – ein separates Dialektmodell gibt es nicht.
 
-- Dictation recognition and ordinary text processing are local. There is no required account, subscription, telemetry service or cloud speech fallback.
-- History and usage statistics are stored locally. History is configurable; raw dictation audio is not retained after successful processing by default. Temporary capture files are cleaned up on completion/cancellation.
-- Notetaker records only after explicit initiation. Ask for appropriate consent from other participants. Summaries require an installed, running local model and an explicit request.
-- The optional MCP helper uses local stdio and is disabled by default. Diagnostic tools expose bounded status/metrics; note tools require separate permissions and per-note approval. Connecting an external AI client can send approved note text to that client/provider. Revoking access prevents future reads but cannot recall text already shared.
-- ICS import reads a file selected by the user and keeps a bounded local event cache. It does not subscribe to remote calendars or start recording when an event begins.
-- GitHub integration reads public repository metadata for one configured repository. The Update Center checks official release metadata and can download supported packages after user action; it does not install or execute them.
-- Google/Outlook calendar OAuth, CalDAV, private GitHub access, Gmail, Notion and Slack are not configured integrations. They are not advertised as working connectors.
+### ✨ Smart-Enhancement & Sprachkommandos
 
-See [Notetaker and MCP details](docs/v2/NOTETAKER_MCP_MILESTONE.md), [connector and update details](docs/v2/CONNECTORS_UPDATE_MILESTONE.md), and the [privacy and security policy](SECURITY.md).
+Nach der Erkennung formt eine Text-Pipeline das Transkript:
 
-## Installation
+- **Deutsche Interpunktion** – gesprochene Satzzeichen werden umgesetzt.
+- **Füllwort-Entfernung** – Füllwörter werden aus dem Text entfernt.
+- **Explizite Selbstkorrekturen** – Formulierungen wie „nein doch", „ich meine" oder „ach nein" werden erkannt und korrigiert.
+- **Sprachkommandos** – Meta-Anweisungen und Übersetzungen werden als Kommandos verstanden.
+- **Eigenes Vokabular** – benutzerdefinierte Wörter, Vokabular-Korrekturen und Importe.
+- **Snippets** – Textbausteine für wiederkehrende Inhalte.
 
-Download current published files from [GitHub Releases](https://github.com/silasnetwin/Klang/releases):
+Für die Textveredelung steht ein lokales Schreibmodell über LLamaSharp sowie eine optionale Ollama-Grammatikprüfung bereit. Die deterministische Pipeline funktioniert auch ohne Schreibmodell.
 
-- **Installer:** `Klang-Setup-x64.exe` installs per user and does not require administrator rights.
-- **Portable:** `Klang-Portable-x64.zip`; extract it and launch `Klang.App.exe`.
+### ✏️ „Text bearbeiten"-Popover
 
-The installer and portable package are currently unsigned. A checksum can detect accidental file changes, but does not prove who published a file. Review the release and Windows security prompts before running downloaded software. Do not use these links as a promise that a newer release exists; check the Releases page for available assets.
+Mit `Ctrl+Shift+E` lässt sich markierter Text in einem Bearbeiten-Popover nachbearbeiten, ohne die Zielanwendung zu verlassen.
 
-Speech models are separate downloads. Install one from Klang's Models settings before dictating. Models carry their own terms and licenses. Development builds use a separate data directory from stable installs; do not copy or delete local data directories when switching builds.
+Beim Einfügen nutzt Klang UI Automation und fällt bei Bedarf auf die Zwischenablage zurück; deren vorheriger Inhalt wird anschließend wiederhergestellt. App-spezifische Einfügeprofile berücksichtigen die Eigenheiten unterschiedlicher Zielanwendungen.
 
-## Developer build
+### 💼 Pro-Workflows (Meetings & Batch)
 
-The application is a native C# WPF desktop app targeting Windows, with local C# services and native C/C++ speech runtimes. No browser-based UI runtime is used.
+- **Meetings:** Mikrofon- und Systemaudio werden per WASAPI gleichzeitig aufgezeichnet; WeSpeaker übernimmt die Sprecherdiarisierung. Die Notizen werden lokal gespeichert und als PDF exportiert.
+- **Batch-Transkription:** Die folgenden zehn Audio- und Videoformate werden in einem Durchgang verarbeitet:
+  `.wav`, `.mp3`, `.m4a`, `.aac`, `.flac`, `.ogg`, `.mp4`, `.mov`, `.mkv`, `.webm` – Ausgabe als TXT, SRT oder VTT.
 
-Requirements: Windows x64, Git with submodules, .NET 10 SDK, Visual Studio 2022 C++ desktop workload, CMake and vcpkg. From a PowerShell prompt:
+### 🔒 System-Integration & Datenschutz
+
+Klang lebt im Tray und ist über globale Hotkeys in jeder Anwendung erreichbar. UI Automation fügt Text ein, wo Windows es zulässt; die Zwischenablage dient als Fallback und wird wiederhergestellt. Discord Rich Presence zeigt nur Status und Modellnamen. Es gibt kein Konto, keine Telemetrie und keine Cloud-Transkription – Verlauf und Insights liegen in einer lokalen SQLite-Datenbank.
+
+Ein Onboarding führt beim ersten Start durch die Einrichtung, das Update-Center prüft HTTPS-Manifeste mit SHA-256-Prüfsumme, und ein verstecktes Entwickler-Dashboard gibt Einblick in interne Zustände.
+
+### Klang im Vergleich
+
+| Funktion | Klang | Typische Cloud-Diktierdienste |
+|:--|:--:|:--:|
+| Spracherkennung auf dem Gerät | ✅ lokal | ❌ auf Anbieterservern |
+| Diktat ohne Internetverbindung | ✅ nach Modell-Download | ❌ in der Regel nicht |
+| Konto oder Login | ✅ nicht erforderlich | ❌ meist erforderlich |
+| Telemetrie | ✅ keine | ❌ häufig standardmäßig |
+| Cloud-Transkription | ✅ keine | ❌ fester Bestandteil |
+| Verlauf | ✅ optional, lokal | ❌ in der Regel im Cloud-Konto |
+| Eigene Modelle | ✅ austauschbar | ❌ nicht vorgesehen |
+| Globale Hotkeys & System-Integration | ✅ nativ | teilweise |
+
+Die rechte Spalte fasst übliche Cloud-Diktierdienste zusammen; einzelne Anbieter unterscheiden sich im Detail.
+
+## Modelle & Sprachen
+
+| Modell | Aufgabe |
+|:--|:--|
+| Whisper `tiny`, `base`, `small`, `medium`, `large-v2`, `large-v3`, `large-v3-turbo` | Spracherkennung |
+| `parakeet-tdt-0.6b-v3` | Spracherkennung |
+| `qwen3-asr-1.7b` | Spracherkennung im Qwen-Sidecar |
+| `qwen3-4b`, `qwen2.5-1.5b` | Schreib- und Veredelungsmodelle |
+| `wespeaker` | Sprechererkennung für Meetings |
+
+Die App führt eine breite Sprachliste; Deutsch (`de`) ist die Standardsprache und `small` das Standard-Sprachmodell. Modelle sind nicht Teil des Repositories: Sie werden in der App geladen, bleiben auf dem Gerät und unterliegen eigenen Lizenzen.
+
+## Tech-Stack & Architektur
+
+Klang ist als .NET-Lösung (`Klang.slnx`) organisiert: WPF-Oberfläche, getrennte Domänen-, Audio-, Transkriptions- und Speicherprojekte sowie native CMake-Wrapper für die Sprachlaufzeiten. Insgesamt liegen zwölf Projekte unter `src/`.
+
+| Technologie | Zweck |
+|:--|:--|
+| .NET 10 · C# · WPF (x64) | Shell, Seiten, RecordingOverlay, Tray, Onboarding, Dev-Dashboard |
+| NAudio 2.2.1 | WASAPI-Aufnahme von Mikrofon und Systemaudio, Feedback-Töne |
+| whisper.cpp v1.9.4 | Whisper-Inferenz über den nativen CMake-Wrapper |
+| NeMo-Speech.cpp v0.1.0 | Parakeet-TDT-0.6B-v3-Inferenz über die offizielle C-ABI |
+| sherpa-onnx 1.13.8 | WeSpeaker-Sprecherdiarisierung für Meetings |
+| LLamaSharp 0.27.0 (+ CPU-/Vulkan-Backend) | lokales Schreibmodell für die Textveredelung |
+| Ollama | optionale lokale Grammatikprüfung |
+| Microsoft.Data.Sqlite 10.0.0 · SQLitePCLRaw 3.0.5 | SQLite für Verlauf und Notizen |
+| PDFsharp-WPF 6.2.2 | PDF-Export von Meeting-Notizen |
+| Microsoft.Extensions.DependencyInjection 10.0.0 | Dienstkomposition in der App |
+| xUnit 2.9.3 | Test-Suite in `tests/Klang.Tests` |
+
+Die Anwendung ist für Windows 10 und 11 ausgelegt, nutzt `net10.0-windows` mit aktivierten nullable reference types und ist Per-Monitor-V2-DPI-fähig.
+
+### Verzeichnisstruktur
+
+```text
+Klang-WPF/
+├── src/
+│   ├── Klang.App/                    # WPF-Shell, Seiten, RecordingOverlay, Tray, Onboarding, Dev-Dashboard
+│   ├── Klang.Core/                   # Domäne, Einstellungen, Sprachen, Text-Pipeline, Cleanup,
+│   │                                 # Selbstkorrekturen, Hardwareprofile, Insights, Saisonkalender
+│   ├── Klang.Audio/                  # WASAPI-Aufnahme über NAudio, Feedback-Töne
+│   ├── Klang.Transcription/           # Whisper-, Parakeet- und Qwen3-ASR-Engines, Qwen-Sidecar
+│   ├── Klang.Enhancement/            # LLamaSharp (lokales Schreibmodell), Ollama-Grammatik
+│   ├── Klang.Models/                # eingebetteter Modellkatalog, Download und Verifikation
+│   ├── Klang.Storage/               # Einstellungs-Speicher, SQLite (Verlauf, Notizen)
+│   ├── Klang.Meetings/              # Meeting-Aufnahme, WeSpeaker-Diarisierung, PDF-Export
+│   ├── Klang.Updater/               # HTTPS-Update-Manifeste, SHA-256, GitHub Releases
+│   ├── Klang.WindowsIntegration/    # globale Hotkeys, UIA-Einfügung, Zwischenablage,
+│   │                                 # Discord IPC, Hardwareerkennung
+│   ├── Klang.Transcription.Native/   # CMake-Wrapper: whisper.cpp v1.9.4
+│   └── Klang.Parakeet.Native/        # CMake-Wrapper: NeMo-Speech.cpp v0.1.0
+├── tests/
+│   ├── Klang.Tests/                 # xUnit-Suite
+│   └── Klang.NativeSmoke/            # Smoke-Test der nativen Inferenz
+├── installer/
+│   └── Klang.Setup/                 # Per-User-Installer, keine Administratorrechte nötig
+├── docs/                            # Architektur, Design, Milestones, Screenshots, Logo
+├── build.ps1                        # vollständige Build-Pipeline
+└── Klang.slnx                       # Solution
+```
+
+Die Plattformabhängigkeiten bleiben in ihren jeweiligen Modulen: Audio in `Klang.Audio`, Spracherkennung in `Klang.Transcription`, Speicherung in `Klang.Storage`, Windows-Integration in `Klang.WindowsIntegration`. `Klang.Core` enthält Domäne, Einstellungen und die Textverarbeitung.
+
+## Installation & Build
+
+### Voraussetzungen
+
+- Windows 10 oder 11 (x64)
+- [.NET 10 SDK](https://dotnet.microsoft.com/download)
+- Git inklusive Submodulen (für `third_party/`)
+- Für die nativen Runtimes: CMake, Visual Studio mit C++-Desktop-Workload und vcpkg
+
+### Managed Build
 
 ```powershell
-git clone --recurse-submodules https://github.com/silasnetwin/Klang.git
-cd Klang
+dotnet restore Klang.slnx
+dotnet build Klang.slnx -c Release
+dotnet run --project src/Klang.App -c Release
+```
+
+Für die Arbeit an der Oberfläche genügt nach dem Restore ein Managed Build; die Spracherkennung benötigt zusätzlich die nativen Runtimes.
+
+### Vollständiger Build
+
+Für die komplette Pipeline inklusive nativer Runtimes, Tests und Installer:
+
+```powershell
 ./build.ps1 -Configuration Release
 ```
 
-The build script restores dependencies, compiles native runtimes, runs tests and produces the portable ZIP and per-user installer under `dist/`. It may download build dependencies, but does not download speech-model weights. For managed-only iteration after restore:
+Das Skript kompiliert die nativen Runtimes, führt die Tests aus und erzeugt das portable ZIP sowie den Per-User-Installer unter `dist/`.
 
-```powershell
-dotnet build Klang.slnx -c Release
-dotnet test Klang.slnx -c Release
-```
+### Sprachmodell installieren
 
-See [VS Code adapter setup](extensions/klang-vscode/README.md), [architecture](docs/v2/ARCHITECTURE.md), [roadmap](docs/v2/ROADMAP.md), [known limitations](docs/v2/KNOWN_LIMITATIONS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+Klang bringt keine Modellgewichte mit. Nach dem ersten Start muss unter **Modelle** ein Sprachmodell heruntergeladen werden – erst danach ist Diktat möglich. Modelle werden separat geladen, bleiben auf dem Gerät und unterliegen eigenen Lizenzen.
 
-## Known limitations
+## Tastenkürzel & Bedienung
 
-- Parakeet and Whisper have not been validated across a broad, representative set of natural German, English and mixed-language speech. Parakeet's current decoder does not expose acoustic language prompting or language identification.
-- German/English grammar correction is conservative. General grammar quality, accents, slang, self-corrections, numbers and technical terminology can vary; review important text before use.
-- UI Automation varies between applications. Klang refuses password fields, browser address bars, terminals under restrictive policies, and targets Windows cannot verify. Focus the intended editable field first. Automatic Enter/submission is disabled by default.
-- Notetaker live transcription is batched rather than token-streaming; speaker separation is unavailable. System-audio capture depends on Windows audio devices and has not been verified across all hardware.
-- The VS Code adapter is an explicit snapshot handoff. Codex, Visual Studio and Cursor do not have direct workspace adapters here. The workspace index is bounded and is not a full compiler/parser.
-- MCP compatibility was verified with Codex discovery/protocol checks; invocation selected by a signed-in model inside a chat is not guaranteed. Only approved notes are shared, and external clients may send their content to their provider.
-- External calendar OAuth, CalDAV, private GitHub, Gmail, Notion and Slack are unavailable. Update packages are not authenticated by a trusted publisher signature and are not installed automatically.
-- Mixed-DPI, full-screen overlay behavior, sustained long-session resource use, clean-machine install/uninstall and some physical hotkey/insertion paths still need wider manual testing.
+| Kürzel / Aktion | Funktion |
+|:--|:--|
+| `Ctrl+Shift+Space` | Diktat ein- und ausschalten (Toggle) |
+| `Ctrl+Alt+Space` | Push-to-Talk – Aufnahme, solange die Tasten gehalten werden |
+| `Ctrl+Shift+E` | Markierten Text bearbeiten |
+| Tray, Linksklick | Hauptfenster öffnen |
+| Tray, Rechtsklick | Thematisches Kontextmenü |
+| `Ctrl+Shift+D` | Verstecktes Entwickler-Dashboard (alternativ fünf Klicks auf die Versionsnummer unter „Über") |
 
-Progress and test scope are recorded in [docs/v2/PROGRESS.md](docs/v2/PROGRESS.md) and the milestone reports under [docs/v2](docs/v2/).
+Die drei Diktat-Hotkeys lassen sich in den Einstellungen ändern.
 
-## License and acknowledgements
+## Datenschutz
 
-Klang application code is proprietary; all rights reserved. See [LICENSE](LICENSE). Third-party runtimes and libraries remain under their own licenses. Read [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the accompanying license files before redistribution.
+Klang ist lokal-first: Es gibt kein Konto, keine Telemetrie und keine Cloud-Transkription. Alle gespeicherten Daten bleiben auf dem eigenen Rechner.
 
-Klang is developed by [SilasNet](https://github.com/silasnetwin).
+| Datum | Ablageort |
+|:--|:--|
+| Einstellungen | `%LOCALAPPDATA%\SilasNet\Klang\settings.json` |
+| Verlauf und Notizen | `%LOCALAPPDATA%\SilasNet\Klang\klang.db` (SQLite) |
+| Modelle | lokal auf dem Gerät, separat heruntergeladen |
+
+- Die Datenwurzel lässt sich über die Umgebungsvariable `KLANG_DATA_ROOT` überschreiben.
+- Der Transkript-Verlauf ist optional und standardmäßig aus.
+- Discord Rich Presence überträgt nur Status und Modellnamen.
+- Updates laufen über HTTPS-Manifeste mit SHA-256-Prüfsumme, optional über GitHub Releases.
+- Development-Builds verwenden ein separates Datenverzeichnis (`%LOCALAPPDATA%\SilasNet\Klang2Development`), damit Test- und stabile Daten nicht vermischt werden.
+
+## Mitwirken
+
+Hinweise für Mitwirkende stehen in [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitsrelevante Meldungen gehören in die [Sicherheitsrichtlinie](SECURITY.md). Beiträge sind derzeit autorisierten Mitwirkenden vorbehalten.
+
+## Lizenz
+
+Klang ist proprietäre Software von SilasNet. Alle Rechte sind vorbehalten. Ohne vorherige schriftliche Erlaubnis ist das Kopieren, Verändern, Weiterverbreiten, Unterlizenzieren oder kommerzielle Nutzen des Repositories oder der kompilierten Anwendung nicht gestattet. Die vollständigen Bedingungen stehen in [LICENSE](LICENSE).
+
+Bestandteile von Drittanbietern – unter anderem whisper.cpp, llama.cpp, .NET, NAudio, SQLitePCLRaw, PDFsharp, sherpa-onnx und WeSpeaker – stehen unter ihren jeweiligen Lizenzen. Die vollständige Attribution steht in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+
+Sprach- und Schreibmodelle sind nicht Teil des Repositories; sie werden separat geladen und unterliegen eigenen Lizenzen.
+
+---
+
+<p align="center"><sub>Entwickelt von SilasNet · <a href="https://klang.silasnet.win">klang.silasnet.win</a></sub></p>

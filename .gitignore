@@ -5,3 +5,28 @@ dist/
 artifacts/
 *.user
 *.log
+
+# Visual Studio / user state
+.vs/
+*.suo
+*.userosscache
+*.sln.docstates
+
+# Local speech / writing models and runtimes
+*.bin
+*.onnx
+*.gguf
+
+# Local databases
+*.db
+*.db-wal
+*.db-shm
+*.db-journal
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+
+# Test and coverage output
+TestResults/
+*.trx
+coverage*.xml
