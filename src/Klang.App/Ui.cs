@@ -80,6 +80,25 @@ internal static class Ui
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size * .24), ClipToBounds = true, Child = image };
     }
+    /// <summary>The liquid-glass wave mark used only in the navigation rail.</summary>
+    internal static Border SidebarLogo(double size = 30)
+    {
+        var image = new System.Windows.Controls.Image { Width = size, Height = size, Stretch = Stretch.Uniform };
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri("pack://application:,,,/Klang.App;component/Assets/sidebar-logo.png", UriKind.Absolute);
+            bitmap.DecodePixelWidth = Math.Max(1, (int)Math.Round(size * 2));
+            bitmap.EndInit();
+            bitmap.Freeze();
+            image.Source = bitmap;
+        }
+        catch { }
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        return new Border { Width = size, Height = size, Child = image, Background = Brushes.Transparent };
+    }
     internal static TextBlock Text(string text, double size = 14, bool muted = false)
     {
         size = Math.Max(12, size);
