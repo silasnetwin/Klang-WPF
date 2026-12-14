@@ -571,7 +571,7 @@ public sealed class RecordingOverlay : ThemedWindow
         var today = DateTime.Now;
         var value = SeasonalCalendar.EventFor(today, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
         var style = SeasonalAppearance.Effective(controller.Settings, value);
-        var key = $"{today:yyyy-MM-dd}|{controller.Settings.BirthdayMonth}|{controller.Settings.BirthdayDay}|{controller.Settings.SeasonalPreview}|{style.Size}|{style.OffsetX}|{style.OffsetY}";
+        var key = $"{today:yyyy-MM-dd}|{controller.Settings.BirthdayMonth}|{controller.Settings.BirthdayDay}|{controller.Settings.SeasonalPreview}|{style.Size}|{style.OffsetX}|{style.OffsetY}|{style.Rotation}";
         if (key == decorKey) return;
         decorKey = key;
         decorHost.Content = CreateSeasonalDecor(controller);

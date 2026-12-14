@@ -91,11 +91,11 @@ public static class SeasonalAppearance
 {
     public static SeasonalIconStyle Default(SeasonalEvent value) => value switch
     {
-        SeasonalEvent.Christmas => new(36, 2, -30, -10),
-        SeasonalEvent.NewYear => new(40, 2, -31),
-        SeasonalEvent.Valentines => new(34, 4, -26),
-        SeasonalEvent.Easter => new(38, 2, -33),
-        SeasonalEvent.Birthday => new(38, 2, -24),
+        SeasonalEvent.Christmas => new(44, 6, -14, -8),
+        SeasonalEvent.NewYear => new(48, 6, -16, 6),
+        SeasonalEvent.Valentines => new(40, 7, -13),
+        SeasonalEvent.Easter => new(46, 6, -15, 4),
+        SeasonalEvent.Birthday => new(44, 5, -14),
         _ => new(0, 0, 0)
     };
 
