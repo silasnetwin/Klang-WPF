@@ -30,6 +30,33 @@ internal static class Native
     [DllImport("user32.dll")] internal static extern bool IsIconic(nint hwnd);
     [DllImport("user32.dll")] internal static extern void SwitchToThisWindow(nint hwnd,bool altTab);
     [DllImport("kernel32.dll")] internal static extern uint GetCurrentThreadId();
+    [DllImport("kernel32.dll")] internal static extern nint GetCurrentProcess();
+    [DllImport("kernel32.dll", SetLastError=true)] internal static extern nint OpenProcess(uint access, bool inherit, uint processId);
+    [DllImport("kernel32.dll", SetLastError=true)] internal static extern bool CloseHandle(nint handle);
+    [DllImport("advapi32.dll", SetLastError=true)] internal static extern bool OpenProcessToken(nint process, uint access, out nint token);
+    [DllImport("advapi32.dll", SetLastError=true)] internal static extern bool GetTokenInformation(nint token, int infoClass, out int info, uint length, out uint returned);
+    private const uint ProcessQueryLimitedInformation=0x1000, TokenQuery=0x0008;
+    private const int TokenElevation=20;
+    private static bool IsElevated(nint process)
+    {
+        if(!OpenProcessToken(process,TokenQuery,out var token))return false;
+        try { return GetTokenInformation(token,TokenElevation,out var elevated,sizeof(int),out _) && elevated!=0; }
+        finally { CloseHandle(token); }
+    }
+    /// <summary>True when UIPI blocks our input because the target runs elevated and we do not.</summary>
+    internal static bool TargetBlocksInput(nint window)
+    {
+        if(window==0)return false;
+        try
+        {
+            GetWindowThreadProcessId(window,out var processId);
+            var target=OpenProcess(ProcessQueryLimitedInformation,false,processId);
+            if(target==0)return false;
+            try { return IsElevated(target)&&!IsElevated(GetCurrentProcess()); }
+            finally { CloseHandle(target); }
+        }
+        catch { return false; }
+    }
     [DllImport("user32.dll")] internal static extern bool IsWindow(nint hwnd);
     [DllImport("user32.dll")] internal static extern bool IsWindowVisible(nint hwnd);
     [DllImport("user32.dll")] internal static extern nint GetWindow(nint hwnd, uint command);

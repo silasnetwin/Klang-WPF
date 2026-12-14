@@ -543,14 +543,19 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         // models guess. Only the outer edges are removed, so a pause inside a sentence stays.
         var prepared = wave;
         string? trimmed = null;
+        string? normalized = null;
         try
         {
             trimmed = Path.Combine(Path.GetDirectoryName(wave)!,Path.GetFileNameWithoutExtension(wave)+".trim.wav");
             if(AudioFiles.TrimSilence(wave,trimmed,token))prepared=trimmed;
             else trimmed=null;
+            // Quiet or mumbled speech gets a gentle gain lift; normal audio stays untouched.
+            normalized = Path.Combine(Path.GetDirectoryName(wave)!,Path.GetFileNameWithoutExtension(wave)+".norm.wav");
+            if(AudioFiles.Normalize(prepared,normalized,token))prepared=normalized;
+            else normalized=null;
         }
         catch(OperationCanceledException){throw;}
-        catch(Exception error){SafeLog.Write("SilenceTrim",error);trimmed=null;}
+        catch(Exception error){SafeLog.Write("AudioPrepare",error);}
         try
         {
             foreach (var model in candidates)
@@ -562,7 +567,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                     var modelPath=Models.PathFor(model);
                     var language=Speech is TranscriptionEngineRouter router?router.LanguageFor(modelPath,Settings.Language):Settings.Language;
                     using var priority=new InferencePriorityScope(Settings.QuietMode);
-                    var result=await Speech.TranscribeAsync(prepared, modelPath, language, VocabularyPrompt.Build(language, Settings.CustomWords), Settings.KeepSpeechLoaded&&!Settings.QuietMode, token);
+                    var result=await Speech.TranscribeAsync(prepared, modelPath, language, VocabularyPrompt.Build(language, KlangDictionary.PromptTerms(Settings.CustomWords, Settings.VocabularyCorrections)), Settings.KeepSpeechLoaded&&!Settings.QuietMode, token);
                     if(string.IsNullOrWhiteSpace(result.Text))
                     {
                         emptyResult=result;
@@ -589,7 +594,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         }
         finally
         {
-            if(trimmed is not null){try{File.Delete(trimmed);}catch(IOException error){SafeLog.Write("TempCleanup",error);}}
+            foreach(var temp in new[]{trimmed,normalized})
+                if(temp is not null){try{File.Delete(temp);}catch(IOException error){SafeLog.Write("TempCleanup",error);}}
         }
     }
     private List<ModelDefinition> AvailableSpeechModels() =>
@@ -796,7 +802,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                         var signal = await Task.Run(() => AudioFiles.Analyze(snapshot, cts.Token), cts.Token).ConfigureAwait(false);
                         if (signal.Duration.TotalMilliseconds < 800 || signal.Rms < .0005) continue;
                         var language = Speech is TranscriptionEngineRouter router ? router.LanguageFor(modelPath, Settings.Language) : Settings.Language;
-                        var result = await Speech.TranscribeAsync(snapshot, modelPath, language, VocabularyPrompt.Build(language, Settings.CustomWords), true, cts.Token).ConfigureAwait(false);
+                        var result = await Speech.TranscribeAsync(snapshot, modelPath, language, VocabularyPrompt.Build(language, KlangDictionary.PromptTerms(Settings.CustomWords, Settings.VocabularyCorrections)), true, cts.Token).ConfigureAwait(false);
                         var text = (result.Text ?? "").Trim();
                         if (!string.IsNullOrWhiteSpace(text) && text != last)
                         {

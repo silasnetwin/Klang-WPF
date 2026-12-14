@@ -117,7 +117,14 @@ public sealed partial class MainWindow
         searchLabel.Margin=new Thickness(0,0,0,8);
         var searchBox=Ui.Input(settingsSearchText);
         searchBox.ToolTip="Search by category or setting name";
+        searchBox.Padding=new Thickness(30,0,0,0);
         AutomationProperties.SetName(searchBox,"Search settings");
+        var searchRow=new Grid();
+        searchRow.Children.Add(searchBox);
+        var searchIcon=(FrameworkElement)Ui.Icon(Ui.SearchSvgIcon,14);
+        searchIcon.HorizontalAlignment=HorizontalAlignment.Left;searchIcon.VerticalAlignment=VerticalAlignment.Center;
+        searchIcon.Margin=new Thickness(9,0,0,0);searchIcon.IsHitTestVisible=false;
+        searchRow.Children.Add(searchIcon);
         var searchResults=new ListBox{MaxHeight=176,Margin=new Thickness(0,8,0,0),Visibility=Visibility.Collapsed};
         AutomationProperties.SetName(searchResults,"Matching settings");
         var resultTemplate=new DataTemplate(typeof(SettingsSearchResult));
@@ -138,7 +145,7 @@ public sealed partial class MainWindow
         noMatches.Margin=new Thickness(2,8,0,0);
         noMatches.Visibility=Visibility.Collapsed;
         searchPanel.Children.Add(searchLabel);
-        searchPanel.Children.Add(searchBox);
+        searchPanel.Children.Add(searchRow);
         searchPanel.Children.Add(searchResults);
         searchPanel.Children.Add(noMatches);
         root.Children.Add(searchPanel);

@@ -8,6 +8,12 @@ namespace Klang.App;
 
 public sealed class RecordingOverlay : ThemedWindow
 {
+    // The window is a transparent safe zone around the pill. The glow (blur up to 18)
+    // must never touch the window edge, so the pill keeps >= 11 DIP on every side.
+    internal const double SafeWidth=152, SafeHeight=56;
+    internal const double IdleWidth=30, IdleHeight=6;
+    internal const double ActiveWidth=120, ActiveHeight=34;
+    internal const double ErrorWidth=140, ErrorHeight=36;
     private readonly AppController controller;
     private readonly TextBlock caption=new(){FontSize=11,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap};
     private readonly TextBlock detail=new(){FontSize=10,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap,Margin=new Thickness(4,0,16,0),Visibility=Visibility.Collapsed};
@@ -20,10 +26,12 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly DispatcherTimer timer;
     private readonly DispatcherTimer dismiss;
     private readonly DispatcherTimer anchorTimer;
-    private readonly ContentControl decorHost=new(){IsHitTestVisible=false,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,0,4,0)};
+    private readonly ContentControl decorHost=new(){IsHitTestVisible=false,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,-10,-8,0)};
     private string decorKey="";
+    private string lastTimerText="";
     private DateTime lastToggle=DateTime.MinValue;
     private bool notice;
+    private bool expanded;
     private bool closed;
     private string? errorDetails;
     private OperationState state;
@@ -33,7 +41,7 @@ public sealed class RecordingOverlay : ThemedWindow
     internal double PillOpacity=>pill.Opacity;
     public RecordingOverlay(AppController controller)
     {
-        this.controller=controller;Width=116;Height=44;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;Topmost=true;ShowActivated=false;ShowInTaskbar=false;WindowStartupLocation=WindowStartupLocation.Manual;
+        this.controller=controller;Width=SafeWidth;Height=SafeHeight;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;Topmost=true;ShowActivated=false;ShowInTaskbar=false;WindowStartupLocation=WindowStartupLocation.Manual;
         caption.Foreground=Brushes.White;
         detail.Foreground=new SolidColorBrush(Color.FromRgb(0xC8,0xCC,0xD2));
         waveform.HorizontalAlignment=HorizontalAlignment.Center;
@@ -52,11 +60,14 @@ public sealed class RecordingOverlay : ThemedWindow
         Grid.SetColumn(detail,2);statusRow.Children.Add(detail);
         Grid.SetRow(statusRow,0);compact.Children.Add(statusRow);
         Grid.SetRow(waveform,1);compact.Children.Add(waveform);
-        pill=new Border{CornerRadius=new CornerRadius(14),Padding=new Thickness(8,4,8,4),Child=compact,BorderThickness=new Thickness(1),Background=new SolidColorBrush(Color.FromRgb(0x14,0x14,0x16)),BorderBrush=new SolidColorBrush(Color.FromRgb(0x3A,0x3A,0x3E)),SnapsToDevicePixels=true,Opacity=0,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
+        pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(3),Padding=new Thickness(0),Child=compact,BorderThickness=new Thickness(1),Background=new SolidColorBrush(Color.FromRgb(0x14,0x14,0x16)),BorderBrush=new SolidColorBrush(Color.FromRgb(0x3A,0x3A,0x3E)),SnapsToDevicePixels=true,Opacity=0,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
+        compact.Opacity=0;
         RenderOptions.SetEdgeMode(pill, EdgeMode.Unspecified);
+        var pillHost=new Grid{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        pillHost.Children.Add(pill);
+        pillHost.Children.Add(decorHost);
         var root=new Grid{ClipToBounds=false,SnapsToDevicePixels=true};
-        root.Children.Add(pill);
-        root.Children.Add(decorHost);
+        root.Children.Add(pillHost);
         Content=root;
         statusIcon.Content=Ui.Icon(Ui.MicSvgIcon,12);
         UseCompact();
@@ -72,7 +83,13 @@ public sealed class RecordingOverlay : ThemedWindow
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=OnDisplaySettingsChanged;
         Deactivated+=(_,_)=>EnsureVisible();
         IsVisibleChanged+=(_,_)=>{ if(!IsVisible && !controller.Busy) Dispatcher.BeginInvoke(EnsureVisible, DispatcherPriority.Background); };
-        timer=new DispatcherTimer(TimeSpan.FromMilliseconds(100),DispatcherPriority.Render,(_,_)=>{if(state==OperationState.Recording){detail.Text=clock.Elapsed.ToString(@"mm\:ss");System.Windows.Automation.AutomationProperties.SetName(detail,"Recording duration "+detail.Text);}},Dispatcher);timer.Stop();
+        timer=new DispatcherTimer(TimeSpan.FromMilliseconds(250),DispatcherPriority.Render,(_,_)=>{
+            if(state!=OperationState.Recording)return;
+            var text=FormatElapsed(clock.Elapsed);
+            if(text==lastTimerText)return;
+            lastTimerText=text;detail.Text=text;
+            System.Windows.Automation.AutomationProperties.SetName(detail,"Aufnahmedauer "+text);
+        },Dispatcher);timer.Stop();
         dismiss=new DispatcherTimer{Interval=TimeSpan.FromSeconds(7)};dismiss.Tick+=(_,_)=>{dismiss.Stop();if(!controller.Busy)Dismiss();};
         Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();};
         MaybePlaySeasonalSparkle();
@@ -84,6 +101,7 @@ public sealed class RecordingOverlay : ThemedWindow
     public void ShowPreparing()
     {
         dismiss.Stop();notice=false;errorDetails=null;state=OperationState.Idle;timer.Stop();UseCompact();waveform.ShowIdle();
+        SetExpanded(true);
         SetStatus("Wird vorbereitet","Auf diesem PC");Reveal();
     }
     public void Dismiss()
@@ -91,6 +109,7 @@ public sealed class RecordingOverlay : ThemedWindow
         dismiss.Stop();notice=false;errorDetails=null;state=OperationState.Idle;timer.Stop();waveform.ShowIdle();StopOpacityAnimation();
         SetStatus("Bereit","Auf diesem PC");
         UseCompact();
+        SetExpanded(false);
         EnsureVisible();
     }
     private void EnsureVisible()
@@ -98,8 +117,30 @@ public sealed class RecordingOverlay : ThemedWindow
         // A queued dispatcher callback can arrive after the window was closed (tests do this).
         if(closed) return;
         if(!IsVisible) Show();
-        pill.Opacity=1;
+        // Never kill a running fade/slide animation from the 10 s anchor timer.
+        if(!pill.HasAnimatedProperties)pill.Opacity=1;
         PositionOnTaskbar();
+    }
+    /// <summary>Collapses to a tiny bar when idle and unfolds smoothly while recording.</summary>
+    private void SetExpanded(bool value)
+    {
+        expanded=value;
+        var width=value?ActiveWidth:IdleWidth;
+        var height=value?ActiveHeight:IdleHeight;
+        var duration=SystemParameters.ClientAreaAnimation?TimeSpan.FromMilliseconds(180):TimeSpan.Zero;
+        var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
+        pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(width,duration){EasingFunction=ease});
+        pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(height,duration){EasingFunction=ease});
+        compact.BeginAnimation(OpacityProperty,new DoubleAnimation(value?1:0,duration){EasingFunction=ease});
+        pill.CornerRadius=new CornerRadius(value?15:3);
+        pill.Padding=value?new Thickness(8,4,8,4):new Thickness(0);
+        decorHost.Visibility=value&&decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
+    }
+    internal static string FormatElapsed(TimeSpan elapsed)
+    {
+        if(elapsed.TotalDays>=1)return $"{(int)elapsed.TotalDays}d {elapsed.Hours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
+        if(elapsed.TotalHours>=1)return $"{(int)elapsed.TotalHours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
+        return $"{elapsed.Minutes:00}:{elapsed.Seconds:00}";
     }
     internal void Reveal()
     {
@@ -133,11 +174,11 @@ public sealed class RecordingOverlay : ThemedWindow
             return;
         }
         errorDetails=null;
-        dismiss.Stop();notice=false;UseCompact();
+        dismiss.Stop();notice=false;UseCompact();SetExpanded(true);
         waveform.Visibility=Visibility.Visible;
         if(value==OperationState.Recording)
         {
-            clock.Restart();waveform.BeginListening();SetStatus("Hört zu","00:00",tooltip:"Aufnahme läuft lokal auf diesem PC");System.Windows.Automation.AutomationProperties.SetName(detail,"Recording duration 00:00");
+            clock.Restart();lastTimerText="00:00";waveform.BeginListening();SetStatus("Hört zu","00:00",tooltip:"Aufnahme läuft lokal auf diesem PC");System.Windows.Automation.AutomationProperties.SetName(detail,"Aufnahmedauer 00:00");
             pill.Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=Color.FromRgb(0x3D,0xD6,0xB5),BlurRadius=18,ShadowDepth=0,Opacity=0.55};
             pill.BorderBrush=new SolidColorBrush(Color.FromRgb(0x2E,0x8B,0x7A));
             TriggerBirthdayConfetti();
@@ -161,8 +202,11 @@ public sealed class RecordingOverlay : ThemedWindow
         if(!error){ShowSuccess();return;}
         errorDetails=text;
         System.Windows.Automation.AutomationProperties.SetName(this,text);
-        UseCompact();notice=true;
-        Width=260;Height=44;detail.MaxWidth=190;
+        UseCompact();notice=true;SetExpanded(true);
+        var duration=SystemParameters.ClientAreaAnimation?TimeSpan.FromMilliseconds(160):TimeSpan.Zero;
+        pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(ErrorWidth,duration));
+        pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(ErrorHeight,duration));
+        detail.MaxWidth=100;
         timer.Stop();waveform.ShowIdle();waveform.Visibility=Visibility.Visible;
         SetStatus("Achtung",text,"OverlayError",text);
         Reveal();
@@ -170,7 +214,7 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     private void ShowSuccess()
     {
-        dismiss.Stop();errorDetails=null;state=OperationState.Idle;timer.Stop();waveform.Stop();UseCompact();waveform.Visibility=Visibility.Visible;SetStatus("Text eingefügt","Bereit zum Diktieren");
+        dismiss.Stop();errorDetails=null;state=OperationState.Idle;timer.Stop();waveform.Stop();UseCompact();SetExpanded(true);waveform.Visibility=Visibility.Visible;SetStatus("Text eingefügt","Bereit zum Diktieren");
         if(!controller.Settings.ShowSuccessConfirmation){Dismiss();return;}
         notice=true;System.Windows.Automation.AutomationProperties.SetName(this,"Dictation completed");
         Reveal();
@@ -180,15 +224,15 @@ public sealed class RecordingOverlay : ThemedWindow
     private void UseCompact()
     {
         StopOpacityAnimation();
-        Width=120;Height=40;
-        pill.CornerRadius=new CornerRadius(15);pill.Padding=new Thickness(8,4,8,4);pill.Margin=new Thickness(0);
+        Width=SafeWidth;Height=SafeHeight;
+        pill.Margin=new Thickness(0);
         pill.Background=new SolidColorBrush(Color.FromRgb(0x14,0x14,0x16));pill.BorderBrush=new SolidColorBrush(Color.FromRgb(0x3A,0x3A,0x3E));pill.BorderThickness=new Thickness(1);
         pill.Effect=null;
         waveform.Width=64;waveform.Height=12;
         waveform.Visibility=Visibility.Visible;
         statusIcon.Visibility=Visibility.Visible;
         caption.Foreground=Brushes.White;detail.Foreground=new SolidColorBrush(Color.FromRgb(0xC8,0xCC,0xD2));
-        detail.MaxWidth=120;
+        detail.MaxWidth=90;
         if(IsVisible)PositionOnTaskbar();
     }
     private void StopOpacityAnimation()
@@ -336,11 +380,11 @@ public sealed class RecordingOverlay : ThemedWindow
         canvas.Children.Add(brim);
         canvas.Children.Add(pom);
         var g = new TransformGroup();
-        g.Children.Add(new ScaleTransform(0.72, 0.72));
-        g.Children.Add(new RotateTransform(10, 10, 10));
+        g.Children.Add(new ScaleTransform(0.8, 0.8));
+        g.Children.Add(new RotateTransform(-14, 20, 10));
         canvas.RenderTransform = g;
         canvas.Width = 28; canvas.Height = 20;
-        return new Viewbox { Child = canvas, Width = 24, Height = 18, Stretch = Stretch.Uniform };
+        return new Viewbox { Child = canvas, Width = 30, Height = 24, Stretch = Stretch.Uniform };
     }
 
     private static FrameworkElement BunnyEars()
@@ -434,7 +478,7 @@ public sealed class RecordingOverlay : ThemedWindow
         if (key == decorKey) return;
         decorKey = key;
         decorHost.Content = CreateSeasonalDecor(controller);
-        decorHost.Visibility = decorHost.Content is null ? Visibility.Collapsed : Visibility.Visible;
+        decorHost.Visibility = expanded && decorHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void MaybePlaySeasonalSparkle()

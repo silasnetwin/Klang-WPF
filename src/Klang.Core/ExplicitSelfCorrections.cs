@@ -10,8 +10,8 @@ internal static class ExplicitSelfCorrections
     private static readonly TimeSpan Deadline=TimeSpan.FromMilliseconds(25);
     private const string Sep=@"[\s,;:.!–—-]+";
     private const string Mean=@"(?:ich\s+mein(?:e|te)?|i\s+mean|i\s+meant)";
-    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry)[\s,;]+"+Mean+@"|"+Mean+@"|ach\s+nein|nein|no|sorry|stattdessen|actually)";
-    private const string Strong=@"(?:(?:nein|no|sorry)[\s,;]+"+Mean+@"|"+Mean+@"|ach\s+nein|nein|no|stattdessen|actually)";
+    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry|quatsch|falsch)[\s,;]+(?:doch[\s,;]+)?"+Mean+@"|"+Mean+@"|ach\s+nein|(?:äh|ähm|eh)[\s,;]+nein|nein[\s,;]+doch|nein|no|sorry|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise)";
+    private const string Strong=@"(?:(?:nein|no|sorry|quatsch|falsch)[\s,;]+"+Mean+@"|"+Mean+@"|ach\s+nein|(?:äh|ähm|eh)[\s,;]+nein|nein[\s,;]+doch|nein|no|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise)";
     private const string Marker=Sep+Mark+Sep;
     private const string StrongMarker=Sep+Strong+Sep;
     private const string Day=@"(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
@@ -25,7 +25,7 @@ internal static class ExplicitSelfCorrections
     private const string End=@"(?=\s*[.!?]*\s*$)";
     private const string TimeEnd=@"(?=\s*(?:[.!?]*\s*$|(?:treffen|kommen|beginnen|starten|enden|meet|arrive|start|finish)\b))";
     private static Regex Rx(string expression)=>new(expression,Options,Deadline);
-    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no)\b");
+    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch)\b");
     private static readonly Regex UnsafeContext=Rx(@"\b(?:Beispiel|Wort|Ausdruck|phrase|example|sagte|sagt|said|says|fragte|asked|zitiere|quote|nicht|kein|keine|not|never|don['’]t)\b");
     private static readonly Regex Weekdays=Rx(@"\b(?<prefix>am\s+|on\s+)(?<old>"+Day+@")"+Sep+@"(?:"+Mark+@"|neinen)"+Sep+@"(?:(?:am|on)\s+)?(?<new>"+Day+@")(?=\s*(?:[.!?]*\s*$|(?:um|at)\s+))");
     private static readonly Regex Times=Rx(@"\b(?<prefix>um\s+|at\s+)(?<old>"+Clock+@")(?:\s*(?<oldunit>Uhr|am|pm))?"+Marker+@"(?:(?:um|at)\s+)?(?<new>"+Clock+@")(?:\s*(?<newunit>Uhr|am|pm))?"+TimeEnd);

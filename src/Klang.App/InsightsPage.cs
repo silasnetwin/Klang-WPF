@@ -44,8 +44,9 @@ public sealed partial class MainWindow
         var activeHour=hourlyTotals.FirstOrDefault();
         var hourCoverage=hourlyTotals.Sum(item=>item.Dictations);
 
-        var metrics=new UniformGrid{Columns=3,Margin=new Thickness(0,0,0,8)};
-        void Metric(string label,string value,string detail)
+        var primaryMetrics=new UniformGrid{Columns=4,Margin=new Thickness(0,0,0,8)};
+        var secondaryMetrics=new UniformGrid{Columns=3,Margin=new Thickness(0,0,0,8)};
+        void Metric(UniformGrid host,string label,string value,string detail)
         {
             var number=Ui.Text(value,28);
             number.Margin=new Thickness(0,0,0,4);
@@ -61,10 +62,10 @@ public sealed partial class MainWindow
             var card=Ui.Card(number,top,note);
             card.MinHeight=112;
             card.Margin=new Thickness(0,0,8,8);
-            metrics.Children.Add(card);
+            host.Children.Add(card);
         }
-        Metric("Diktierte Wörter",words.ToString("N0",CultureInfo.CurrentCulture),"Erfolgreich eingefügte Diktate");
-        Metric("Durchschnittliches Sprechtempo",overallRate is double rate?$"{rate:N0} WPM":"—",overallRate.HasValue?"Gewichtet über Wörter und Aufnahmezeit":"Aufnahmedauer nicht verfügbar");
+        Metric(primaryMetrics,"Diktierte Wörter",words.ToString("N0",CultureInfo.CurrentCulture),"Erfolgreich eingefügte Diktate");
+        Metric(secondaryMetrics,"Durchschnittliches Sprechtempo",overallRate is double rate?$"{rate:N0} WPM":"—",overallRate.HasValue?"Gewichtet über Wörter und Aufnahmezeit":"Aufnahmedauer nicht verfügbar");
         var savingsHeadline=estimate.MeasuredDictations==0?"Nicht verfügbar"
             :InsightsMetrics.HasEnoughSavingsData(estimate)?FormatSignedDuration(estimate.SavedSeconds)
             :"Vorläufige Schätzung";
@@ -73,23 +74,28 @@ public sealed partial class MainWindow
             :InsightsMetrics.HasEnoughSavingsData(estimate)
                 ?"Verglichen mit deiner gespeicherten Tippgeschwindigkeit"
                 :$"Nur {estimate.MeasuredDictations:N0} vollständige Diktate ({estimate.MeasuredWords:N0} Wörter); diese Schätzung ist vorläufig";
-        Metric("Geschätzte Zeitersparnis",savingsHeadline,savingsDetail);
-        Metric("Aufnahmezeit",seconds>0?FormatLongDuration(seconds):"—",avgSeconds>0?$"Durchschnitt {FormatShortDuration(avgSeconds)} pro Diktat":"Aufnahmedauer nicht verfügbar");
-        Metric("Diktate",count.ToString("N0",CultureInfo.CurrentCulture),"Erfolgreich eingefügt; Meetings und Dateien ausgenommen");
-        Metric("Durchschnittliche Diktatlänge",avgWords.ToString("N1",CultureInfo.CurrentCulture)+" Wörter","Durchschnittlich eingefügte Wörter pro Diktat");
-        Metric("Aktuelle Serie",$"{streaks.Current:N0} days","Aufeinanderfolgende Diktat-Tage bis heute oder gestern");
-        Metric("Längste Serie",$"{streaks.Longest:N0} days","Längste zusammenhängende Serie in den gespeicherten Daten");
-        Metric("Aktivste Stunde",hourlyTotals.Length==0?"Nicht verfügbar":$"{activeHour.Hour:00}:00–{(activeHour.Hour+1)%24:00}:00",
+        Metric(primaryMetrics,"Geschätzte Zeitersparnis",savingsHeadline,savingsDetail);
+        Metric(secondaryMetrics,"Aufnahmezeit",seconds>0?FormatLongDuration(seconds):"—",avgSeconds>0?$"Durchschnitt {FormatShortDuration(avgSeconds)} pro Diktat":"Aufnahmedauer nicht verfügbar");
+        Metric(primaryMetrics,"Diktate",count.ToString("N0",CultureInfo.CurrentCulture),"Erfolgreich eingefügt; Meetings und Dateien ausgenommen");
+        Metric(primaryMetrics,"Durchschnittliche Diktatlänge",avgWords.ToString("N1",CultureInfo.CurrentCulture)+" Wörter","Durchschnittlich eingefügte Wörter pro Diktat");
+        Metric(secondaryMetrics,"Aktuelle Serie",$"{streaks.Current:N0} days","Aufeinanderfolgende Diktat-Tage bis heute oder gestern");
+        Metric(secondaryMetrics,"Längste Serie",$"{streaks.Longest:N0} days","Längste zusammenhängende Serie in den gespeicherten Daten");
+        Metric(secondaryMetrics,"Aktivste Stunde",hourlyTotals.Length==0?"Nicht verfügbar":$"{activeHour.Hour:00}:00–{(activeHour.Hour+1)%24:00}:00",
             hourlyTotals.Length==0?"Ältere Aktivität enthält keine Stunden-Daten":$"Basierend auf {hourCoverage:N0} Diktaten mit erfasster Stunde; ältere Daten können fehlen");
-        metrics.SizeChanged+=(_,_) =>
+        void ConfigureMetrics(UniformGrid grid,int wideColumns)
         {
-            metrics.Columns=metrics.ActualWidth<620?2:3;
-            for(var index=0;index<metrics.Children.Count;index++)
+            grid.SizeChanged+=(_,_) =>
             {
-                var lastColumn=(index+1)%metrics.Columns==0;
-                ((FrameworkElement)metrics.Children[index]).Margin=new Thickness(0,0,lastColumn?0:8,8);
-            }
-        };
+                grid.Columns=grid.ActualWidth<620?2:wideColumns;
+                for(var index=0;index<grid.Children.Count;index++)
+                {
+                    var lastColumn=(index+1)%grid.Columns==0;
+                    ((FrameworkElement)grid.Children[index]).Margin=new Thickness(0,0,lastColumn?0:8,8);
+                }
+            };
+        }
+        ConfigureMetrics(primaryMetrics,4);
+        ConfigureMetrics(secondaryMetrics,3);
 
         var savingsCard=BuildSavingsCard(snapshot);
         var period=Ui.Choice(new[]{"Letzte 7 Tage","Letzte 30 Tage"},"Letzte 7 Tage",static _=>{});
@@ -139,10 +145,12 @@ public sealed partial class MainWindow
             Ui.Text("Letzte 30 Kalendertage. Farbintensität = relative Diktate pro Tag; leere Felder = keine gespeicherte Aktivität.",12,true));
         return Ui.Stack(
             Ui.Text("Gesamtstatistik",18),
-            metrics,
+            primaryMetrics,
             activityCard,
-            heatmapCard,
             savingsCard,
+            Ui.Text("Details",18),
+            secondaryMetrics,
+            heatmapCard,
             Ui.Card(Ui.Text("Daten & Datenschutz",16),Ui.Text($"Based on successfully delivered dictations saved on this PC. Transcript history is {(c.Settings.StoreHistory?"on":"off")} and is stored separately from these aggregate counts. Days without saved activity have no bar; missing recording-time measurements do not produce a speaking-speed value.",12,true)));
     }
 

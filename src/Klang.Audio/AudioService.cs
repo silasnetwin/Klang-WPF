@@ -148,6 +148,37 @@ public static class AudioFiles
         }
         return(reader.TotalTime,count==0?0:Math.Sqrt(squareSum/count),peak);
     }
+    /// <summary>
+    /// Gentle gain for quiet or mumbled speech before Whisper. Returns false when the
+    /// level is already fine, so normal recordings stay bit-identical.
+    /// </summary>
+    public static bool Normalize(string source,string destination,CancellationToken token)
+    {
+        using var reader=new AudioFileReader(source);
+        if(reader.WaveFormat.SampleRate!=16000||reader.WaveFormat.Channels!=1)return false;
+        var buffer=new float[16384];var samples=new List<float>();int read;float peak=0;double squareSum=0;
+        while((read=reader.Read(buffer,0,buffer.Length))>0)
+        {
+            token.ThrowIfCancellationRequested();
+            for(var i=0;i<read;i++)
+            {
+                var sample=buffer[i];
+                if(!float.IsFinite(sample))sample=0;
+                peak=Math.Max(peak,Math.Abs(sample));
+                squareSum+=(double)sample*sample;
+                samples.Add(sample);
+            }
+        }
+        if(samples.Count==0||peak<1e-4f)return false;
+        var rms=Math.Sqrt(squareSum/samples.Count);
+        var gain=1f;
+        if(peak<.25f)gain=Math.Min(4f,.7f/peak);
+        if(rms>0&&rms<.02)gain=Math.Max(gain,(float)Math.Min(4,.06/rms));
+        if(gain<1.15f)return false;
+        for(var i=0;i<samples.Count;i++)samples[i]=Math.Clamp(samples[i]*gain,-1f,1f);
+        WaveFileWriter.CreateWaveFile16(destination,new FloatSampleProvider(samples.ToArray(),16000));
+        return true;
+    }
     public static ISampleProvider Mono16k(ISampleProvider input)
     {
         if (input.WaveFormat.Channels == 2) input = new StereoToMonoSampleProvider(input);

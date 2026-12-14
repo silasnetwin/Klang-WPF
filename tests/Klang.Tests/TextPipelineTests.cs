@@ -169,6 +169,22 @@ public class TextPipelineTests
     {
         Assert.Equal("Mara und Maraberg spielen GeckoLib.", OutputPipeline.ApplyVocabulary("sielas und Maraberg spielen gecko lip.", [new("sielas", "Mara"), new("gecko lip", "GeckoLib")]));
     }
+    [Fact]
+    public void BuiltInDictionaryFixesCommonGermanMisspellings()
+    {
+        var text = OutputPipeline.Prepare("Ich nutze Wlan und Whats App auf dem I Phone.", new AppSettings { RemoveFillers = false, AutomaticPunctuation = false });
+        Assert.Contains("WLAN", text);
+        Assert.Contains("WhatsApp", text);
+        Assert.Contains("iPhone", text);
+    }
+    [Fact]
+    public void PromptContainsBuiltInBrandsAndCustomWords()
+    {
+        var prompt = VocabularyPrompt.Build("de", KlangDictionary.PromptTerms(["Mara"], []));
+        Assert.Contains("Klang", prompt);
+        Assert.Contains("WLAN", prompt);
+        Assert.Contains("Mara", prompt);
+    }
     [Fact] public void BalancedUsesSmallModelAndAdvancedChoiceIsExplicit() { var settings = new AppSettings(); Assert.Equal("small", settings.EffectiveSpeechModel); settings.SpeechModel = "tiny"; Assert.Equal("small", settings.EffectiveSpeechModel); settings.UseCustomSpeechModel = true; Assert.Equal("tiny", settings.EffectiveSpeechModel); }
     [Fact] public void TranslationInstructionsDoNotRequestRewriting() { var instruction = OutputPipeline.EditingInstruction(new(), "Use formal language", new("Hallo", SpokenAction.Translate, "Chinese")); Assert.Contains("Chinese", instruction); Assert.DoesNotContain("Use formal language", instruction); }
     [Fact] public void TranslationProtectsPersonalWordsAndDecimalValues()

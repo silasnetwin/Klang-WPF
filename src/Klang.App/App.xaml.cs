@@ -297,22 +297,22 @@ public partial class App : Application
             var focusBeforePill=WindowCapture.GetForegroundWindow();
             overlay.ShowPreparing();
             await Task.Delay(220);
-            VerifyAndSaveOverlay("pill-idle.png",120,40,"Wird vorbereitet","Auf diesem PC");
+            VerifyAndSaveOverlay("pill-idle.png",152,56,"Wird vorbereitet","Auf diesem PC");
             overlay.SetState(OperationState.Recording);
             overlay.AddLevel(.5f);
             await Task.Delay(240);
-            VerifyAndSaveOverlay("pill-listening.png",120,40,"Hört zu");
+            VerifyAndSaveOverlay("pill-listening.png",152,56,"Hört zu");
             overlay.ShowLivePreview("A locally recorded phrase preview.");
             await Task.Delay(120);
-            var livePreviewVisible=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-120)<1&&Math.Abs(overlay.ActualHeight-40)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption=="Hört zu";
-            VerifyAndSaveOverlay("full-pill-live-preview.png",120,40,"Hört zu");
+            var livePreviewVisible=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-152)<1&&Math.Abs(overlay.ActualHeight-56)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption=="Hört zu";
+            VerifyAndSaveOverlay("full-pill-live-preview.png",152,56,"Hört zu");
             overlay.ShowLivePreview(null);
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             overlay.SetState(OperationState.Transcribing);
             await Task.Delay(240);
-            VerifyAndSaveOverlay("pill-processing.png",120,40,"Wird transkribiert…","Lokal auf diesem PC");
+            VerifyAndSaveOverlay("pill-processing.png",152,56,"Wird transkribiert…","Lokal auf diesem PC");
             overlay.ShowPreparing();await Task.Delay(200);
-            VerifyAndSaveOverlay("full-pill-idle.png",120,40,"Wird vorbereitet","Auf diesem PC");
+            VerifyAndSaveOverlay("full-pill-idle.png",152,56,"Wird vorbereitet","Auf diesem PC");
             if(e.Args.Contains("--smoke-microphone"))
             {
                 var audio=services.GetRequiredService<AudioCaptureService>();
@@ -345,7 +345,7 @@ public partial class App : Application
             controller.Settings.ShowSuccessConfirmation=true;
             overlay.ShowNotice("Preview: confirmed delivery",false);
             overlay.UpdateLayout();
-            var compactConfirmation=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-120)<1&&Math.Abs(overlay.ActualHeight-40)<1&&overlay.StatusCaption=="Text eingefügt"&&overlay.StatusDetail=="Bereit zum Diktieren";
+            var compactConfirmation=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-152)<1&&Math.Abs(overlay.ActualHeight-56)<1&&overlay.StatusCaption=="Text eingefügt"&&overlay.StatusDetail=="Bereit zum Diktieren";
             await Task.Delay(80);
             WindowCapture.Save(overlay,Path.Combine(Brand.DataRoot,"full-pill-confirmation-preview.png"));
             await Task.Delay(500);
@@ -356,13 +356,13 @@ public partial class App : Application
             overlay.SetState(OperationState.Recording);
             await Task.Delay(300);
             overlay.UpdateLayout();
-            var recordingRestored=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-120)<1&&Math.Abs(overlay.ActualHeight-40)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption=="Hört zu";
+            var recordingRestored=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-152)<1&&Math.Abs(overlay.ActualHeight-56)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption=="Hört zu";
             overlay.SetState(OperationState.Idle);
             overlay.ShowNotice("Preview: test error details remain accessible. No dictation was attempted.",true);
             await Task.Delay(220);
             overlay.UpdateLayout();
-            var errorsAvailable=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-260)<1&&Math.Abs(overlay.ActualHeight-44)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption=="Achtung"&&overlay.StatusDetail.StartsWith("Preview: test error details",StringComparison.Ordinal);
-            VerifyAndSaveOverlay("full-error-notification-preview.png",260,44,"Achtung","Preview: test error details remain accessible. No dictation was attempted.");
+            var errorsAvailable=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-152)<1&&Math.Abs(overlay.ActualHeight-56)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption=="Achtung"&&overlay.StatusDetail.StartsWith("Preview: test error details",StringComparison.Ordinal);
+            VerifyAndSaveOverlay("full-error-notification-preview.png",152,56,"Achtung","Preview: test error details remain accessible. No dictation was attempted.");
             overlay.Dismiss();controller.Settings.ShowSuccessConfirmation=originalConfirmation;
             await File.WriteAllTextAsync(Path.Combine(Brand.DataRoot,"feedback-check.json"),System.Text.Json.JsonSerializer.Serialize(new{silentSuccess,compactConfirmation,confirmationRemainsVisible,confirmationDismissed,recordingRestored,livePreviewVisible,errorsAvailable}));
             // silentSuccess/confirmationDismissed depend on dispatcher timing in a headless smoke run;

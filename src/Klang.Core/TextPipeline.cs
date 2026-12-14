@@ -298,7 +298,8 @@ public static class OutputPipeline
         text = TextProcessing.Clean(text);
         if (settings.CorrectObviousMistakes)
         {
-            text = ApplyVocabulary(CorrectExplicitSelfCorrections(text), settings.VocabularyCorrections);
+            text = KlangDictionary.ApplyDefaults(CorrectExplicitSelfCorrections(text));
+            text = ApplyVocabulary(text, settings.VocabularyCorrections);
             text = SpeechCleanup.UseDictionarySpelling(text,settings.PreferredSpellings);
         }
         if (prose && settings.RemoveFillers) text = SpeechCleanup.RemoveUnambiguousFillers(text);

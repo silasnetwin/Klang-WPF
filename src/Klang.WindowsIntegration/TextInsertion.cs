@@ -905,6 +905,10 @@ public sealed class TextInsertionService(ClipboardService clipboard) : IDisposab
                 sequence = clipboard.SetText(text, previous);
                 await EnsureInputFocusAsync(target,diagnostic,restoreCaret);
                 target=await RestoreExpectedSelectionAsync(target,diagnostic,token);
+                if(Native.TargetBlocksInput(target.Window))
+                    throw new InvalidOperationException("Das Ziel läuft als Administrator. Windows blockiert Eingaben aus einer nicht erhöhten App (UIPI). Bitte Klang ebenfalls als Administrator starten oder den Text manuell einfügen.");
+                // Electron, browser and UWP editors commit focus asynchronously.
+                await Task.Delay(60,token);
                 if(partialDetected)
                 {
                     // SendInput left a prefix in the field. Select it and let the paste
@@ -929,6 +933,19 @@ public sealed class TextInsertionService(ClipboardService clipboard) : IDisposab
                     {
                         diagnostic?.Invoke("backend=clipboard_paste;result=cancelled_after_attempt;reason=not_confirmed");
                         throw new InvalidOperationException("Klang could not confirm that the destination accepted the text before cancellation. Your text is ready to copy.");
+                    }
+                }
+                if(confirmation==DeliveryConfirmation.Unchanged)
+                {
+                    // One safe retry: only when the target is inspectable, editable and shows
+                    // no change at all. Opaque or partially changed targets are never retried.
+                    var after=InspectableText(target);
+                    if(after is not null && IsEditable(target) && InsertedCoverage(after,text,beforeText)==0)
+                    {
+                        diagnostic?.Invoke("backend=clipboard_paste;retry=1;reason=unchanged");
+                        await Task.Delay(120,token);
+                        SendPasteChord(target);
+                        confirmation=await ConfirmDeliveryAsync(target,text,beforeText,token,diagnostic);
                     }
                 }
                 if(confirmation==DeliveryConfirmation.Confirmed && !inserted)
@@ -1039,6 +1056,9 @@ public sealed class TextInsertionService(ClipboardService clipboard) : IDisposab
         {
             sequence=clipboard.SetText(text,previous);
             await EnsureInputFocusAsync(target,diagnostic);
+            if(Native.TargetBlocksInput(target.Window))
+                throw new InvalidOperationException("Das Ziel läuft als Administrator. Windows blockiert Eingaben aus einer nicht erhöhten App (UIPI). Bitte Klang ebenfalls als Administrator starten oder den Text manuell einfügen.");
+            await Task.Delay(60,token);
             SendPasteChord(target);
             pasteSent=true;
             // The target reads the clipboard asynchronously. Keep the text there long

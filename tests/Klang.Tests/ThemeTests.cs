@@ -325,13 +325,14 @@ public class ThemeTests
                     }
                     overlay.ShowPreparing();DrainDispatcher();overlay.UpdateLayout();
                     Assert.True(overlay.IsVisible);
-                    Assert.Equal(120,overlay.ActualWidth);
-                    Assert.Equal(40,overlay.ActualHeight);
+                    Assert.Equal(152,overlay.ActualWidth);
+                    Assert.Equal(56,overlay.ActualHeight);
                     Assert.Equal("Wird vorbereitet",overlay.StatusCaption);
                     Assert.Equal("Auf diesem PC",overlay.StatusDetail);
                     AssertStatusFits();
                     var overlayRoot=Assert.IsType<Grid>(overlay.Content);
-                    var pill=Assert.IsType<Border>(overlayRoot.Children[0]);
+                    var pillHost=Assert.IsType<Grid>(overlayRoot.Children[0]);
+                    var pill=Assert.IsType<Border>(pillHost.Children[0]);
                     Assert.Equal(new CornerRadius(15), pill.CornerRadius);
                     CaptureOverlayArtifact("preparing");
                     pill.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.1,.2,TimeSpan.FromSeconds(5)));
@@ -342,8 +343,8 @@ public class ThemeTests
                     Assert.Equal(1,overlay.PillOpacity);
                     overlay.SetState(OperationState.Recording);
                     overlay.UpdateLayout();
-                    Assert.Equal(120,overlay.Width);
-                    Assert.Equal(120,overlay.ActualWidth);
+                    Assert.Equal(152,overlay.Width);
+                    Assert.Equal(152,overlay.ActualWidth);
                     // compact widget has no action column
                     Assert.Equal("Hört zu",overlay.StatusCaption);
                     AssertStatusFits();
@@ -353,17 +354,17 @@ public class ThemeTests
                     Assert.Contains(recordingMenu.Items.OfType<MenuItem>(),item=>item.Header?.ToString()=="Diktat abbrechen");
                     overlay.ShowLivePreview("A locally recorded phrase preview.");
                     DrainDispatcher();
-                    Assert.Equal(120,overlay.Width);
-                    Assert.Equal(40,overlay.Height);
+                    Assert.Equal(152,overlay.Width);
+                    Assert.Equal(56,overlay.Height);
                     overlay.UpdateLayout();
-                    Assert.Equal(120,overlay.ActualWidth);
-                    Assert.Equal(40,overlay.ActualHeight);
+                    Assert.Equal(152,overlay.ActualWidth);
+                    Assert.Equal(56,overlay.ActualHeight);
                     
                     
                     CaptureOverlayArtifact("recording");
                     overlay.ShowLivePreview(null);
                     DrainDispatcher();
-                    Assert.Equal(120,overlay.Width);
+                    Assert.Equal(152,overlay.Width);
                     overlay.SetState(OperationState.Transcribing);
                     overlay.UpdateLayout();
                     Assert.Equal("Wird transkribiert…",overlay.StatusCaption);
@@ -380,7 +381,7 @@ public class ThemeTests
                     overlay.SetState(OperationState.Transcribing);
                     var processingMenu=Assert.IsType<ContextMenu>(overlay.CreateOverlayContextMenu());
                     Assert.Contains(processingMenu.Items.OfType<MenuItem>(),item=>item.Header?.ToString()=="Diktat abbrechen");
-                    Assert.Equal(120,overlay.Width);
+                    Assert.Equal(152,overlay.Width);
                     overlay.SetState(OperationState.Idle);
                     var idleMenu=Assert.IsType<ContextMenu>(overlay.CreateOverlayContextMenu());
                     Assert.Equal("Bereit",overlay.StatusCaption);
@@ -391,8 +392,8 @@ public class ThemeTests
                     settings.ShowSuccessConfirmation=true;
                     overlay.ShowNotice("Test success",false);DrainDispatcher();overlay.UpdateLayout();
                     Assert.True(overlay.IsVisible);
-                    Assert.Equal(120,overlay.ActualWidth);
-                    Assert.Equal(40,overlay.ActualHeight);
+                    Assert.Equal(152,overlay.ActualWidth);
+                    Assert.Equal(56,overlay.ActualHeight);
                     Assert.Equal("Text eingefügt",overlay.StatusCaption);
                     Assert.Equal("Bereit zum Diktieren",overlay.StatusDetail);
                     
@@ -400,9 +401,9 @@ public class ThemeTests
                     overlay.Dismiss();
                     overlay.ShowNotice("Test error details",true);
                     DrainDispatcher();overlay.UpdateLayout();
-                    Assert.Equal(260,overlay.Width);
-                    Assert.Equal(260,overlay.ActualWidth);
-                    Assert.Equal(44,overlay.ActualHeight);
+                    Assert.Equal(152,overlay.Width);
+                    Assert.Equal(152,overlay.ActualWidth);
+                    Assert.Equal(56,overlay.ActualHeight);
                     Assert.Equal("Achtung",overlay.StatusCaption);
                     Assert.Equal("Test error details",overlay.StatusDetail);
                     

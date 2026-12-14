@@ -62,50 +62,23 @@ internal static class Ui
         };
     }
     */
-    /// <summary>Modern vector logo: soundwave capsule in a teal/blue gradient.</summary>
+    /// <summary>The real Klang app icon, decoded at the requested size.</summary>
     internal static Border Logo(double size = 32)
     {
-        var scale = size / 32.0;
-        var canvas = new Canvas { Width = 32, Height = 32, SnapsToDevicePixels = true };
-        var bg = new Border
+        var image = new System.Windows.Controls.Image { Width = size, Height = size, Stretch = Stretch.Uniform };
+        try
         {
-            Width = 32, Height = 32, CornerRadius = new CornerRadius(10),
-            Background = new LinearGradientBrush(Color.FromRgb(0x1A, 0xC8, 0xD8), Color.FromRgb(0x0A, 0x84, 0xFF), 45),
-            Child = null
-        };
-        canvas.Children.Add(bg);
-        // soundwave bars
-        double[] heights = { 8, 14, 18, 14, 8 };
-        double startX = 6.5;
-        for (int i = 0; i < heights.Length; i++)
-        {
-            var h = heights[i];
-            var bar = new Border
-            {
-                Width = 2.6,
-                Height = h,
-                CornerRadius = new CornerRadius(1.3),
-                Background = new SolidColorBrush(Color.FromArgb(0xF2, 0xFF, 0xFF, 0xFF))
-            };
-            Canvas.SetLeft(bar, startX + i * 4.2);
-            Canvas.SetTop(bar, (32 - h) / 2);
-            canvas.Children.Add(bar);
+            var decoder = BitmapDecoder.Create(
+                new Uri("pack://application:,,,/Klang.App;component/Assets/klang.ico", UriKind.Absolute),
+                BitmapCreateOptions.PreservePixelFormat, BitmapCacheOption.OnLoad);
+            var frame = decoder.Frames.Where(f => f.PixelWidth <= size * 2).OrderByDescending(f => f.PixelWidth).FirstOrDefault()
+                ?? decoder.Frames.OrderByDescending(f => f.PixelWidth).First();
+            frame.Freeze();
+            image.Source = frame;
         }
-        // subtle inner highlight
-        var gloss = new Border
-        {
-            Width = 30, Height = 14, CornerRadius = new CornerRadius(8),
-            Background = new LinearGradientBrush(Color.FromArgb(0x40, 0xFF, 0xFF, 0xFF), Color.FromArgb(0x00, 0xFF, 0xFF, 0xFF), 90),
-            IsHitTestVisible = false
-        };
-        Canvas.SetLeft(gloss, 1); Canvas.SetTop(gloss, 1);
-        canvas.Children.Add(gloss);
-
-        var wrap = new Grid { Width = size, Height = size, SnapsToDevicePixels = true };
-        canvas.RenderTransform = new ScaleTransform(scale, scale);
-        canvas.RenderTransformOrigin = new System.Windows.Point(0, 0);
-        wrap.Children.Add(canvas);
-        return new Border { Width = size, Height = size, Child = wrap, SnapsToDevicePixels = true };
+        catch { }
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size * .24), ClipToBounds = true, Child = image };
     }
     internal static TextBlock Text(string text, double size = 14, bool muted = false)
     {
@@ -132,7 +105,22 @@ internal static class Ui
     internal static WrapPanel Row(params UIElement[] elements) { var panel = new WrapPanel { Margin=new Thickness(0,Tokens.SpaceXs,0,Tokens.SpaceMd) }; foreach(var element in elements) panel.Children.Add(element); return panel; }
     internal static Border Card(params UIElement[] elements) => Panel(elements);
     internal static Border Panel(params UIElement[] elements) { var panel = new Border { BorderThickness = new Thickness(1), Padding = Tokens.CardPadding, Margin = new Thickness(0,0,0,Tokens.SpaceLg), Child = Stack(elements) }; panel.SetResourceReference(Border.BackgroundProperty,"Card"); panel.SetResourceReference(Border.BorderBrushProperty,"Border"); panel.CornerRadius=new CornerRadius(Tokens.RadiusCard); return panel; }
+    /// <summary>A tighter card for settings pages only; other pages keep the airy default.</summary>
+    internal static Border CompactCard(params UIElement[] elements)
+    {
+        var panel = Panel(elements);
+        panel.Padding = new Thickness(14,10,14,10);
+        panel.Margin = new Thickness(0,0,0,8);
+        return panel;
+    }
     internal static Border Hero(params UIElement[] elements) { var panel=Panel(elements); panel.Padding=new Thickness(Tokens.SpaceXl); panel.SetResourceReference(Border.BackgroundProperty,"AccentSoft"); panel.BorderThickness=new Thickness(0); panel.CornerRadius=new CornerRadius(Tokens.RadiusHero); return panel; }
+    internal static Grid CompactSettingRow(string title, string? description, UIElement control)
+    {
+        var row = SettingRow(title, description, control);
+        row.Margin = new Thickness(0,0,0,6);
+        row.MinHeight = 40;
+        return row;
+    }
     internal static Grid SettingRow(string title, string? description, UIElement control)
     {
         if(string.IsNullOrWhiteSpace(AutomationProperties.GetName(control)))AutomationProperties.SetName(control,title);

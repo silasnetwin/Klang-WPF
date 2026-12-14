@@ -441,9 +441,64 @@ public static class WindowIntegration
             x = left + leftOffset;
             y = top + Math.Max(0, (barH - pixelHeight) / 2);
         }
+        // The overlay window is deliberately larger than the pill (glow safe zone). When it is
+        // taller/wider than the taskbar, anchor its taskbar-facing edge instead of centering,
+        // then lift it a few pixels so the pill does not stick to the taskbar edge.
+        var lift = (int)Math.Round(3 * scale);
+        switch (taskbar.Edge)
+        {
+            case TaskbarEdge.Bottom: y = Math.Min(y, bottom - pixelHeight) - lift; break;
+            case TaskbarEdge.Top: y = Math.Max(y, top) + lift; break;
+            case TaskbarEdge.Left: x = Math.Max(x, left) + lift; break;
+            default: x = Math.Min(x, right - pixelWidth) - lift; break;
+        }
+        // Fullscreen game/video/presentation: move the pill above the taskbar zone so it stays visible.
+        if (FullscreenActive())
+        {
+            var gap = (int)Math.Round(4 * scale);
+            switch (taskbar.Edge)
+            {
+                case TaskbarEdge.Bottom: y = Math.Min(y, top - pixelHeight - gap); break;
+                case TaskbarEdge.Top: y = Math.Max(y, bottom + gap); break;
+                case TaskbarEdge.Left: x = Math.Max(x, right + gap); break;
+                default: x = Math.Min(x, left - pixelWidth - gap); break;
+            }
+        }
         x = Math.Clamp(x, taskbar.Screen.Left + pad, Math.Max(taskbar.Screen.Left + pad, taskbar.Screen.Right - pixelWidth - pad));
         y = Math.Clamp(y, taskbar.Screen.Top, Math.Max(taskbar.Screen.Top, taskbar.Screen.Bottom - pixelHeight));
         Native.SetWindowPos(window, new nint(-1) /*HWND_TOPMOST*/, x, y, pixelWidth, pixelHeight, 0x0010 | 0x0040);
+    }
+
+    internal const int QUNS_BUSY = 2, QUNS_RUNNING_D3D_FULL_SCREEN = 3, QUNS_PRESENTATION_MODE = 4;
+
+    [DllImport("shell32.dll")]
+    private static extern int SHQueryUserNotificationState(out int state);
+
+    /// <summary>True when a fullscreen app, game, video or presentation owns the screen.</summary>
+    internal static bool FullscreenActive()
+    {
+        try
+        {
+            if (SHQueryUserNotificationState(out var notificationState) == 0 &&
+                notificationState is QUNS_BUSY or QUNS_RUNNING_D3D_FULL_SCREEN or QUNS_PRESENTATION_MODE) return true;
+        }
+        catch { }
+        try
+        {
+            var foreground = Native.GetForegroundWindow();
+            if (foreground == 0) return false;
+            Native.GetWindowThreadProcessId(foreground, out var processId);
+            if (processId == (uint)Environment.ProcessId) return false;
+            if (!Native.GetWindowRect(foreground, out var rect)) return false;
+            var center = new Native.POINT { X = rect.Left + Math.Max(1, (rect.Right - rect.Left) / 2), Y = rect.Top + Math.Max(1, (rect.Bottom - rect.Top) / 2) };
+            var monitor = Native.MonitorFromPoint(center, 2);
+            if (monitor == 0) return false;
+            var info = new MonitorInfo { cbSize = Marshal.SizeOf<MonitorInfo>() };
+            if (!GetMonitorInfo(monitor, ref info)) return false;
+            var screen = info.rcMonitor;
+            return rect.Left <= screen.Left && rect.Top <= screen.Top && rect.Right >= screen.Right && rect.Bottom >= screen.Bottom;
+        }
+        catch { return false; }
     }
 
     private static readonly object TaskbarAlignmentLock = new();

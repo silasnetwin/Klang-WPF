@@ -31,6 +31,10 @@ public class SelfCorrectionTests
     [InlineData("My name is Simon no I mean Mara.","My name is Mara.")]
     [InlineData("Ich nutze Visual Studio ich meine Visual Studio Code.","Ich nutze Visual Studio Code.")]
     [InlineData("Ich fahre nach Berlin ach nein Hamburg.","Ich fahre nach Hamburg.")]
+    [InlineData("Hallo, ich möchte mich morgen um 11 Uhr, nein doch um 12 Uhr treffen.","Hallo, ich möchte mich morgen um 12 Uhr treffen.")]
+    [InlineData("Wir treffen uns um 10 Uhr, äh nein, um 11 Uhr.","Wir treffen uns um 11 Uhr.")]
+    [InlineData("Ich komme am Montag, bzw. am Dienstag.","Ich komme am Dienstag.")]
+    [InlineData("Ich brauche fünf Stück, quatsch, sechs Stück.","Ich brauche sechs Stück.")]
     public void ExplicitTypedCorrectionsReplaceOnlyTheSupersededValue(string input,string expected)
     {
         Assert.Equal(expected,OutputPipeline.Prepare(input,new AppSettings{RemoveFillers=false,AutomaticPunctuation=false}));

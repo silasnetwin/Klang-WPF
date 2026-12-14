@@ -38,7 +38,7 @@ extern "C" __declspec(dllexport) int sf_whisper_transcribe(sf_whisper_context* h
     sf_abort_data abort_data{handle, generation};
     auto parameters = whisper_full_default_params(WHISPER_SAMPLING_BEAM_SEARCH);
     parameters.n_threads = threads > 0 ? threads : 1;
-    parameters.initial_prompt = prompt && *prompt ? prompt : nullptr; parameters.no_speech_thold = 0.6f; parameters.temperature = 0.0f; parameters.temperature_inc = 0.2f; parameters.beam_search.beam_size = 2; parameters.print_progress = false; parameters.print_realtime = false; parameters.print_timestamps = false; parameters.abort_callback = should_abort; parameters.abort_callback_user_data = &abort_data;
+    parameters.initial_prompt = prompt && *prompt ? prompt : nullptr; parameters.no_speech_thold = 0.5f; parameters.temperature = 0.0f; parameters.temperature_inc = 0.2f; parameters.beam_search.beam_size = 5; parameters.print_progress = false; parameters.print_realtime = false; parameters.print_timestamps = false; parameters.abort_callback = should_abort; parameters.abort_callback_user_data = &abort_data;
     std::string resolved_language;
     if (language && std::strcmp(language, "auto") != 0) resolved_language = language;
     else resolved_language = "auto";
