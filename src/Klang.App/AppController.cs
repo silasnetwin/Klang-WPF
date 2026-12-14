@@ -197,7 +197,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         hotkeys.TypedExpansionBlocked = () => Paused || shuttingDown;
         idleSignal.TrySetResult();
         startupSignal.TrySetResult();
-        Machine.Changed += state => { if(state==OperationState.Idle)idleSignal.TrySetResult();else if(idleSignal.Task.IsCompleted)idleSignal=new(TaskCreationOptions.RunContinuationsAsynchronously); Changed(nameof(Busy)); overlay?.SetState(state); ApplyDiscordPresence(state); };
+        Machine.Changed += state => { if(state!=OperationState.Idle&&OverlayDemoMode){OverlayDemoMode=false;Changed(nameof(OverlayDemoMode));} if(state==OperationState.Idle)idleSignal.TrySetResult();else if(idleSignal.Task.IsCompleted)idleSignal=new(TaskCreationOptions.RunContinuationsAsynchronously); Changed(nameof(Busy)); overlay?.SetState(state); ApplyDiscordPresence(state); };
         Audio.Level += QueueLevel;
         Audio.Faulted += message => Application.Current.Dispatcher.BeginInvoke(() => { Notify(message); if (Machine.State == OperationState.Recording) ToggleDictation(); });
         if (speech is WhisperEngine whisper)
@@ -211,6 +211,19 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public void ApplyDiscordPresence() => ApplyDiscordPresence(Machine.State);
     /// <summary>Re-renders the seasonal pill decoration after a preview or birthday change.</summary>
     public void RefreshOverlayDecor() => overlay?.RefreshSeasonalDecor();
+    /// <summary>True while the overlay shows the synthetic dev demo instead of a real state.</summary>
+    public bool OverlayDemoMode { get; private set; }
+    /// <summary>Shows the expanded recording pill with a fake waveform (dev dashboard only).</summary>
+    public void SetOverlayDemoMode(bool value)
+    {
+        if(value&&Busy)return;
+        if(OverlayDemoMode==value)return;
+        OverlayDemoMode=value;
+        Changed(nameof(OverlayDemoMode));
+        overlay?.SetDemoMode(value);
+    }
+    /// <summary>Returns the floating pill to its default bottom-center position.</summary>
+    public void ResetOverlayPosition() => overlay?.ResetPosition();
     /// <summary>Connection state shown next to the Discord settings.</summary>
     public string DiscordStatus => discordPresence?.Status ?? "Rich Presence nicht verfügbar";
     private void ApplyDiscordPresence(OperationState state)

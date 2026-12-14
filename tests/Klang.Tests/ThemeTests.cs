@@ -130,6 +130,7 @@ public class ThemeTests
                     disabledCombo.Measure(new System.Windows.Size(200,40));disabledCombo.Arrange(new Rect(0,0,200,40));disabledCombo.ApplyTemplate();disabledCombo.UpdateLayout();
                     Assert.Equal(.55,disabledCombo.Opacity);
                     window.BeginInit(); window.EndInit(); Assert.Equal(windowBackground, ((SolidColorBrush)window.Background).Color);
+                    settings.DevMode = true;
                     foreach (var page in new[] { "Welcome", "DictationHome", "Meetings", "Files", "History", "Insights", "General", "Dictation", "Writing", "Models", "Languages", "Audio", "Shortcuts", "Custom Words", "Snippets", "Applications", "Privacy", "Advanced", "Debug", "Updates", "About", "Help" })
                     {
                         window.Navigate(page); var content = (FrameworkElement)window.Content;

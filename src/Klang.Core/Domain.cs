@@ -191,6 +191,8 @@ public sealed class AppSettings
     public bool DiscordRichPresence { get; set; } = true;
     public string ReleaseChannel {get;set;}="development";
     public bool DebugLogging { get; set; }
+    /// <summary>Reveals the hidden developer dashboard in About.</summary>
+    public bool DevMode { get; set; }
     public double OverlayLeft { get; set; } = -1;
     public double OverlayTop { get; set; } = -1;
     public int? OverlayPixelLeft {get;set;}
@@ -231,7 +233,7 @@ public sealed class AppSettings
         {
             var value = SeasonalTuning[key];
             if (SeasonalAppearance.FromKey(key) is null || value is null) { SeasonalTuning.Remove(key); continue; }
-            value.Size = Math.Clamp(value.Size, 16, 64);
+            value.Size = Math.Clamp(value.Size, 8, 96);
             value.OffsetX = Math.Clamp(value.OffsetX, -64, 64);
             value.OffsetY = Math.Clamp(value.OffsetY, -64, 64);
         }

@@ -147,7 +147,7 @@ public sealed class DiscordPresence : IDisposable
             NamedPipeClientStream? connection = null;
             try
             {
-                connection = Connect();
+                connection = Connect(out var pipeIndex);
                 if (connection is null)
                 {
                     SetStatus("Discord nicht aktiv");
@@ -164,7 +164,7 @@ public sealed class DiscordPresence : IDisposable
                     if (wake.Wait(RetryDelay)) wake.Reset();
                     continue;
                 }
-                SetStatus("Verbunden mit Discord");
+                SetStatus($"Verbunden mit Discord · discord-ipc-{pipeIndex}");
                 var reader = new Thread(() => ReadLoop(connection)) { IsBackground = true, Name = "Klang Discord Rich Presence reader" };
                 reader.Start();
 
@@ -201,14 +201,16 @@ public sealed class DiscordPresence : IDisposable
         }
     }
 
-    private static NamedPipeClientStream? Connect()
+    private static NamedPipeClientStream? Connect(out int pipeIndex)
     {
+        pipeIndex = -1;
         for (var index = 0; index < 10; index++)
         {
             var candidate = new NamedPipeClientStream(".", "discord-ipc-" + index, PipeDirection.InOut);
             try
             {
                 candidate.Connect(500);
+                pipeIndex = index;
                 return candidate;
             }
             catch

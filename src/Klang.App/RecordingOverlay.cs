@@ -44,6 +44,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private (int Left,int Top) dragStartWindow;
     private bool notice;
     private bool expanded;
+    private bool demoMode;
     private bool closed;
     private string? errorDetails;
     private OperationState state;
@@ -134,9 +135,47 @@ public sealed class RecordingOverlay : ThemedWindow
         MaybePlaySeasonalSparkle();
     }
 
-    public void RefreshIdle(){if(!controller.Busy){Dismiss();}}
+    public void RefreshIdle(){if(!controller.Busy&&!demoMode){Dismiss();}}
     internal bool IsWaveformAnimating=>waveform.IsAnimating;
     public void AddLevel(float value){if(state==OperationState.Recording)waveform.Add(value);}
+    /// <summary>Forces the expanded recording look with a synthetic waveform (dev dashboard).</summary>
+    internal void SetDemoMode(bool value)
+    {
+        if(value==demoMode)return;
+        if(value)
+        {
+            demoMode=true;
+            dismiss.Stop();notice=false;errorDetails=null;
+            UseCompact();SetExpanded(true);ShowRecordingLayout(true);
+            SetRecordingVisuals(recording:true,processing:false);
+            stopButton.IsEnabled=false;
+            caption.Text="";pill.ToolTip="Demo-Modus";
+            waveform.BeginDemo();
+            Reveal();
+        }
+        else
+        {
+            demoMode=false;
+            waveform.EndDemo();
+            if(controller.Machine.State==OperationState.Idle)Dismiss();
+            else SetState(controller.Machine.State);
+        }
+    }
+    private void ExitDemo()
+    {
+        if(!demoMode)return;
+        demoMode=false;
+        waveform.EndDemo();
+    }
+    /// <summary>Moves the pill back to the default bottom-center position.</summary>
+    internal void ResetPosition()
+    {
+        controller.Settings.OverlayPixelLeft=null;
+        controller.Settings.OverlayPixelTop=null;
+        controller.Settings.OverlayPositionCustom=false;
+        controller.SettingsStore.Save(controller.Settings);
+        PositionOverlay();
+    }
     public void ShowPreparing()
     {
         dismiss.Stop();notice=false;errorDetails=null;state=OperationState.Idle;timer.Stop();UseCompact();waveform.ShowIdle();
@@ -145,6 +184,7 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     public void Dismiss()
     {
+        ExitDemo();
         dismiss.Stop();notice=false;errorDetails=null;state=OperationState.Idle;timer.Stop();waveform.ShowIdle();StopOpacityAnimation();
         SetStatus("Bereit","Auf diesem PC");
         UseCompact();
@@ -287,6 +327,7 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     public void SetState(OperationState value)
     {
+        ExitDemo();
         state=value;
         if(value==OperationState.Idle)
         {
@@ -452,7 +493,7 @@ public sealed class RecordingOverlay : ThemedWindow
         menu.Items.Add(new Separator());
         var settingsItem=new MenuItem{Header="Einstellungen…",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=Brushes.White};settingsItem.Click+=(_,_)=>{ dismiss.Stop(); controller.OpenWorkspace("General"); };menu.Items.Add(settingsItem);
         var open=new MenuItem{Header="Klang öffnen",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=Brushes.White};open.Click+=(_,_)=>controller.OpenWorkspace("Overview");menu.Items.Add(open);
-        var reset=new MenuItem{Header="Position zurücksetzen",Icon=Ui.Icon(Ui.RetrySvgIcon,14),Foreground=Brushes.White};reset.Click+=(_,_)=>{controller.Settings.OverlayPixelLeft=null;controller.Settings.OverlayPixelTop=null;controller.Settings.OverlayPositionCustom=false;controller.SettingsStore.Save(controller.Settings);PositionOverlay();};menu.Items.Add(new Separator());menu.Items.Add(reset);
+        var reset=new MenuItem{Header="Position zurücksetzen",Icon=Ui.Icon(Ui.RetrySvgIcon,14),Foreground=Brushes.White};reset.Click+=(_,_)=>ResetPosition();menu.Items.Add(new Separator());menu.Items.Add(reset);
         return menu;
     }
 
@@ -583,17 +624,24 @@ public sealed class Waveform : FrameworkElement
     private bool active;
     private bool processing;
     private bool idle;
+    private bool demo;
+    private double demoPhase;
     private long lastFrame;
     private double processingPhase;
     public Waveform(){Width=76;Height=22;rendering=(_,_)=>Tick();Unloaded+=(_,_)=>Stop();}
     internal bool IsAnimating=>active;
     public void BeginListening()
     {
-        idle=false;processing=false;target=0;Array.Fill(values,0);Array.Fill(history,0);lastFrame=Stopwatch.GetTimestamp();SetActive(true);InvalidateVisual();
+        demo=false;idle=false;processing=false;target=0;Array.Fill(values,0);Array.Fill(history,0);lastFrame=Stopwatch.GetTimestamp();SetActive(true);InvalidateVisual();
     }
-    public void BeginProcessing(){if(processing)return;idle=false;processing=true;target=0;processingPhase=0;lastFrame=Stopwatch.GetTimestamp();SetActive(true);}
-    public void ShowIdle(){processing=false;target=0;Array.Fill(values,0);Array.Fill(history,0);idle=true;SetActive(false);InvalidateVisual();}
-    public void Stop(){idle=false;processing=false;target=0;Array.Fill(values,0);Array.Fill(history,0);SetActive(false);InvalidateVisual();}
+    public void BeginDemo()
+    {
+        demo=true;idle=false;processing=false;target=0;demoPhase=0;Array.Fill(values,0);Array.Fill(history,0);lastFrame=Stopwatch.GetTimestamp();SetActive(true);InvalidateVisual();
+    }
+    public void EndDemo(){demo=false;Stop();}
+    public void BeginProcessing(){demo=false;if(processing)return;idle=false;processing=true;target=0;processingPhase=0;lastFrame=Stopwatch.GetTimestamp();SetActive(true);}
+    public void ShowIdle(){demo=false;processing=false;target=0;Array.Fill(values,0);Array.Fill(history,0);idle=true;SetActive(false);InvalidateVisual();}
+    public void Stop(){demo=false;idle=false;processing=false;target=0;Array.Fill(values,0);Array.Fill(history,0);SetActive(false);InvalidateVisual();}
     private void SetActive(bool value)
     {
         if(active==value)return; active=value;
@@ -601,7 +649,7 @@ public sealed class Waveform : FrameworkElement
     }
     public void Add(float sample)
     {
-        if(processing)return;
+        if(processing||demo)return;
         var mapped=MapAudio(sample);
         target=mapped;
         Array.Copy(history,1,history,0,BarCount-1);
@@ -622,14 +670,17 @@ public sealed class Waveform : FrameworkElement
         lastFrame=now;
         // A slow travelling wave reads as "loading", not as nervous jumping.
         processingPhase+=elapsed*1.15;
+        demoPhase+=elapsed*2.2;
         for(var i=0;i<BarCount;i++)
         {
             var position=(i-(BarCount-1)/2f)/((BarCount-1)/2f);
             var envelope=.55f+.45f*(1f-position*position);
             var texture=.85f+.15f*history[i];
-            var desired=processing
-                ? .22f+.55f*envelope*(.5f+.5f*(float)Math.Sin(processingPhase*2.1-i*.42))
-                : target*envelope*texture;
+            var desired=demo
+                ? .25f+.5f*envelope*(.5f+.5f*(float)Math.Sin(demoPhase-i*.55))
+                : processing
+                    ? .22f+.55f*envelope*(.5f+.5f*(float)Math.Sin(processingPhase*2.1-i*.42))
+                    : target*envelope*texture;
             var timeConstant=desired>values[i]?.055f:.12f;
             var rate=1f-(float)Math.Exp(-elapsed/timeConstant);
             values[i]+=(desired-values[i])*rate;

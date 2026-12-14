@@ -114,6 +114,15 @@ public sealed partial class MainWindow : ThemedWindow
         Grid.SetRow(surface,1);Grid.SetColumn(surface,1);layout.Children.Add(surface);
         var footer = BuildEngineFooter(); Grid.SetRow(footer,2);Grid.SetColumn(footer,1); layout.Children.Add(footer);
         Content=layout;
+        // Hidden developer entry point: Ctrl+Shift+D toggles the Dev Dashboard in About.
+        PreviewKeyDown+=(_,e)=>
+        {
+            if(e.Key==Key.D&&Keyboard.Modifiers==(ModifierKeys.Control|ModifierKeys.Shift)
+                &&e.OriginalSource is not System.Windows.Controls.Primitives.TextBoxBase)
+            {
+                e.Handled=true;ToggleDevMode();
+            }
+        };
         Closing += (_,e) => { e.Cancel=true; Hide(); };
         AllowDrop = true; Drop += async (_,e) => { if(e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] files) { Navigate("Files"); await ProcessFilesAsync(files); } };
         c.Machine.Changed += MachineChanged;
@@ -1106,78 +1115,42 @@ public sealed partial class MainWindow : ThemedWindow
     private UIElement Debug()
     {
         var timings=Ui.Check("",c.Settings.DebugLogging,x=>c.Settings.DebugLogging=x);
-
-        // Dev dashboard for the seasonal pill icons: every slider edits the selected icon.
-        var seasonalEvents=new[]{SeasonalEvent.Christmas,SeasonalEvent.NewYear,SeasonalEvent.Valentines,SeasonalEvent.Easter,SeasonalEvent.Birthday};
-        var active=SeasonalCalendar.EventFor(DateTime.Now,c.Settings.BirthdayMonth,c.Settings.BirthdayDay);
-        var current=seasonalEvents.Contains(active)?active:SeasonalEvent.Christmas;
-        var updating=false;
-        Slider size=null!, offsetX=null!, offsetY=null!;
-        var values=Ui.Text("",12,true);
-        void UpdateValues()
-        {
-            var x=offsetX.Value; var y=offsetY.Value;
-            values.Text=$"{size.Value:0} px  ·  X {(x>0?"+":"")}{x:0}  ·  Y {(y>0?"+":"")}{y:0}";
-        }
-        void Store()
-        {
-            if(updating)return;
-            c.Settings.SeasonalTuning[SeasonalAppearance.Key(current)]=new SeasonalIconTuning{Size=size.Value,OffsetX=offsetX.Value,OffsetY=offsetY.Value};
-            c.Settings.SeasonalPreview=SeasonalAppearance.Key(current);
-            c.SaveSettings();
-            c.RefreshOverlayDecor();
-            UpdateValues();
-        }
-        void Load()
-        {
-            updating=true;
-            var style=SeasonalAppearance.Effective(c.Settings,current);
-            size.Value=style.Size;offsetX.Value=style.OffsetX;offsetY.Value=style.OffsetY;
-            updating=false;
-            UpdateValues();
-        }
-        Slider MakeSlider(double min,double max)
-        {
-            var slider=new Slider{Minimum=min,Maximum=max,Width=180,TickFrequency=1,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,VerticalAlignment=VerticalAlignment.Center};
-            slider.ValueChanged+=(_,_)=>{ if(!updating)Store(); };
-            return slider;
-        }
-        var iconChoice=Ui.Choice(seasonalEvents.Select(SeasonalCalendar.Label).ToArray(),SeasonalCalendar.Label(current),label=>
-        {
-            current=seasonalEvents.First(value=>SeasonalCalendar.Label(value)==label);
-            Load();
-        });
-        size=MakeSlider(16,64);offsetX=MakeSlider(-24,24);offsetY=MakeSlider(-48,16);
-        Load();
-        var reset=Ui.Button("Auf Standard zurücksetzen",()=>
-        {
-            c.Settings.SeasonalTuning.Remove(SeasonalAppearance.Key(current));
-            c.Settings.SeasonalPreview=SeasonalAppearance.Key(current);
-            c.SaveSettings();c.RefreshOverlayDecor();Load();
-        });
-        var seasonalCard=Ui.CompactCard(Ui.Text("Saison-Icons (Dev)",18),
-            Ui.Text("Feintuning für das ausgewählte Icon. Änderungen erscheinen sofort auf der Pill.",13,true),
-            Ui.CompactSettingRow("Icon",null,iconChoice),
-            Ui.CompactSettingRow("Größe","16–64 px",size),
-            Ui.CompactSettingRow("Offset X","Positiv = nach rechts",offsetX),
-            Ui.CompactSettingRow("Offset Y","Positiv = nach unten",offsetY),
-            values,
-            Ui.Row(reset));
-
-        return Ui.Stack(Ui.CompactCard(Ui.Text("Diagnostics without your words",18),Ui.Text($"Klang {Brand.Version}\n{Environment.OSVersion}\n{Environment.ProcessorCount} logical processors\nSpeech: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}\nMicrophone: {c.Settings.MicrophoneId??"Windows default"}",13,true),Ui.CompactSettingRow("Record dictation timings","Write T0-T11 durations locally for this device.",timings),Ui.Row(Ui.Button("Copy diagnostics",()=>c.Clipboard.SetText($"Klang {Brand.Version}\n{Environment.OSVersion}\nCPU threads: {Environment.ProcessorCount}\nModel: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}")),Ui.Button("Open log folder",()=> {var path=Path.Combine(Brand.DataRoot,"Logs");Directory.CreateDirectory(path);Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}))),
-            seasonalCard,
-            Ui.Text("Timing logs contain stage durations and delivery state, never transcripts, audio, selected text, or native exception messages.",13,true));
+        return Ui.Stack(Ui.CompactCard(Ui.Text("Diagnostics without your words",18),Ui.Text($"Klang {Brand.Version}\n{Environment.OSVersion}\n{Environment.ProcessorCount} logical processors\nSpeech: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}\nMicrophone: {c.Settings.MicrophoneId??"Windows default"}",13,true),Ui.CompactSettingRow("Record dictation timings","Write T0-T11 durations locally for this device.",timings),Ui.Row(Ui.Button("Copy diagnostics",()=>c.Clipboard.SetText($"Klang {Brand.Version}\n{Environment.OSVersion}\nCPU threads: {Environment.ProcessorCount}\nModel: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}")),Ui.Button("Open log folder",()=> {var path=Path.Combine(Brand.DataRoot,"Logs");Directory.CreateDirectory(path);Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}))),Ui.Text("Timing logs contain stage durations and delivery state, never transcripts, audio, selected text, or native exception messages.",13,true));
     }
     private UIElement Help()=>Ui.Stack(Ui.Hero(Ui.Text("Start here",28),Ui.Text("Start dictating, solve delivery problems and keep your words private.",16,true)),Ui.CompactCard(Ui.Text("Quick start",20),Ui.Text("Choose a speech model in Models. Put the cursor where the text should appear, then press your dictation shortcut and speak. Press the shortcut again to stop; Klang transcribes locally and inserts the result into the window that had focus when you started. Optional feedback sounds can be previewed in Audio. Snippets turn recurring phrases into reusable text; typed expansion is opt-in on the Snippets page.",14,true),Ui.Row(Ui.Button("Choose a model",()=>Navigate("Models")),Ui.Button("Set the shortcut",()=>Navigate("Shortcuts")),Ui.Button("Test the microphone",()=>Navigate("Audio")),Ui.Button("Open snippets",()=>Navigate("Snippets")))),Ui.CompactCard(Ui.Text("If text does not arrive",20),Ui.Text("Keep the target window focused while Klang works. Some elevated applications reject input from a non-elevated app; run both at the same privilege level. For games or opaque windows, select the Compatibility insertion profile for that app. The delivery state and timing are recorded without transcript content.",14,true),Ui.Row(Ui.Button("Open applications",()=>Navigate("Applications")),Ui.Button("Open diagnostics",()=>Navigate("Debug")))),Ui.CompactCard(Ui.Text("Privacy and data",20),Ui.Text("Speech and writing run on this PC. Klang has no account, telemetry or cloud transcription. History is optional, and model downloads only start when you ask for them. The local data folder contains settings, history and logs; audio is removed after processing.",14,true),Ui.Row(Ui.Button("Privacy settings",()=>Navigate("Privacy")),Ui.Button("Open local data folder",()=>Process.Start(new ProcessStartInfo(Brand.DataRoot){UseShellExecute=true})))),Ui.CompactCard(Ui.Text("Free, without a license server",20),Ui.Text("Klang is free to use. There is no checkout, subscription, trial timer or license activation. Optional model downloads remain subject to their upstream licenses.",14,true)),Ui.CompactCard(Ui.Text("Shortcuts and diagnostics",20),Ui.Text("The active shortcut is shown in the footer and can be changed in Shortcuts. Diagnostics include the version, model, processing device, thread setting and device details, never transcripts or audio.",14,true),Ui.Row(Ui.Button("Keyboard shortcuts",()=>Navigate("Shortcuts")),Ui.Button("About Klang",()=>Navigate("About")))));
+    private void ToggleDevMode()
+    {
+        c.Settings.DevMode=!c.Settings.DevMode;
+        c.SaveSettings();
+        InvalidateCachedPages("About");
+        if(c.Settings.DevMode)Navigate("About");
+        else if(currentPage=="About")Navigate("About");
+    }
     private UIElement About()
     {
         var source = Ui.Button("Source code on GitHub", () => Process.Start(new ProcessStartInfo(Brand.SourceCode){UseShellExecute=true}));
         System.Windows.Automation.AutomationProperties.SetHelpText(source, Brand.SourceCode);
-        return Ui.Stack(
-            Ui.Hero(Ui.Text("Klang",36),Ui.Text("Speech to Text. Private. Offline.",20),Ui.Text("Created by SilasNet · klang.silasnet.win",14,true)),
+        var hero=Ui.Hero(Ui.Text("Klang",36),Ui.Text("Speech to Text. Private. Offline.",20),Ui.Text("Created by SilasNet · klang.silasnet.win",14,true));
+        var version=Ui.Text("Version "+Brand.Version+" · Windows x64 · unsigned",13,true);
+        // Unobtrusive entry point: five clicks within two seconds on the header or version.
+        var secretClicks=new List<DateTime>();
+        void SecretClick()
+        {
+            var now=DateTime.UtcNow;
+            secretClicks.RemoveAll(time=>(now-time).TotalSeconds>2);
+            secretClicks.Add(now);
+            if(secretClicks.Count<5)return;
+            secretClicks.Clear();
+            ToggleDevMode();
+        }
+        hero.MouseLeftButtonUp+=(_,_)=>SecretClick();
+        version.MouseLeftButtonUp+=(_,_)=>SecretClick();
+        var content=new List<UIElement>
+        {
+            hero,
             Ui.CompactCard(
                 Ui.Text("About this build",20),
-                Ui.Text("Version "+Brand.Version+" · Windows x64 · unsigned",13,true),
+                version,
                 Ui.Text("Built independently for Windows. Speech: whisper.cpp. Local writing: llama.cpp. Models are downloaded separately under their respective licenses.",14,true),
                 Ui.Row(
                     Ui.Button("Third-party notices",()=>Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"THIRD_PARTY_NOTICES.md")){UseShellExecute=true})),
@@ -1185,7 +1158,112 @@ public sealed partial class MainWindow : ThemedWindow
             Ui.CompactCard(
                 Ui.Text("Updates",20),
                 Ui.Text("Check official GitHub releases manually or opt in to occasional startup checks. Downloads require your confirmation and are never executed automatically. Publisher trust is required before in-app installation can be offered.",13,true),
-                Ui.Button("Open Update Center",()=>Navigate("Updates"))));
+                Ui.Button("Open Update Center",()=>Navigate("Updates")))
+        };
+        if(c.Settings.DevMode)content.Add(DevDashboard());
+        return Ui.Stack(content.ToArray());
+    }
+    /// <summary>Hidden developer dashboard: seasonal overrides, demo pill and per-icon fine tuning.</summary>
+    private UIElement DevDashboard()
+    {
+        var realEvent=SeasonalCalendar.EventFor(DateTime.Now,c.Settings.BirthdayMonth,c.Settings.BirthdayDay);
+        var options=new[]
+        {
+            ("Automatisch (Systemdatum)","auto"),
+            ("Kein Icon (Aus)","none"),
+            ("Weihnachten (santa-hat.png)","christmas"),
+            ("Silvester / Neujahr (new-year-hat.png)","newyear"),
+            ("Valentinstag (valentines-heart.png)","valentines"),
+            ("Ostern (easter-ears.png)","easter"),
+            ("Geburtstag (birthday-cake.png)","birthday")
+        };
+        string Normalize(string? key)=>options.Any(option=>option.Item2==key)?key!:"auto";
+        var tuningEvent=SeasonalEvent.None;
+        SeasonalEvent ResolveTuningEvent()
+        {
+            var key=Normalize(c.Settings.SeasonalPreview);
+            if(key=="none")return SeasonalEvent.None;
+            if(key=="auto")return realEvent;
+            return SeasonalAppearance.FromKey(key)??realEvent;
+        }
+        tuningEvent=ResolveTuningEvent();
+
+        var updating=false;
+        Slider scale=null!,offsetX=null!,offsetY=null!;
+        var values=Ui.Text("",12,true);
+        bool Tunable()=>tuningEvent!=SeasonalEvent.None;
+        void UpdateValues()
+        {
+            values.Text=Tunable()
+                ?$"Skalierung {scale.Value:0.00}×  ·  X {offsetX.Value:+0;-0;0} px  ·  Y {offsetY.Value:+0;-0;0} px"
+                :"Kein saisonales Icon aktiv – Override oben auswählen.";
+        }
+        void Store()
+        {
+            if(updating||!Tunable())return;
+            var fallback=SeasonalAppearance.Default(tuningEvent);
+            c.Settings.SeasonalTuning[SeasonalAppearance.Key(tuningEvent)]=new SeasonalIconTuning
+            {
+                Size=Math.Clamp(fallback.Size*scale.Value,8,96),
+                OffsetX=offsetX.Value,
+                OffsetY=offsetY.Value
+            };
+            c.SaveDesktopPreferences();
+            c.RefreshOverlayDecor();
+            UpdateValues();
+        }
+        void Load()
+        {
+            updating=true;
+            var fallback=SeasonalAppearance.Default(tuningEvent);
+            var style=SeasonalAppearance.Effective(c.Settings,tuningEvent);
+            scale.Value=fallback.Size>0?Math.Clamp(style.Size/fallback.Size,.5,2):1;
+            offsetX.Value=style.OffsetX;offsetY.Value=style.OffsetY;
+            scale.IsEnabled=offsetX.IsEnabled=offsetY.IsEnabled=Tunable();
+            updating=false;
+            UpdateValues();
+        }
+        Slider MakeSlider(double min,double max,double tick)
+        {
+            var slider=new Slider{Minimum=min,Maximum=max,TickFrequency=tick,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,Width=180,VerticalAlignment=VerticalAlignment.Center};
+            slider.ValueChanged+=(_,_)=>{if(!updating)Store();};
+            return slider;
+        }
+        var preview=Ui.Choice(options.Select(option=>option.Item1).ToArray(),options.First(option=>option.Item2==Normalize(c.Settings.SeasonalPreview)).Item1,label=>
+        {
+            c.Settings.SeasonalPreview=options.First(option=>option.Item1==label).Item2;
+            c.SaveDesktopPreferences();
+            c.RefreshOverlayDecor();
+            tuningEvent=ResolveTuningEvent();
+            Load();
+        });
+        scale=MakeSlider(.5,2,.05);offsetX=MakeSlider(-30,30,1);offsetY=MakeSlider(-30,30,1);
+        Load();
+        var demo=new CheckBox();
+        demo.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,new Binding(nameof(AppController.OverlayDemoMode)){Mode=BindingMode.OneWay});
+        demo.Checked+=(_,_)=>{ if(c.Busy){demo.IsChecked=false;return;} c.SetOverlayDemoMode(true); };
+        demo.Unchecked+=(_,_)=>c.SetOverlayDemoMode(false);
+        var discord=Ui.Text("",12,true);
+        discord.SetBinding(TextBlock.TextProperty,new Binding(nameof(AppController.DiscordStatus)){StringFormat="Discord-IPC: {0}"});
+        return Ui.CompactCard(
+            Ui.Text("Dev Dashboard",18),
+            Ui.Text("Nur für die Entwicklung: saisonale Icons und Overlay-Zustände live testen, ohne das Systemdatum zu ändern.",13,true),
+            Ui.CompactSettingRow("Saisonales Icon","Override wirkt sofort auf die Pill.",preview),
+            Ui.CompactSettingRow("Aufnahme-Pill dauerhaft einblenden","Demo-Modus mit animierter Wellenform. Endet automatisch bei einer echten Aufnahme.",demo),
+            Ui.CompactSettingRow("Skalierung","0,5× bis 2,0× der Standardgröße des Icons.",scale),
+            Ui.CompactSettingRow("Offset X","−30 bis +30 px",offsetX),
+            Ui.CompactSettingRow("Offset Y","−30 bis +30 px",offsetY),
+            values,
+            Ui.Row(
+                Ui.Button("Icon zurücksetzen",()=>
+                {
+                    c.Settings.SeasonalTuning.Remove(SeasonalAppearance.Key(tuningEvent));
+                    c.SaveDesktopPreferences();c.RefreshOverlayDecor();Load();
+                }),
+                Ui.Button("Pill-Position zurücksetzen",()=>c.ResetOverlayPosition())),
+            Ui.Text("Aktives Echtzeit-Event: "+(realEvent==SeasonalEvent.None?"Kein Event":SeasonalCalendar.Label(realEvent)),12,true),
+            discord,
+            Ui.Button("Dev Dashboard ausblenden",ToggleDevMode));
     }
     private static bool Confirm(string message)=>MessageBox.Show(message,"Klang",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes;
 }
