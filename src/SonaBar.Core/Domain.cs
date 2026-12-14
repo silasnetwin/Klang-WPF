@@ -23,8 +23,8 @@ public static class ProcessingDeviceInfo
     };
     public static ProcessingDevice Parse(string? value) => value switch
     {
-        "CPU" => ProcessingDevice.Cpu,
-        "GPU / accelerated" => ProcessingDevice.Gpu,
+        "CPU" or "Cpu" => ProcessingDevice.Cpu,
+        "GPU / accelerated" or "Gpu" or "GPU" => ProcessingDevice.Gpu,
         _ => ProcessingDevice.Automatic
     };
 }
@@ -69,16 +69,8 @@ public sealed record Hotkey(uint Modifiers, uint Key)
 public sealed class AppSettings
 {
     public int SchemaVersion { get; set; } = 5;
-    public bool McpEnabled {get;set;}
-    public List<string> McpPermissions {get;set;}=McpPolicy.Diagnostics.ToList();
-    public bool VibeCodingEnabled {get;set;}
-    public bool VibeCodingAutomatic {get;set;}=true;
-    public bool VibeCodingFiles {get;set;}=true;
-    public bool VibeCodingSymbols {get;set;}=true;
-    public string VibeCodingApps {get;set;}="Codex.exe;Code.exe;devenv.exe;Cursor.exe;WindowsTerminal.exe";
-    public bool VibeActive(string app)=>VibeCodingEnabled&&(!VibeCodingAutomatic||(VibeCodingApps??"").Split(';',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries).Contains(app,StringComparer.OrdinalIgnoreCase));
     public bool Onboarded { get; set; }
-    public string Language { get; set; } = "auto";
+    public string Language { get; set; } = "de";
     public string SpeechModel { get; set; } = "small";
     public SpeechQuality Quality {get;set;} = SpeechQuality.Balanced;
     /// <summary>When set, the speech profile follows the detected hardware instead of a manual choice.</summary>
@@ -93,10 +85,11 @@ public sealed class AppSettings
     public bool ShowQuickActions {get;set;} = true;
     /// <summary>Opt-in brief confirmation inside the compact recording pill. Errors stay visible.</summary>
     public bool ShowSuccessConfirmation {get;set;}
-    public bool ShowMiniWhenIdle {get;set;}
-    public bool AutoHideMini {get;set;}
     public bool SelectionActions { get; set; } = true;
     public bool RemoveFillers { get; set; }
+    /// <summary>Optional birthday (month/day) for a small overlay easter egg. Not shown elsewhere.</summary>
+    public int BirthdayMonth { get; set; }
+    public int BirthdayDay { get; set; }
     /// <summary>Legacy preference retained for file compatibility. Model grammar is review-only.</summary>
     public bool LocalGrammarEnabled {get;set;}
     public string LocalGrammarModel {get;set;}="qwen3.5:4b";

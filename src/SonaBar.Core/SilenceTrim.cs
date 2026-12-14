@@ -13,15 +13,15 @@ public static class SilenceTrim
     /// <summary>Length of one analysis frame.</summary>
     public const double FrameSeconds = 0.02;
     /// <summary>Silence kept before the first and after the last detected sound.</summary>
-    public const double MarginSeconds = 0.20;
+    public const double MarginSeconds = 0.35;
     /// <summary>Absolute level below which audio counts as silence regardless of the noise floor.</summary>
-    public const double AbsoluteFloor = 0.006;
+    public const double AbsoluteFloor = 0.004;
     /// <summary>How far above the measured noise floor speech has to be.</summary>
-    public const double NoiseMultiplier = 3.0;
+    public const double NoiseMultiplier = 2.2;
     /// <summary>A recording is never shortened below this share of its original length.</summary>
-    public const double MinimumKeptFraction = 0.30;
+    public const double MinimumKeptFraction = 0.50;
     /// <summary>Trimming has to save at least this much time to be worth it.</summary>
-    public const double MinimumSavedSeconds = 0.30;
+    public const double MinimumSavedSeconds = 0.40;
 
     public readonly record struct TrimPlan(int StartSample, int LengthSamples, double Threshold, bool Trimmed, int OriginalSamples)
     {

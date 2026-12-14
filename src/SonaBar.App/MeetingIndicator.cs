@@ -13,5 +13,5 @@ internal sealed class MeetingIndicator:Window
         SourceInitialized+=(_,_)=>{var handle=new WindowInteropHelper(this).Handle;WindowIntegration.MakeNonActivating(handle);WindowIntegration.RemoveOverlayFrame(handle);WindowIntegration.PositionOverlay(handle,Width,Height,null,null);Shape();};DpiChanged+=(_,_)=>Shape();
     }
     private void Shape(){var handle=new WindowInteropHelper(this).Handle;if(handle==0)return;var dpi=VisualTreeHelper.GetDpi(this);WindowIntegration.ApplyRoundedRegion(handle,(int)(Width*dpi.DpiScaleX),(int)(Height*dpi.DpiScaleY),(int)(Height*dpi.DpiScaleX/2));}
-    internal void Update(TimeSpan elapsed,bool paused)=>label.Text=$"{(paused?"Paused":"● Notetaker")} · {elapsed:hh\\:mm\\:ss}";
+    internal void Update(TimeSpan elapsed,bool paused)=>label.Text=$"{(paused?"Paused":"● Meeting recording")} · {elapsed:hh\\:mm\\:ss}";
 }

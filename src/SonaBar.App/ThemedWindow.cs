@@ -6,13 +6,17 @@ public class ThemedWindow : Window
     public ThemedWindow()
     {
         // Keep a real window icon in native captions and Alt+Tab; do not remove the icon slot.
-        var mascotIcon = new System.Windows.Media.Imaging.BitmapImage();
-        mascotIcon.BeginInit();
-        mascotIcon.CacheOption = System.Windows.Media.Imaging.BitmapCacheOption.OnLoad;
-        mascotIcon.UriSource = new Uri("pack://application:,,,/SonaBar.App;component/Assets/SonaBar-Mascot.ico", UriKind.Absolute);
-        mascotIcon.EndInit();
-        mascotIcon.Freeze();
-        Icon = mascotIcon;
+        var mascotIconUri = new Uri("pack://application:,,,/SonaBar.App;component/Assets/klang.ico", UriKind.Absolute);
+        var mascotIcon = System.Windows.Media.Imaging.BitmapDecoder.Create(
+            mascotIconUri,
+            System.Windows.Media.Imaging.BitmapCreateOptions.PreservePixelFormat,
+            System.Windows.Media.Imaging.BitmapCacheOption.OnLoad);
+        // The ICO is ordered from 16px to 256px. BitmapImage without an explicit
+        // frame selection can use the first (16px) frame for the HWND taskbar icon.
+        // Give WPF the largest real frame so Windows can downscale it for the shell.
+        var taskbarIcon = mascotIcon.Frames.OrderByDescending(frame => frame.PixelWidth).First();
+        taskbarIcon.Freeze();
+        Icon = taskbarIcon;
         SetResourceReference(StyleProperty,"AppWindow");
         SourceInitialized+=(_,_)=>Theme.ApplyWindow(this);
     }

@@ -3,8 +3,12 @@ namespace SonaBar.Core;
 public enum DeliveryOutcome { Confirmed, Unverified, Failed, Cancelled }
 public sealed record ApplicationUsage(string Application,long Words,long Dictations,double RecordingSeconds);
 public sealed record DailyUsage(DateOnly Day,string Application,long Words,long Dictations,double RecordingSeconds);
+public sealed record HourlyUsage(DateOnly Day,int Hour,long Dictations,long Words);
 public sealed record VerifiedUsage(DateOnly Day,long Dictations,long Improved,long ProcessingCount,double ProcessingSeconds);
-public sealed record InsightsSnapshot(IReadOnlyList<ApplicationUsage> Lifetime,IReadOnlyList<DailyUsage> Daily,IReadOnlyList<VerifiedUsage> Verified,IReadOnlyList<SavingsDay> Savings,long LegacyImprovements);
+public sealed record InsightsSnapshot(IReadOnlyList<ApplicationUsage> Lifetime,IReadOnlyList<DailyUsage> Daily,IReadOnlyList<VerifiedUsage> Verified,IReadOnlyList<SavingsDay> Savings,long LegacyImprovements)
+{
+    public IReadOnlyList<HourlyUsage> HourlyActivity {get;init;}=[];
+}
 public sealed record UsageShare(string Name,double Amount,int Percent);
 public static class InsightsMetrics
 {

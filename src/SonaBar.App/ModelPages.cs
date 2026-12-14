@@ -13,7 +13,7 @@ public sealed partial class MainWindow
             var runtimeReady=model.Engine!="Qwen3-ASR"||SonaBar.Transcription.QwenEngine.RuntimeAvailable;
             var status=Ui.Text(!runtimeReady?"Runtime not packaged":ready?"Ready offline":"Not downloaded",13,true); var progress=new ProgressBar { Maximum=100,Visibility=Visibility.Collapsed };
             var pauseButton=Ui.Button("Pause",()=>download?.Cancel()); pauseButton.IsEnabled=false;
-            var deleteButton=Ui.Button("Delete",()=> {if(c.Busy)throw new InvalidOperationException("Finish the current operation before deleting a model.");if(Confirm("Delete "+model.Name+" from this computer?")){c.Models.Delete(model);Navigate("Models");}}); deleteButton.IsEnabled=ready;
+            var deleteButton=Ui.DangerButton("Delete",()=> {if(c.Busy)throw new InvalidOperationException("Finish the current operation before deleting a model.");if(Confirm("Delete "+model.Name+" from this computer?")){c.Models.Delete(model);Navigate("Models");}}); deleteButton.IsEnabled=ready;
             Button? useButton=null;
             if(model.Engine is "Whisper" or "NeMo-Speech.cpp" or "Qwen3-ASR") { useButton=Ui.Button(c.Settings.EffectiveSpeechModel==model.Id?"Selected":"Use this model",()=> {if(!c.Models.IsInstalled(model))throw new InvalidOperationException("Download this model first.");if(!runtimeReady)throw new InvalidOperationException("The Qwen runtime is not packaged in this build. Reinstall SonaBar.");c.Settings.SpeechModel=model.Id;c.Settings.UseCustomSpeechModel=true;c.SaveSettings();Navigate("Models");});useButton.IsEnabled=ready&&runtimeReady&&c.Settings.EffectiveSpeechModel!=model.Id; }
             Button? downloadButton=null;
@@ -46,36 +46,139 @@ public sealed partial class MainWindow
     private int welcomeStep;
     private UIElement Welcome()
     {
-        heading.Text="Welcome to SonaBar";
-        var body=new ContentControl(); var step=Ui.Text($"STEP {welcomeStep+1} OF 6",11,true);
-        body.Content=welcomeStep switch
+        heading.Text = "";
+        subtitle.Text = "";
+        var body = new ContentControl();
+        var stepLabel = Ui.Text($"SCHRITT {Math.Min(welcomeStep,2)+1} VON 3", 11, true);
+        stepLabel.FontWeight = FontWeights.SemiBold;
+        stepLabel.Margin = new Thickness(0,0,0,10);
+
+        UIElement Step1()
         {
-            0=>WelcomeHero(),
-            1=>AudioPage(),
-            2=>LanguagePage(),
-            3=>Ui.Card(Ui.Text("Choose your starting point",24),Ui.Text("Choose the balance that feels right. Balanced understands natural everyday speech. Your model downloads here once and then works offline.",14,true),Ui.Row(Ui.Button("Fast",()=>{c.Settings.Quality=SpeechQuality.Fast;Navigate("Welcome");}),Ui.Button("Balanced",()=>{c.Settings.Quality=SpeechQuality.Balanced;Navigate("Welcome");}),Ui.Button("Best quality",()=>{c.Settings.Quality=SpeechQuality.Maximum;Navigate("Welcome");})),Ui.Text("Selected: "+c.Settings.Quality),WelcomeDownload()),
-            4=>Ui.Card(Ui.Text("Give your voice a try",24),Ui.Text("Click the field below, press "+c.Settings.PlainHotkey+", speak, then press it again. Your words should appear here.",14,true),Ui.Input("",true),Ui.Text("You can change all shortcuts later in Settings.",13,true)),
-            _=>Ui.Card(Ui.Text("You're ready to speak.",30),Ui.Text("SonaBar stays in your system tray. Your shortcut is always one press away. Close this window whenever you're ready.",16,true))
+            var logo = Ui.Logo(72);
+            logo.HorizontalAlignment = HorizontalAlignment.Left;
+            logo.Margin = new Thickness(0,0,0,10);
+            var title = Ui.Text("Willkommen bei Klang", 32);
+            title.Margin = new Thickness(0,0,0,6);
+            title.LineHeight = 40;
+            var lead = Ui.Text("Dein Diktat. Lokal auf deinem PC. Schnell, privat, bereit in wenigen Sekunden.", 15, true);
+            lead.Margin = new Thickness(0,0,0,18);
+
+            // Language
+            var languages = LanguageChoices();
+            var langCombo = Ui.Choice(languages, languages.FirstOrDefault(x=>x.Code==(c.SpeechSupportsLanguageSelection?c.Settings.Language:"auto"))??languages[0], x=>c.Settings.Language=x.Code);
+            langCombo.IsEnabled = c.SpeechSupportsLanguageSelection;
+
+            // Mic check
+            var micLevel = new ProgressBar { Height = 6, Minimum = 0, Maximum = 1, Value = 0, Margin = new Thickness(0,8,0,6) };
+            micLevel.SetResourceReference(Control.ForegroundProperty, "Accent");
+            var micStatus = Ui.Text("Mikrofon-Check: sprich kurz oder starte eine Aufnahme – die Anzeige reagiert live.", 12, true);
+            void OnLevel(float v) => Dispatcher.BeginInvoke(() => { micLevel.Value = Math.Max(micLevel.Value * 0.85, v); });
+            c.Audio.Level += OnLevel;
+            // decay timer
+            var decay = new System.Windows.Threading.DispatcherTimer(TimeSpan.FromMilliseconds(120), System.Windows.Threading.DispatcherPriority.Background, (_,_) => { micLevel.Value *= 0.86; }, Dispatcher);
+            decay.Start();
+            var micRow = Ui.Stack(Ui.Text("Mikrofon-Check (live)", 14), micStatus, micLevel);
+
+            var card = Ui.Card(Ui.Stack(logo, title, lead));
+            card.Margin = new Thickness(0,0,0,14);
+            var setup = Ui.Card(Ui.Text("Sprache & Mikrofon", 18),
+                Ui.SettingRow("Muttersprache / Sprache", c.SpeechLanguageSummary, langCombo),
+                micRow,
+                Ui.Text("Tipp: Eigene Wörter/Namen kannst du später unter Wörterbuch hinterlegen.", 12, true));
+            // cleanup on unload
+            setup.Unloaded += (_,_) => { c.Audio.Level -= OnLevel; decay.Stop(); };
+            return Ui.Stack(card, setup);
+        }
+
+        UIElement Step2()
+        {
+            var title = Ui.Text("Hotkey & Taskleisten-Pill", 28);
+            title.Margin = new Thickness(0,0,0,6);
+            var lead = Ui.Text("Klang sitzt dezent in deiner Taskleiste. So steuerst du es blitzschnell:", 14, true);
+            lead.Margin = new Thickness(0,0,0,16);
+
+            var pillHint = new Border
+            {
+                CornerRadius = new CornerRadius(16), Padding = new Thickness(18,14,18,14), Margin = new Thickness(0,0,0,14),
+                Background = new SolidColorBrush(Color.FromRgb(0x1C,0x1C,0x1E)),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x30,0x10,0xA8,0xFF)), BorderThickness = new Thickness(1),
+                Child = Ui.Stack(
+                    Ui.Text("Taskleisten-Pill", 16),
+                    Ui.Text("• Linksklick: Aufnahme sofort starten / stoppen", 13, true),
+                    Ui.Text("• Rechtsklick: Menü mit Einstellungen & Aktionen", 13, true),
+                    Ui.Text("• Die Pill zeigt dir live, wenn SonaBar hört oder transkribiert.", 13, true))
+            };
+
+            var hotkeyCard = Ui.Card(Ui.Text("Dein Hotkey", 18),
+                Ui.Text($"Aktueller Diktat-Hotkey: {c.Settings.PlainHotkey}", 14),
+                Ui.Text("Drücke den Hotkey, sprich einen Satz und drücke ihn erneut. Dein Text erscheint unten.", 13, true));
+
+            var testBox = new TextBox { MinHeight = 90, TextWrapping = TextWrapping.Wrap, AcceptsReturn = true, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Margin = new Thickness(0,8,0,0) };
+            testBox.SetResourceReference(Control.BackgroundProperty, "Surface");
+            testBox.SetResourceReference(Control.ForegroundProperty, "TextPrimary");
+            var testStatus = Ui.Text("Live-Test: noch kein Test gestartet.", 12, true);
+            var testBtn = Ui.Button("Test-Diktat starten/stoppen", () => { c.ToggleDictation(); testStatus.Text = "Diktat gestartet/gestoppt – sprich jetzt deinen Satz."; });
+            // show last text live
+            void OnProp(object? _, System.ComponentModel.PropertyChangedEventArgs e){ if(e.PropertyName==nameof(AppController.LastText) && !string.IsNullOrWhiteSpace(c.LastText)) { testBox.Text = c.LastText; testStatus.Text = "Super – deine Stimme kam an!"; } }
+            c.PropertyChanged += OnProp;
+            testBox.Unloaded += (_,_) => c.PropertyChanged -= OnProp;
+
+            var liveTest = Ui.Card(Ui.Text("Live-Test", 18), testStatus, Ui.Row(testBtn), testBox);
+            return Ui.Stack(Ui.Card(Ui.Stack(title, lead)), pillHint, hotkeyCard, liveTest);
+        }
+
+        UIElement Step3()
+        {
+            var logo = Ui.Logo(84);
+            logo.HorizontalAlignment = HorizontalAlignment.Center;
+            logo.Margin = new Thickness(0,10,0,12);
+            var title = Ui.Text("Alles bereit. Klang ist startklar.", 30);
+            title.TextAlignment = TextAlignment.Center;
+            title.Margin = new Thickness(0,0,0,8);
+            var lead = Ui.Text("Dein Mikro ist eingerichtet, dein Hotkey sitzt, und die Taskleisten-Pill ist bereit. Sprich einfach los – Klang erledigt den Rest lokal auf deinem PC.", 15, true);
+            lead.TextAlignment = TextAlignment.Center;
+            lead.Margin = new Thickness(0,0,0,18);
+
+            var glow = new Border
+            {
+                CornerRadius = new CornerRadius(24), Padding = new Thickness(28), Margin = new Thickness(0,0,0,10),
+                Background = new LinearGradientBrush(Color.FromRgb(0x1A,0x24,0x30), Color.FromRgb(0x14,0x1C,0x22), 45),
+                BorderBrush = new SolidColorBrush(Color.FromArgb(0x55,0x10,0xA8,0xFF)), BorderThickness = new Thickness(1),
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0x10,0xA8,0xFF), BlurRadius = 28, ShadowDepth = 0, Opacity = 0.35 }
+            };
+            var tip = Ui.Text("✨ Tipp: Rechtsklick auf die Pill öffnet Einstellungen. Am Geburtstag wartet eine kleine Überraschung.", 13, true);
+            tip.TextAlignment = TextAlignment.Center;
+            glow.Child = Ui.Stack(logo, title, lead, tip);
+            return glow;
+        }
+
+        body.Content = welcomeStep switch
+        {
+            0 => Step1(),
+            1 => Step2(),
+            _ => Step3()
         };
-        var back=Ui.Button("Back",()=>{welcomeStep--;Navigate("Welcome");});back.IsEnabled=welcomeStep>0;
-        return Ui.Stack(step,body,Ui.Row(back,Ui.Button(welcomeStep==5?"Finish":"Continue",()=> {if(welcomeStep==3&&c.Models.ResolveSpeech(c.Settings.EffectiveSpeechModel)is null)throw new InvalidOperationException("Download a speech model to continue."); if(welcomeStep==5){c.Settings.Onboarded=true;c.SaveSettings();Hide();OnboardingCompleted?.Invoke();}else{c.SaveSettings();welcomeStep++;Navigate("Welcome");}},true)));
-    }
-    private static UIElement WelcomeHero()
-    {
-        var mascot=Ui.Logo(76);
-        mascot.Margin=new Thickness(0,0,0,8);
-        mascot.HorizontalAlignment=HorizontalAlignment.Left;
-        return Ui.Card(Ui.Stack(mascot,Ui.Text("Your voice. Your words.\nYour computer.",34),Ui.Text("A quieter way to write. Speak naturally in your favorite Windows apps, with everything processed on your own computer.",16,true)));
-    }
-    private UIElement WelcomeDownload()
-    {
-        var status=Ui.Text("",13,true); var bar=new ProgressBar{Maximum=100};
-        return Ui.Stack(status,bar,Ui.AsyncButton("Download selected speech model",async()=>
-        {
-            if(download is not null)throw new InvalidOperationException("A model download is already running.");
-            var model=c.Models.Catalog.First(x=>x.Id==c.Settings.EffectiveSpeechModel);download=new();
-            try{await c.Models.DownloadAsync(model,new Progress<DownloadProgress>(p=>{bar.Value=p.Percent;status.Text=$"{p.Stage} · {p.Percent:N0}%";}),download.Token);status.Text="Ready offline. Continue to test your shortcut.";}
-            finally{download.Dispose();download=null;}
-        },true),Ui.Button("Pause download",()=>download?.Cancel()));
+
+        var back = Ui.Button("Zurück", ()=>{ welcomeStep = Math.Max(0, welcomeStep-1); Navigate("Welcome"); });
+        back.IsEnabled = welcomeStep > 0;
+        var next = Ui.Button(welcomeStep >= 2 ? "SonaBar jetzt nutzen" : "Weiter", ()=> {
+            if (welcomeStep >= 2)
+            {
+                c.Settings.Onboarded = true;
+                c.SaveSettings();
+                Hide();
+                OnboardingCompleted?.Invoke();
+            }
+            else
+            {
+                c.SaveSettings();
+                welcomeStep++;
+                Navigate("Welcome");
+            }
+        }, true);
+        next.MinWidth = 180;
+
+        return Ui.Stack(stepLabel, body, Ui.Row(back, next));
     }
 }

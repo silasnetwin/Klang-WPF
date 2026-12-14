@@ -1,65 +1,14 @@
-using System.Windows.Automation;
-using System.Windows.Threading;
 using SonaBar.Updater;
+using System.Windows.Automation;
 
 namespace SonaBar.App;
 
-internal static class CalendarView
-{
-    internal static UIElement Upcoming(AppController c,Action? open,Action settings,int count=3)
-    {
-        var items=new StackPanel();items.Children.Add(Ui.Text("Upcoming meetings",16));var meetings=c.Calendar.Upcoming(DateTimeOffset.UtcNow,count);
-        foreach(var meeting in meetings){items.Children.Add(Ui.Text(meeting.Title,13));items.Children.Add(Ui.Text(meeting.When,12,true));}
-        if(meetings.Count==0)items.Children.Add(Ui.Text(c.Calendar.Connection is null?"Connect a local calendar to see meetings.":c.Calendar.Connection.Display?"No upcoming meetings in the imported period.":"Calendar presentation is disabled.",13,true));
-        items.Children.Add(Ui.Text("Recording always requires your action and participant permission.",12,true));items.Children.Add(open is null?Ui.Button("Calendars",settings):Ui.Row(Ui.Button("Open Notetaker",open),Ui.Button("Calendars",settings)));return items;
-    }
-}
-
 public sealed partial class MainWindow
 {
-    private DispatcherTimer? calendarReminderTimer;
-    private readonly HashSet<string> remindedMeetings=[];
-    private CancellationTokenSource? connectorOperation,releaseOperation;
+    private CancellationTokenSource? releaseOperation;
     private ReleaseCheck? releaseCheck;
     private bool releaseCacheRead;
     private string releaseStatus="No release check made. Checking is optional and contacts GitHub.";
-    internal void StopConnectorWork(){calendarReminderTimer?.Stop();connectorOperation?.Cancel();releaseOperation?.Cancel();}
-    internal void RefreshCalendarReminders()
-    {
-        calendarReminderTimer?.Stop();if(c.Calendar.Connection is not{Display:true,Reminders:true})return;
-        calendarReminderTimer??=new DispatcherTimer{Interval=TimeSpan.FromSeconds(30)};
-        calendarReminderTimer.Tick-=CalendarReminderTick;calendarReminderTimer.Tick+=CalendarReminderTick;calendarReminderTimer.Start();
-    }
-    private void CalendarReminderTick(object? sender,EventArgs args)
-    {
-        if(c.Busy||c.Calendar.Connection is not{Display:true,Reminders:true})return;if(remindedMeetings.Count>4096)remindedMeetings.Clear();var now=DateTimeOffset.UtcNow;
-        foreach(var meeting in c.Calendar.Upcoming(now,100).Where(x=>!x.AllDay&&x.Start>=now&&x.Start<=now.AddMinutes(5)))if(remindedMeetings.Add(meeting.Id)&&(Application.Current is App app))app.ShowMeetingReminder(meeting.Title+" · "+meeting.When);
-    }
-    private async Task ConnectorActionAsync(Func<CancellationToken,Task> action)
-    {
-        if(connectorOperation is not null)return;using var source=new CancellationTokenSource(TimeSpan.FromSeconds(20));connectorOperation=source;
-        try{await action(source.Token);RefreshCalendarReminders();Navigate("Connectors");}
-        catch(OperationCanceledException){c.Notify("Connector action cancelled or timed out. Existing data is preserved.");}
-        catch(Exception error)when(error is IOException or HttpRequestException or System.Text.Json.JsonException or InvalidOperationException or UnauthorizedAccessException){c.Notify(error is InvalidDataException?error.Message:"The connector is unavailable. Check the selected file or connection; cached data is unchanged.");}
-        finally{connectorOperation=null;}
-    }
-    private UIElement ConnectorsPage()
-    {
-        var calendar=c.Calendar.Connection;var repo=c.GitHub.Repository;var name=Ui.Input(repo?.FullName??"");name.Height=36;name.VerticalScrollBarVisibility=ScrollBarVisibility.Disabled;AutomationProperties.SetName(name,"Public GitHub owner/repository");
-        var githubConsent=false;var connect=Ui.AsyncButton("Connect public repository",()=>ConnectorActionAsync(token=>c.GitHub.ConnectAsync(name.Text.Trim(),token)));connect.IsEnabled=false;
-        var calendarActions=new StackPanel{Orientation=Orientation.Horizontal};calendarActions.Children.Add(Ui.AsyncButton(calendar is null?"Import ICS…":"Choose another ICS…",async()=>{if(!Confirm("Allow SonaBar to read this selected local ICS file and store meeting titles/times for the next 90 days? Attendees, descriptions and attachments are not retained. No recording will start."))return;var picker=new Microsoft.Win32.OpenFileDialog{Filter="Calendar|*.ics",CheckFileExists=true};if(picker.ShowDialog(this)==true)await ConnectorActionAsync(token=>c.Calendar.ConnectAsync(picker.FileName,token));}));
-        if(calendar is not null){calendarActions.Children.Add(Ui.AsyncButton("Test & sync",()=>ConnectorActionAsync(c.Calendar.SynchronizeAsync)));calendarActions.Children.Add(Ui.Button("Disconnect & delete",()=>{connectorOperation?.Cancel();c.Calendar.Disconnect();remindedMeetings.Clear();RefreshCalendarReminders();Navigate("Connectors");}));}
-        var calendarIcon=Ui.Icon("M3,5H21V22H3ZM7,2V8M17,2V8M3,10H21",20);((FrameworkElement)calendarIcon).Margin=new Thickness(0,0,8,0);var calendarCard=Ui.Stack(Ui.Row(calendarIcon,Ui.Text("Local calendar",18)),Ui.Text(c.Calendar.Status.Message,13,true),Ui.Text("Permission: read one selected ICS file. Manual synchronization only; no file watcher or account.",13,true),calendarActions);
-        if(calendar is not null)
-        {
-            calendarCard.Children.Add(Ui.Text("Source: "+Path.GetFileName(calendar.Source)+" · synchronized "+calendar.Synced.ToLocalTime().ToString("g"),12,true));
-            calendarCard.Children.Add(Ui.SettingRow("Show upcoming meetings","Share titles/times with Home, Mini, Notetaker and tray only.",Ui.Check("",calendar.Display,value=>{c.Calendar.SetPermissions(value,calendar.Reminders);RefreshCalendarReminders();Navigate("Connectors");})));
-            calendarCard.Children.Add(Ui.SettingRow("Five-minute reminders","Opt in to a local notification. Never starts recording; no remote polling.",Ui.Check("",calendar.Reminders,value=>{c.Calendar.SetPermissions(calendar.Display,value);RefreshCalendarReminders();Navigate("Connectors");})));
-        }
-        var githubIcon=Ui.Icon("M4,3H18V21H4ZM8,7H14M8,11H14M8,15H12",20);((FrameworkElement)githubIcon).Margin=new Thickness(0,0,8,0);var github=Ui.Stack(Ui.Row(githubIcon,Ui.Text("GitHub · public metadata",18)),Ui.Text(repo is null?"Disconnected":repo.FullName+" · "+repo.Language+" · "+repo.Stars+" stars",13),Ui.Text("Permission: public repository name, primary language, default branch and star count. No OAuth, tokens, code, private repositories or acoustic vocabulary boosting.",13,true),name,Ui.Check("I approve reading metadata for this exact public repository.",githubConsent,value=>{githubConsent=value;connect.IsEnabled=value;}),connect);
-        if(repo is not null){github.Children.Add(Ui.Text("Last synchronized "+repo.Synced.ToLocalTime().ToString("g"),12,true));github.Children.Add(Ui.Row(Ui.AsyncButton("Test & sync",()=>ConnectorActionAsync(c.GitHub.SynchronizeAsync)),Ui.Button("Disconnect & delete",()=>{connectorOperation?.Cancel();c.GitHub.Disconnect();Navigate("Connectors");})));}
-        return Ui.Stack(Ui.Card(calendarCard),Ui.Card(github),Ui.Card(Ui.Text("Developer workspace",18),Ui.Text("Reuse the approved local Git workspace and command-driven VS Code adapter. No background repository scanning or cloud context collection.",13,true),Ui.Button("Vibe Coding settings",()=>Navigate("Vibe Coding"))),Ui.Card(Ui.Text("External calendars",18),Ui.Text("Google Calendar and Outlook: not configured. A registered OAuth desktop application, minimal read scopes and secure token storage are required before these providers can be enabled. CalDAV is evaluated for a later self-hosted adapter.",13,true),Ui.Text("Gmail, Notion and Slack are deferred. No credentials or message content are requested.",13,true)));
-    }
     internal async Task CheckReleasesAsync(bool automatic=false)
     {
         if(releaseOperation is not null)return;

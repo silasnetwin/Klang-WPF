@@ -19,15 +19,10 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public AppSettings Settings { get; }
     public SettingsStore SettingsStore { get; }
     public HistoryRepository History { get; }
-    public NoteRepository Notes {get;}=new();
-    public CalendarConnector Calendar {get;}=new(Brand.DataRoot);
-    private readonly HttpClient connectorHttp=new(new HttpClientHandler{AllowAutoRedirect=false}){Timeout=TimeSpan.FromSeconds(15)};
-    private GitHubConnector? githubConnector;
-    public GitHubConnector GitHub=>githubConnector??=new(Brand.DataRoot,connectorHttp);
-    internal void SetNotetakerStatus(string value)=>Status=value;
+    public NoteRepository Notes {get;}
+    internal void SetMeetingStatus(string value)=>Status=value;
     public ModelManager Models { get; }
     public AudioCaptureService Audio { get; }
-    public WorkspaceVocabulary Workspace {get;}=new(Brand.DataRoot);
     public ITranscriptionEngine Speech { get; }
     public IEnhancementEngine Enhancement { get; }
     public ClipboardService Clipboard { get; }
@@ -48,8 +43,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public bool SpeechSupportsGpu => SpeechEngineName == "Whisper";
     public bool SpeechSupportsLanguageSelection=>SpeechEngineName!="NeMo-Speech.cpp";
     public string SpeechLanguageSummary=>SpeechSupportsLanguageSelection
-        ?"Select German to guide recognition, or Automatic for multilingual speech. Technical English terms are not translated by cleanup."
-        :"Parakeet recognizes multiple languages jointly. This model cannot prioritize or force German, and does not report a detected language. Use the installed Whisper model explicitly if you need a German decoding hint.";
+        ?"Wähle Deutsch (de) für bessere Erkennung, oder Automatisch für mehrsprachige Sprache. Englische Fachbegriffe werden nicht übersetzt."
+        :"Parakeet ist mehrsprachig. Wähle Deutsch (de) als bevorzugte Sprache oder Automatisch für gemischte Sprache. Wenn die Erkennung ins Englische driftet, nutze ein Whisper-Modell mit Deutsch.";
     /// <summary>An honest summary of what the selected engine can do with this PC's CPU and GPU.</summary>
     public string ProcessingSummary => SpeechEngineName switch
     {
@@ -183,11 +178,14 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public IReadOnlyDictionary<string,TimeSpan> LastDictationTimings=>dictationTimings;
     /// <summary>The measured time from the end of speech to confirmed insertion. Empty until a dictation succeeds.</summary>
     public string LastDictationLatency {get;private set;}="";
+    private string livePreview="";
+    public string LivePreview { get => livePreview; private set { livePreview=value; Changed(); } }
+    private CancellationTokenSource? previewCts;
     public event PropertyChangedEventHandler? PropertyChanged;
-    public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, ClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null)
+    public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, ClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null,NoteRepository? notes=null)
     {
         localGrammar=grammar??new LocalGrammarService();
-        Settings = settings; SettingsStore = settingsStore; History = history; Models = models; Audio = audio; Speech = speech; Enhancement = enhancement; Clipboard = clipboard; this.insertion = insertion; this.hotkeys = hotkeys; this.ducker = ducker;
+        Settings = settings; SettingsStore = settingsStore; History = history; Notes=notes??new NoteRepository();Models = models; Audio = audio; Speech = speech; Enhancement = enhancement; Clipboard = clipboard; this.insertion = insertion; this.hotkeys = hotkeys; this.ducker = ducker;
         hotkeys.ExpandTypedSnippet = snippet =>
         {
             try { return TextProcessing.ExpandSnippet(snippet, DateTime.Now, Clipboard.Text); }
@@ -356,7 +354,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         hotkeys.Register(Settings);
         ApplyEngineSettings();
         SettingsStore.Save(Settings);
-        History.Prune(Settings.HistoryRetentionDays);
+        if(Settings.StoreHistory)History.Prune(Settings.HistoryRetentionDays);
         if(!Brand.DataRoot.EndsWith("SonaBar2Development",StringComparison.OrdinalIgnoreCase))WindowIntegration.SetStartup(Settings.LaunchAtLogin);
         Theme.Apply(Settings.Theme);
         overlay?.RefreshIdle();
@@ -381,7 +379,6 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             if(insertion.LastDeliveryAssumed)Notify("Paste sent. Check the destination before trying again.");
         });
     }
-    public void ShowMini()=>overlay?.ShowMini();
     public string TemporaryWave() => Path.Combine(Brand.DataRoot, "Temp", Guid.NewGuid() + ".wav");
     public void Notify(string text) { Status = text; overlay?.ShowNotice(text,true); }
     public void Inform(string text) { Status=text; }
@@ -433,7 +430,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             // A device that cannot be opened must not leave the program waiting forever.
             await recordingStart.WaitAsync(TimeSpan.FromSeconds(6));MarkTiming("T2");
             if(token.IsCancellationRequested||Machine.State!=OperationState.Recording)return;
+            try { RecordingRecovery.Mark("dictation-active", new RecoveryManifest("dictation", path, null, DateTimeOffset.UtcNow, "Interrupted dictation")); } catch (Exception ex) { SafeLog.Write("RecoveryMark", ex); }
             feedback.Play(Settings.Sounds, FeedbackSound.Started);
+            StartLivePreview(path, token);
             var warmModel=AvailableSpeechModels()[0];
             speechWarmup=Settings.QuietMode?Task.CompletedTask:Task.Run(async()=>{await Models.EnsureVerifiedAsync(warmModel,token);await Speech.WarmAsync(Models.PathFor(warmModel),token);},token);
             if (Settings.DuckAudio) ducker.Begin();
@@ -475,7 +474,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             }
             pushToTalkRelease = false;
             pushToTalkHeldMs = 0;
-            MarkTiming("T3");Machine.Move(OperationState.Transcribing); Status = "Transcribing on your computer";Readiness=new(ReadinessStage.Transcribing);
+            MarkTiming("T3");StopLivePreview(); Machine.Move(OperationState.Transcribing); Status = "Transcribing on your computer";Readiness=new(ReadinessStage.Transcribing);
             await recordingStart;await Audio.StopAsync(); ducker.Dispose();
             feedback.Play(Settings.Sounds, FeedbackSound.Finished);
             try { await speechWarmup; } catch(OperationCanceledException) when(token.IsCancellationRequested) { throw; }
@@ -561,7 +560,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                     var modelPath=Models.PathFor(model);
                     var language=Speech is TranscriptionEngineRouter router?router.LanguageFor(modelPath,Settings.Language):Settings.Language;
                     using var priority=new InferencePriorityScope(Settings.QuietMode);
-                    var result=await Speech.TranscribeAsync(prepared, modelPath, language, VocabularyPrompt.Build(Settings.CustomWords), Settings.KeepSpeechLoaded&&!Settings.QuietMode, token);
+                    var result=await Speech.TranscribeAsync(prepared, modelPath, language, VocabularyPrompt.Build(language, Settings.CustomWords), Settings.KeepSpeechLoaded&&!Settings.QuietMode, token);
                     if(string.IsNullOrWhiteSpace(result.Text))
                     {
                         emptyResult=result;
@@ -618,7 +617,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         if (mode == ClipboardMode.Ask) mode = MessageBox.Show("Preserve your existing clipboard after inserting? Choose No to leave the new text on the clipboard.", "Clipboard", MessageBoxButton.YesNo) == MessageBoxResult.Yes ? ClipboardMode.Preserve : ClipboardMode.Replace;
         try
         {
-            Status = await insertion.InsertAsync(destination, text, CodingDeliveryPolicy.For(Settings,destination.Executable,text), mode, token,phase,WriteDeliveryDiagnostic);
+            Status = await insertion.InsertAsync(destination, text, Settings.ProfileFor(destination.Executable), mode, token,phase,WriteDeliveryDiagnostic);
             if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Delivery",("stage","final"),("result",insertion.LastDeliveryAssumed?"assumed":"confirmed"));
             return true;
         }
@@ -764,7 +763,62 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     internal static bool IsTooShortPushToTalk(bool pushToTalk, bool released, int minHoldMs, long heldMs) =>
         pushToTalk && released && minHoldMs > 0 && heldMs < minHoldMs;
     private void Reset() { pushToTalkRelease=false; pushToTalkHeldMs=0; if (Machine.State != OperationState.Idle) { if(Machine.State==OperationState.Recording)Machine.Move(OperationState.Cancelled); Machine.Move(OperationState.Idle); } operation?.Dispose(); operation = null; }
+    private void StartLivePreview(string sourcePath, CancellationToken token)
+    {
+        StopLivePreview();
+        LivePreview = "";
+        var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
+        previewCts = cts;
+        _ = Task.Run(async () =>
+        {
+            string? last = null;
+            var model = ResolveSpeechModel();
+            if (model is null) return;
+            await Models.EnsureVerifiedAsync(model, cts.Token).ConfigureAwait(false);
+            var modelPath = Models.PathFor(model);
+            while (!cts.IsCancellationRequested)
+            {
+                try
+                {
+                    await Task.Delay(3000, cts.Token).ConfigureAwait(false);
+                    if (cts.IsCancellationRequested || !File.Exists(sourcePath)) break;
+                    var snapshot = Path.Combine(Brand.DataRoot, "Temp", "preview-" + Guid.NewGuid().ToString("N") + ".wav");
+                    try
+                    {
+                        File.Copy(sourcePath, snapshot, true);
+                        var info = new FileInfo(snapshot);
+                        if (info.Length < 64000) continue;
+                        var signal = await Task.Run(() => AudioFiles.Analyze(snapshot, cts.Token), cts.Token).ConfigureAwait(false);
+                        if (signal.Duration.TotalMilliseconds < 800 || signal.Rms < .0005) continue;
+                        var language = Speech is TranscriptionEngineRouter router ? router.LanguageFor(modelPath, Settings.Language) : Settings.Language;
+                        var result = await Speech.TranscribeAsync(snapshot, modelPath, language, VocabularyPrompt.Build(language, Settings.CustomWords), true, cts.Token).ConfigureAwait(false);
+                        var text = (result.Text ?? "").Trim();
+                        if (!string.IsNullOrWhiteSpace(text) && text != last)
+                        {
+                            last = text;
+                            LivePreview = text;
+                            overlay?.ShowLivePreview(text);
+                        }
+                    }
+                    catch (OperationCanceledException) { break; }
+                    catch (Exception ex) { SafeLog.Write("LivePreview", ex); }
+                    finally { try { if (File.Exists(snapshot)) File.Delete(snapshot); } catch { } }
+                }
+                catch (OperationCanceledException) { break; }
+                catch { break; }
+            }
+        }, CancellationToken.None);
+    }
+    private void StopLivePreview()
+    {
+        try { previewCts?.Cancel(); previewCts?.Dispose(); } catch { }
+        previewCts = null;
+        LivePreview = "";
+        overlay?.ShowLivePreview(null);
+    }
     private void DeleteRecording() {
+        StopLivePreview();
+        RecordingRecovery.Clear("dictation-active");
         if (recording is not null) { try { File.Delete(recording); } catch (IOException e) { SafeLog.Write("TempCleanup", e); } recording = null; } }
     private void Changed([CallerMemberName] string? name = null) => PropertyChanged?.Invoke(this, new(name));
     public Task SmokeTestAsync(bool trayCreated, bool settingsOpened, IReadOnlyList<string>? pagesRendered=null, IReadOnlyList<string>? pagesFailed=null)
@@ -772,7 +826,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         var result = new { trayCreated, settingsOpened, modelCount = Models.Catalog.Count, microphoneCount = Audio.Microphones().Count, settingsValid = true, state = Machine.State.ToString(), pagesRendered = pagesRendered ?? [], pagesFailed = pagesFailed ?? [] };
         Settings.Validate(); return File.WriteAllTextAsync(Path.Combine(Brand.DataRoot, "smoke-test.json"), System.Text.Json.JsonSerializer.Serialize(result));
     }
-    public void Dispose() { connectorHttp.Dispose();operation?.Cancel(); preparation?.Cancel(); localGrammar.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
+    public void Dispose() { operation?.Cancel(); preparation?.Cancel(); localGrammar.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
     public async Task StopSafelyAsync() { shuttingDown=true;preparation?.Cancel();operation?.Cancel();await startupSignal.Task;Cancel();await idleSignal.Task;await preparationTask;await Audio.StopAsync();await Task.Run(()=>Speech.UnloadAsync(CancellationToken.None));ducker.Dispose();feedback.Dispose(); }
     public Task PrepareQualityAsync() => preparationTask=PrepareQualityCoreAsync();
     private async Task PrepareQualityCoreAsync()
@@ -793,13 +847,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         processingNotice=null;
         var text=TextProcessing.Expand(original,Settings.Snippets,DateTime.Now,Clipboard.Text);
         if(text!=original)return OutputPipeline.Format(text,Settings.OutputCasing);
-        var vibe=Settings.VibeActive(app)&&Workspace.Snapshot is not null;
-        if(vibe)
-        {
-            var codingSource=text;
-            text=await Task.Run(()=>Workspace.PrepareCodingText(codingSource,Settings),token);
-        }
-        var literal=vibe||WritingContext.Detect(app,windowTitle) is WritingSurface.Code or WritingSurface.Terminal;
+        var literal=WritingContext.Detect(app,windowTitle) is WritingSurface.Code or WritingSurface.Terminal;
         var cleanupSettings=new AppSettings{CorrectObviousMistakes=Settings.CorrectObviousMistakes,AutomaticPunctuation=Settings.AutomaticPunctuation,
             SpokenPunctuation=Settings.SpokenPunctuation,RemoveFillers=Settings.RemoveFillers,
             CustomWords=Settings.CustomWords.ToList(),VocabularyCorrections=Settings.VocabularyCorrections.ToList(),VocabularyImports=Settings.VocabularyImports.ToList()};

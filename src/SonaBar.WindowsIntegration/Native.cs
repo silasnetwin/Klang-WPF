@@ -20,6 +20,9 @@ internal static class Native
     [DllImport("user32.dll")] internal static extern bool SetWindowPos(nint window,nint insertAfter,int x,int y,int width,int height,uint flags);
     [DllImport("user32.dll")] internal static extern bool GetWindowRect(nint window,out RECT rect);
     [DllImport("user32.dll")] internal static extern nint GetForegroundWindow();
+    [StructLayout(LayoutKind.Sequential)] internal struct APPBARDATA { public uint cbSize; public nint hWnd; public uint uCallbackMessage; public uint uEdge; public RECT rc; public int lParam; }
+    [DllImport("shell32.dll")] internal static extern nuint SHAppBarMessage(uint message, ref APPBARDATA data);
+    [DllImport("user32.dll", CharSet = CharSet.Unicode)] internal static extern nint FindWindow(string? className, string? windowName);
     [DllImport("user32.dll")] internal static extern bool SetForegroundWindow(nint hwnd);
     [DllImport("user32.dll")] internal static extern bool AttachThreadInput(uint attach,uint attachTo,bool attachInput);
     [DllImport("user32.dll")] internal static extern bool BringWindowToTop(nint hwnd);

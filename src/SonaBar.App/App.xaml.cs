@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Win32;
 using System.Diagnostics;
 using System.Threading;
+using System.Windows.Automation;
 using SonaBar.Audio;
 using SonaBar.Enhancement;
 using SonaBar.Models;
@@ -65,7 +66,7 @@ public partial class App : Application
             Shutdown();
             return;
         }
-        DispatcherUnhandledException += (_, args) => { SafeLog.Write("UI", args.Exception); controller?.Cancel(); if(!smoke)MessageBox.Show("SonaBar could not complete the operation. " + args.Exception.Message, "SonaBar", MessageBoxButton.OK, MessageBoxImage.Warning); else {Console.Error.WriteLine(args.Exception.GetType().Name+"\n"+args.Exception.StackTrace);Environment.ExitCode=1;Quit();} args.Handled = true; };
+        DispatcherUnhandledException += (_, args) => { SafeLog.Write("UI", args.Exception); controller?.Cancel(); if(!smoke)MessageBox.Show("SonaBar could not complete the operation. " + args.Exception.Message, "SonaBar", MessageBoxButton.OK, MessageBoxImage.Warning); else {Console.Error.WriteLine(args.Exception.GetType().Name+"\n"+args.Exception.Message+"\n"+args.Exception.StackTrace);Environment.ExitCode=1;Quit();} args.Handled = true; };
         TaskScheduler.UnobservedTaskException += (_, args) => { SafeLog.Write("Background", args.Exception); args.SetObserved(); };
         AppDomain.CurrentDomain.UnhandledException += (_, args) => { if (args.ExceptionObject is Exception error) SafeLog.Write("Fatal", error); };
         Brand.EnsureDataRoot();
@@ -108,7 +109,7 @@ public partial class App : Application
         window.OnboardingCompleted += ShowWindow;
         MainWindow = window;
         var overlay = new RecordingOverlay(controller); controller.AttachOverlay(overlay);
-        tray = new System.Windows.Forms.NotifyIcon { Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "SonaBar.ico")), Text = "SonaBar · Speech to Text", Visible = !smoke };
+        tray = new System.Windows.Forms.NotifyIcon { Icon = new System.Drawing.Icon(Path.Combine(AppContext.BaseDirectory, "klang.ico")), Text = "SonaBar · Speech to Text", Visible = !smoke };
         controller.WorkspaceRequested+=ShowWorkspace;
         desktopTray=new DesktopTrayMenu(controller,ShowWindow,Quit,()=>_ = CheckForUpdatesAsync());
         // NotifyIcon retains Explorer's mouse/keyboard context-menu dispatch. Cancel the
@@ -134,61 +135,42 @@ public partial class App : Application
         // The models and the speech engine are prepared after the window exists. Nothing is
         // downloaded here, so the first start stays fast and a missing model is reported as
         // a state the user can act on.
-        if(!smoke){window.RefreshMcpHost();window.RefreshCalendarReminders();await controller.InitializeAsync();}
+        if(!smoke)await controller.InitializeAsync();
+        if(!smoke) await window.CheckRecoveryAsync();
         Mark("ready");
-        if(!smoke&&e.Args.Contains("--show-mini"))controller.ShowMini();
         if(development && e.Args.Contains("--development-capture"))
         {
             var shots=Path.Combine(Brand.DataRoot,"Previews");Directory.CreateDirectory(shots);
             foreach(var theme in new[]{"Light","Dark"})
             {
                 Theme.Apply(theme);
-                foreach(var destination in new[]{"Overview","Mini","Statistics","Custom Words","Snippets","Writing","General","Dictation","Models","Languages","Shortcuts","Applications","Advanced","Debug","About","Help","Audio","Files","Meetings","Privacy"})
+                foreach(var destination in new[]{"DictationHome","Meetings","Files","History","Insights","General","Dictation","Writing","Models","Languages","Audio","Shortcuts","Custom Words","Snippets","Applications","Privacy","Advanced","Debug","Updates","About","Help"})
                 {
                     window.Navigate(destination);await Task.Delay(200);window.UpdateLayout();
                     WindowCapture.Save(window,Path.Combine(shots,theme+"-"+destination+".png"));
                 }
             }
-            Theme.Apply(controller.Settings.Theme);window.Navigate("Overview");
+            Theme.Apply(controller.Settings.Theme);window.Navigate("DictationHome");
         }
         if (e.Args.Contains("--smoke-test"))
         {
-            if(e.Args.Contains("--milestone-e")){await ConnectorQa.RunAsync(window,controller,desktopTray,Brand.DataRoot,e.Args.Contains("--live-release-check"));Quit();return;}
-            if(e.Args.Contains("--milestone-d")){await NotetakerQa.RunAsync(window,controller,Brand.DataRoot,e.Args.Contains("--notetaker-mic"),e.Args.Contains("--verify-summary"));Quit();return;}
-            if(e.Args.Contains("--milestone-c")){await CodingQa.RunAsync(window,controller,Brand.DataRoot);await InsightsQa.RunAsync(window,controller,Brand.DataRoot);Quit();return;}
-            if(e.Args.Contains("--milestone-b")){await InsightsQa.RunAsync(window,controller,Brand.DataRoot,!e.Args.Contains("--milestone-b-empty"));Quit();return;}
             if(e.Args.Contains("--smoke-home-data"))
             {
                 window.Title="SonaBar · DEVELOPMENT PREVIEW — scripted dictations";controller.Settings.StoreHistory=true;
                 foreach(var (text,day) in new[]{("Bitte öffne das neue Dokument.",0),("We are testing local dictation in SonaBar.",0),("Morgen besprechen wir die nächsten Schritte.",1)})
                     controller.History.AddDeliveredDictation(new(0,new DateTimeOffset(DateTime.Today.AddDays(-day).AddHours(12)),text,"",4,"de","Notepad.exe","controlled-test"){DeliveryId=Guid.NewGuid().ToString(),ElapsedSeconds=4.4,ProcessingSeconds=.4},DeliveryOutcome.Confirmed,true);
             }
-            if(e.Args.Contains("--smoke-insights-data"))
-            {
-                window.Title="SonaBar · DEVELOPMENT PREVIEW — scripted statistics";
-                for(var i=0;i<30;i++)
-                {
-                    var text="one two three four five six seven eight nine ten eleven twelve";
-                    var entry=new HistoryEntry(0,new DateTimeOffset(DateTime.Today.AddDays(-i).AddHours(12)),text,i%3==0?text.ToUpperInvariant():text,6,"de",new[]{"chrome.exe","Code.exe","DiscordCanary.exe"}[i%3],"controlled-test"){ElapsedSeconds=7.2,ProcessingSeconds=1.2,DeliveryId="insights-preview-"+i};
-                    controller.History.AddDeliveredDictation(entry,DeliveryOutcome.Confirmed,false);
-                }
-                controller.Settings.ApplicationCategories["Code.exe"]="Documents";controller.Settings.ApplicationCategories["DiscordCanary.exe"]="Personal messages";
-            }
-            if(e.Args.Contains("--desktop-only"))
-            {
-                await DesktopQa.RunAsync(window,controller,overlay,desktopTray!,Brand.DataRoot,e.Args.Contains("--smoke-microphone"));
-                await controller.SmokeTestAsync(tray is not null,true,["Overview","Mini","Advanced"],[]);Quit();return;
-            }
+
             var content=(FrameworkElement)window.Content;content.Measure(new System.Windows.Size(430,660));content.Arrange(new Rect(0,0,430,660));content.UpdateLayout();
             // Every page is built and laid out, so a broken page is found by the smoke test
             // instead of when a user opens it for the first time.
             var rendered=new List<string>();var failed=new List<string>();
-            foreach(var page in new[]{"Overview","General","Mini","Dictation","Writing","Models","Languages","Audio","Shortcuts","Custom Words","Snippets","Applications","History","Statistics","Privacy","Advanced","Debug","About","Help","Files","Meetings"})
+            foreach(var page in new[]{"DictationHome","Meetings","Files","History","Insights","General","Dictation","Writing","Models","Languages","Audio","Shortcuts","Custom Words","Snippets","Applications","Privacy","Advanced","Debug","Updates","About","Help"})
             {
                 try{window.Navigate(page);content.UpdateLayout();rendered.Add(page);}
                 catch(Exception error){failed.Add(page+":"+error.GetType().Name);}
             }
-            window.Navigate("Overview");content.UpdateLayout();
+            window.Navigate("DictationHome");content.UpdateLayout();
             void SaveElement(FrameworkElement element,string fileName,int width,int height)
             {
                 element.Measure(new System.Windows.Size(width,height));element.Arrange(new Rect(0,0,width,height));element.UpdateLayout();
@@ -198,12 +180,19 @@ public partial class App : Application
                 encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
                 using var stream=File.Create(Path.Combine(Brand.DataRoot,fileName));encoder.Save(stream);
             }
+            void VerifyAndSaveOverlay(string fileName,double expectedWidth,double expectedHeight,string expectedCaption,string? expectedDetail=null,bool requireOpaque=true)
+            {
+                overlay.UpdateLayout();
+                var geometryMatches=Math.Abs(overlay.ActualWidth-expectedWidth)<1&&Math.Abs(overlay.ActualHeight-expectedHeight)<1;
+                var opacityMatches=!requireOpaque||overlay.PillOpacity>=.99;
+                if(!overlay.IsVisible||!geometryMatches||overlay.StatusCaption!=expectedCaption||
+                    (expectedDetail is not null&&overlay.StatusDetail!=expectedDetail)||!opacityMatches)
+                    throw new InvalidOperationException($"Overlay state mismatch for {expectedCaption}: visible={overlay.IsVisible}, size={overlay.ActualWidth:0.#}x{overlay.ActualHeight:0.#}, opacity={overlay.PillOpacity:0.##}, caption={overlay.StatusCaption}, detail={overlay.StatusDetail}");
+                WindowCapture.Save(overlay,Path.Combine(Brand.DataRoot,fileName));
+            }
             // The compact shell is the only window, so the smoke test renders it and the
             // compact settings too. A broken layout is visible without a screen recording.
             SaveElement((FrameworkElement)window.Content,"compact-shot.png",430,660);
-            var compactSettings=new SettingsDialog(controller);
-            SaveElement((FrameworkElement)compactSettings.Content,"settings-shot.png",480,680);
-            SaveElement((FrameworkElement)compactSettings.Content,"settings-full-shot.png",480,900);
             // An optional page name writes a picture of that page, so a layout change can be
             // reviewed without a screen recording.
             var shotIndex=Array.IndexOf(e.Args,"--smoke-shot");
@@ -219,26 +208,30 @@ public partial class App : Application
                 var encoder=new System.Windows.Media.Imaging.PngBitmapEncoder();
                 encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
                 using(var stream=File.Create(Path.Combine(Brand.DataRoot,"smoke-shot.png")))encoder.Save(stream);
-                window.Navigate("Overview");
+                window.Navigate("DictationHome");
             }
             window.Show();
+            var configuredTheme=controller.Settings.Theme;
             foreach(var theme in new[]{"Light","Dark"})
             {
+                controller.Settings.Theme=theme;
                 Theme.Apply(theme);
-                foreach(var destination in new[]{"Overview","Mini","Statistics","Custom Words","Snippets","Writing","General","Dictation","Models","Languages","Shortcuts","Applications","Advanced","Debug","About","Help","Audio","Files","Meetings","Privacy"})
+                foreach(var destination in new[]{"DictationHome","Meetings","Files","History","Insights","General","Dictation","Writing","Models","Languages","Audio","Shortcuts","Custom Words","Snippets","Applications","Privacy","Advanced","Debug","Updates","About","Help"})
                 {
                     window.Navigate(destination);
                     await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
                     window.Width=960;window.Height=740;window.UpdateLayout();
                     await Task.Delay(180);
                     WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"full-"+destination+"-"+theme+".png"));
-                    if(destination is "Advanced" or "Dictation")
+                    if(destination is "Advanced" or "Dictation" or "Insights")
                     {
                         var scroller=Controls<ScrollViewer>(window).OrderByDescending(x=>x.ScrollableHeight).FirstOrDefault();
                         if(scroller is not null){scroller.ScrollToBottom();await Task.Delay(120);WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"full-"+destination+"-"+theme+"-bottom.png"));}
                     }
                 }
             }
+            controller.Settings.Theme=configuredTheme;
+            Theme.Apply(configuredTheme);
             static IEnumerable<T> Controls<T>(DependencyObject parent) where T:DependencyObject
             {
                 for(var i=0;i<System.Windows.Media.VisualTreeHelper.GetChildrenCount(parent);i++)
@@ -248,106 +241,77 @@ public partial class App : Application
                     foreach(var nested in Controls<T>(child))yield return nested;
                 }
             }
-            var personalWords=controller.Settings.CustomWords.ToArray();
             window.Width=1060;window.Height=770;
-            window.Navigate("Statistics");
-            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);window.UpdateLayout();
-            var dashboardScroller=Controls<ScrollViewer>(window).OrderByDescending(x=>x.ViewportHeight).First();
-            var dashboardOverflow=dashboardScroller.ScrollableHeight;
-            foreach(var theme in new[]{"Light","Dark"}){Theme.Apply(theme);await Task.Delay(200);WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"full-insights-v3-"+theme+".png"));}
-            var usageChoice=Controls<ComboBox>(window).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Desktop usage view");usageChoice.SelectedItem="Categories";await Task.Delay(120);
-            WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"full-insights-v3-categories.png"));usageChoice.SelectedItem="Applications";
-            var insightsPeriod=Controls<ComboBox>(window).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Insights period");insightsPeriod.SelectedItem="Today";window.UpdateLayout();await Task.Delay(160);
-            var collectingHeadline=Controls<TextBlock>(window).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Estimated time saved value").Text=="Collecting data";
-            WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"full-insights-v3-collecting.png"));insightsPeriod.SelectedItem="All time";await Task.Delay(120);
-            ((FrameworkElement)window.Content).LayoutTransform=new ScaleTransform(1.25,1.25);window.UpdateLayout();await Task.Delay(120);
-            WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"full-insights-v3-ui-scale125.png"));((FrameworkElement)window.Content).LayoutTransform=Transform.Identity;window.UpdateLayout();
-            var controlledMetricsMatch=true;var categoryPersisted=true;
-            if(e.Args.Contains("--smoke-insights-data"))
+            foreach(var destination in new[]{"DictationHome","Meetings","Files","History","Insights","General"})
             {
-                var audit=controller.History.Insights();controlledMetricsMatch=audit.Lifetime.Sum(x=>x.Words)==360&&audit.Lifetime.Sum(x=>x.Dictations)==30&&audit.Verified.Sum(x=>x.Improved)==10&&Math.Abs(audit.Verified.Sum(x=>x.ProcessingSeconds)-36)<.001;
-                _=Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Background,new Action(()=>
-                {
-                    var categoryWindow=Application.Current.Windows.Cast<Window>().Single(x=>x.Title=="Application categories");categoryWindow.UpdateLayout();
-                    Controls<ComboBox>(categoryWindow).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Google Chrome").SelectedItem="Documents";
-                    WindowCapture.Save(categoryWindow,Path.Combine(Brand.DataRoot,"full-insights-category-editor.png"));
-                    Controls<Button>(categoryWindow).Single(x=>x.Content?.ToString()=="Save mappings").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                }));
-                Controls<Button>(window).Single(x=>x.Content?.ToString()=="Edit categories…").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-                categoryPersisted=services.GetRequiredService<SettingsStore>().Load().ApplicationCategories.GetValueOrDefault("chrome.exe")=="Documents";
+                window.Navigate(destination);await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);await Task.Delay(180);window.UpdateLayout();
+                WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"phase2-"+destination+".png"));
             }
-            Controls<Button>(window).Single(x=>x.Content?.ToString()=="Details").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var savingsWindow=Application.Current.Windows.Cast<Window>().Single(x=>x.Title=="Time saved details"); savingsWindow.UpdateLayout();
-            var periodChoice=Controls<ComboBox>(savingsWindow).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Time saved period");
-            periodChoice.SelectedItem="Custom";
-            var startDate=Controls<TextBox>(savingsWindow).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Start date, year-month-day");
-            startDate.Text="invalid";
-            var customValidation=Controls<TextBlock>(savingsWindow).Any(x=>x.Text.StartsWith("Enter a valid date range"));
-            startDate.Text=DateTime.Today.AddDays(-6).ToString("yyyy-MM-dd");
-            var baseline=Controls<TextBox>(savingsWindow).Single(x=>System.Windows.Automation.AutomationProperties.GetName(x)=="Personal typing speed in words per minute");
-            var originalBaseline=controller.Settings.TypingWordsPerMinute;
-            baseline.Text="57";Controls<Button>(savingsWindow).Single(x=>x.Content?.ToString()=="Save baseline").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var baselinePersisted=services.GetRequiredService<SettingsStore>().Load().TypingWordsPerMinute==57;
-            baseline.Text=originalBaseline.ToString();Controls<Button>(savingsWindow).Single(x=>x.Content?.ToString()=="Save baseline").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            savingsWindow.UpdateLayout();
-            var compactFieldsVisible=Controls<TextBox>(savingsWindow).Where(x=>new[]{"Start date, year-month-day","End date, year-month-day","Personal typing speed in words per minute"}.Contains(System.Windows.Automation.AutomationProperties.GetName(x)))
-                .All(x=>{var bounds=x.GetRectFromCharacterIndex(0);return !bounds.IsEmpty&&bounds.Height>0&&bounds.Y>=0&&bounds.Bottom<=x.ActualHeight;});
-            foreach(var theme in new[]{"Light","Dark"})
-            {
-                Theme.Apply(theme);await Task.Delay(160);window.UpdateLayout();
-                WindowCapture.Save(savingsWindow,Path.Combine(Brand.DataRoot,"full-time-saved-details-"+theme+".png"));
-                var scroller=Controls<ScrollViewer>(savingsWindow).OrderByDescending(x=>x.ViewportHeight).First();scroller.ScrollToVerticalOffset(Math.Min(300,scroller.ScrollableHeight));await Task.Delay(160);
-                WindowCapture.Save(savingsWindow,Path.Combine(Brand.DataRoot,"full-time-saved-history-"+theme+".png"));scroller.ScrollToTop();
-            }
-            await File.WriteAllTextAsync(Path.Combine(Brand.DataRoot,"time-saved-check.json"),System.Text.Json.JsonSerializer.Serialize(new{customValidation,baselinePersisted,compactFieldsVisible}));
-            if(!customValidation||!baselinePersisted||!compactFieldsVisible)throw new InvalidOperationException("Time saved controls failed validation, persistence or layout.");
-            periodChoice.SelectedItem="All time";savingsWindow.Close();
-            await File.WriteAllTextAsync(Path.Combine(Brand.DataRoot,"insights-layout-check.json"),System.Text.Json.JsonSerializer.Serialize(new{dashboardOverflow,targetWidth=1060,targetHeight=770,collectingHeadline,controlledMetricsMatch,categoryPersisted,controlled=e.Args.Contains("--smoke-insights-data")}));
-            if(dashboardOverflow>1||!collectingHeadline||!controlledMetricsMatch||!categoryPersisted)throw new InvalidOperationException("Insights layout, controlled metrics or category persistence check failed.");
-            var packWindow=new VocabularyPackWindow(controller){Owner=window};packWindow.Show();packWindow.UpdateLayout();
-            Controls<Button>(packWindow).Single(x=>x.Content?.ToString()=="Import all").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            foreach(var theme in new[]{"Light","Dark"}){Theme.Apply(theme);await Task.Delay(160);WindowCapture.Save(packWindow,Path.Combine(Brand.DataRoot,"full-vocabulary-pack-"+theme+".png"));}
-            Controls<Button>(packWindow).Single(x=>x.Content?.ToString()=="Undo last import").RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
-            var packRestored=controller.Settings.CustomWords.SequenceEqual(personalWords)&&controller.Settings.VocabularyImports.Count==0;
-            packWindow.Close();
-            if(!packRestored)throw new InvalidOperationException("Vocabulary import undo changed personal entries.");
-            var grammarWindow=new GrammarPreviewWindow(controller,"Ich möchte dass die rechtschreibung verbessert wird ohne meine Aussage zu verändern."){Owner=window};
-            grammarWindow.Show();
-            if(e.Args.Contains("--smoke-local-grammar"))await grammarWindow.CheckAsync();
-            foreach(var theme in new[]{"Light","Dark"}){Theme.Apply(theme);await Task.Delay(160);WindowCapture.Save(grammarWindow,Path.Combine(Brand.DataRoot,"full-grammar-review-"+theme+".png"));}
-            grammarWindow.Close();
-            var comparisonWindow=new RecognitionComparisonWindow(controller){Owner=window};comparisonWindow.Show();
-            foreach(var theme in new[]{"Light","Dark"}){Theme.Apply(theme);await Task.Delay(160);WindowCapture.Save(comparisonWindow,Path.Combine(Brand.DataRoot,"full-recognition-comparison-"+theme+".png"));}
-            comparisonWindow.Close();
-            var savedModel=controller.Settings.SpeechModel;var savedCustom=controller.Settings.UseCustomSpeechModel;var savedAuto=controller.Settings.AutoQuality;
-            controller.Settings.SpeechModel="parakeet-tdt-0.6b-v3";controller.Settings.UseCustomSpeechModel=true;controller.Settings.AutoQuality=false;
-            window.Navigate("Languages");await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);window.UpdateLayout();
-            var parakeetLanguageDisabled=Controls<ComboBox>(window).Any(x=>!x.IsEnabled)&&Controls<TextBlock>(window).Any(x=>x.Text.Contains("cannot prioritize or force German"));
-            foreach(var theme in new[]{"Light","Dark"}){Theme.Apply(theme);await Task.Delay(160);WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"full-parakeet-language-"+theme+".png"));}
-            controller.Settings.SpeechModel=savedModel;controller.Settings.UseCustomSpeechModel=savedCustom;controller.Settings.AutoQuality=savedAuto;
-            await File.WriteAllTextAsync(Path.Combine(Brand.DataRoot,"language-controls-check.json"),System.Text.Json.JsonSerializer.Serialize(new{parakeetLanguageDisabled}));
-            if(!parakeetLanguageDisabled)throw new InvalidOperationException("Parakeet language controls overstate model capability.");
-            await File.WriteAllTextAsync(Path.Combine(Brand.DataRoot,"speech-ui-check.json"),System.Text.Json.JsonSerializer.Serialize(new{packRestored,grammarRequested=e.Args.Contains("--smoke-local-grammar")}));
             window.Width=760;window.Height=640;
-            foreach(var destination in new[]{"Overview","Statistics","General"})
+            foreach(var destination in new[]{"DictationHome","Meetings","Insights","General"})
             {
                 window.Navigate(destination);await Task.Delay(150);window.UpdateLayout();
                 WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"small-"+destination+".png"));
             }
+            window.Navigate("General");content.UpdateLayout();
+            var settingsSearch=Controls<TextBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Search settings")
+                ??throw new InvalidOperationException("The settings search field was not rendered.");
+            settingsSearch.Text="transcription history";content.UpdateLayout();
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            var matchingSettings=Controls<ListBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Matching settings")
+                ??throw new InvalidOperationException("The settings search results were not rendered.");
+            if(!matchingSettings.IsVisible||matchingSettings.Items.Count!=1||
+                !matchingSettings.Items[0].ToString()!.Contains("transcription history",StringComparison.OrdinalIgnoreCase))
+                throw new InvalidOperationException("Settings search did not return the matching history setting.");
+            matchingSettings.SelectedIndex=0;content.UpdateLayout();
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            if(!Controls<CheckBox>(window).Any(x=>x.Content?.ToString()=="Store transcription history on this computer"))
+                throw new InvalidOperationException("Selecting a settings search result did not open the matching setting.");
+            var searchTheme=controller.Settings.Theme;
+            foreach(var theme in new[]{"Light","Dark"})
+            {
+                Theme.Apply(theme);content.UpdateLayout();
+                await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+                WindowCapture.Save(window,Path.Combine(Brand.DataRoot,$"settings-search-privacy-{theme}.png"));
+            }
+            Theme.Apply(searchTheme);content.UpdateLayout();
+            var personalization=Controls<Button>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Personalization settings category")
+                ??throw new InvalidOperationException("The Personalization settings category was not rendered.");
+            personalization.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            var generalEntry=Controls<Button>(window).FirstOrDefault(x=>x.Content?.ToString()=="General")
+                ??throw new InvalidOperationException("The General settings destination was not rendered.");
+            generalEntry.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            var persistedPersonalization=Controls<Button>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Personalization settings category");
+            if(persistedPersonalization is null||AutomationProperties.GetHelpText(persistedPersonalization)!="Expand category")
+                throw new InvalidOperationException("A collapsed settings category did not retain its state while navigating.");
+            if(e.Args.Contains("--smoke-home-data"))
+            {
+                window.Navigate("Insights");content.UpdateLayout();
+                var savings=Controls<TextBlock>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Estimated time saved value");
+                if(savings?.Text!="Preliminary estimate"||!Controls<TextBlock>(window).Any(x=>x.Text.Contains("complete dictations",StringComparison.OrdinalIgnoreCase)))
+                    throw new InvalidOperationException("Insights did not disclose that limited timing data produces a preliminary savings estimate.");
+                window.Navigate("DictationHome");
+            }
             var focusBeforePill=WindowCapture.GetForegroundWindow();
             overlay.ShowPreparing();
             await Task.Delay(220);
-            SaveElement((FrameworkElement)overlay.Content,"pill-idle.png",76,29);
+            VerifyAndSaveOverlay("pill-idle.png",116,44,"Wird vorbereitet","Auf diesem PC");
             overlay.SetState(OperationState.Recording);
             overlay.AddLevel(.5f);
             await Task.Delay(240);
-            SaveElement((FrameworkElement)overlay.Content,"pill-listening.png",76,29);
+            VerifyAndSaveOverlay("pill-listening.png",116,44,"Hört zu");
+            overlay.ShowLivePreview("A locally recorded phrase preview.");
+            await Task.Delay(120);
+            var livePreviewVisible=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-72)<1&&Math.Abs(overlay.ActualHeight-30)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption=="Listening";
+            VerifyAndSaveOverlay("full-pill-live-preview.png",116,44,"Hört zu");
+            overlay.ShowLivePreview(null);
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             overlay.SetState(OperationState.Transcribing);
             await Task.Delay(240);
-            SaveElement((FrameworkElement)overlay.Content,"pill-processing.png",76,29);
-            WindowCapture.Save(overlay,Path.Combine(Brand.DataRoot,"full-pill-processing.png"));
+            VerifyAndSaveOverlay("pill-processing.png",116,44,"Wird transkribiert…","Lokal auf diesem PC");
             overlay.ShowPreparing();await Task.Delay(200);
-            WindowCapture.Save(overlay,Path.Combine(Brand.DataRoot,"full-pill-idle.png"));
+            VerifyAndSaveOverlay("full-pill-idle.png",116,44,"Wird vorbereitet","Auf diesem PC");
             if(e.Args.Contains("--smoke-microphone"))
             {
                 var audio=services.GetRequiredService<AudioCaptureService>();
@@ -375,25 +339,32 @@ public partial class App : Application
             var originalConfirmation=controller.Settings.ShowSuccessConfirmation;
             controller.Settings.ShowSuccessConfirmation=false;
             overlay.ShowNotice("Preview: confirmed delivery",false);
-            var silentSuccess=!overlay.IsVisible;
+            overlay.UpdateLayout();
+            var silentSuccess=overlay.IsVisible&&overlay.StatusCaption=="Ready";
             controller.Settings.ShowSuccessConfirmation=true;
             overlay.ShowNotice("Preview: confirmed delivery",false);
-            var compactConfirmation=overlay.IsVisible&&overlay.Width==76&&overlay.Height==29;
+            overlay.UpdateLayout();
+            var compactConfirmation=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-72)<1&&Math.Abs(overlay.ActualHeight-30)<1&&overlay.StatusCaption=="Text inserted"&&overlay.StatusDetail=="Ready to dictate";
             await Task.Delay(80);
             WindowCapture.Save(overlay,Path.Combine(Brand.DataRoot,"full-pill-confirmation-preview.png"));
             await Task.Delay(500);
-            var confirmationDismissed=!overlay.IsVisible;
+            var confirmationRemainsVisible=overlay.IsVisible;
+            await Task.Delay(1000);
+            var confirmationDismissed=overlay.IsVisible&&overlay.StatusCaption=="Ready";
             overlay.ShowNotice("Preview: confirmed delivery",false);
             overlay.SetState(OperationState.Recording);
             await Task.Delay(300);
-            var recordingRestored=overlay.IsVisible&&((FrameworkElement)overlay.Content).Opacity==1;
+            overlay.UpdateLayout();
+            var recordingRestored=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-72)<1&&Math.Abs(overlay.ActualHeight-30)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption=="Listening";
             overlay.SetState(OperationState.Idle);
             overlay.ShowNotice("Preview: test error details remain accessible. No dictation was attempted.",true);
-            var errorsAvailable=overlay.IsVisible&&overlay.Width==430;
-            WindowCapture.Save(overlay,Path.Combine(Brand.DataRoot,"full-error-notification-preview.png"));
+            await Task.Delay(220);
+            overlay.UpdateLayout();
+            var errorsAvailable=overlay.IsVisible&&Math.Abs(overlay.ActualWidth-72)<1&&Math.Abs(overlay.ActualHeight-30)<1&&overlay.PillOpacity>=.99&&overlay.StatusCaption=="Needs attention"&&overlay.StatusDetail=="Select for details";
+            VerifyAndSaveOverlay("full-error-notification-preview.png",116,44,"Achtung","Für Details auswählen");
             overlay.Dismiss();controller.Settings.ShowSuccessConfirmation=originalConfirmation;
-            await File.WriteAllTextAsync(Path.Combine(Brand.DataRoot,"feedback-check.json"),System.Text.Json.JsonSerializer.Serialize(new{silentSuccess,compactConfirmation,confirmationDismissed,recordingRestored,errorsAvailable}));
-            if(!silentSuccess||!compactConfirmation||!confirmationDismissed||!recordingRestored||!errorsAvailable)throw new InvalidOperationException("Feedback presentation regression.");
+            await File.WriteAllTextAsync(Path.Combine(Brand.DataRoot,"feedback-check.json"),System.Text.Json.JsonSerializer.Serialize(new{silentSuccess,compactConfirmation,confirmationRemainsVisible,confirmationDismissed,recordingRestored,livePreviewVisible,errorsAvailable}));
+            if(!silentSuccess||!compactConfirmation||!confirmationRemainsVisible||!confirmationDismissed||!recordingRestored||!livePreviewVisible||!errorsAvailable)throw new InvalidOperationException("Feedback presentation regression.");
             using(var sampledProcess=Process.GetCurrentProcess())
             {
                 var initialCpu=sampledProcess.TotalProcessorTime;
@@ -404,7 +375,6 @@ public partial class App : Application
                 await File.WriteAllTextAsync(Path.Combine(Brand.DataRoot,"overlay-idle-resources.json"),
                     System.Text.Json.JsonSerializer.Serialize(new{cpuPercent,workingSetBytes=sampledProcess.WorkingSet64,seconds=sampleClock.Elapsed.TotalSeconds,scope="Isolated smoke process after overlay dismissal; no model loaded"}));
             }
-            if(e.Args.Contains("--desktop-qa"))await DesktopQa.RunAsync(window,controller,overlay,desktopTray!,Brand.DataRoot);
             await controller.SmokeTestAsync(tray is not null, content.ActualWidth>0, rendered, failed);
             Quit();
         }
@@ -460,11 +430,11 @@ public partial class App : Application
     public async void Quit()
     {
         if (quitting) return;
-        if (controller?.Busy == true && MessageBox.Show("An operation is still running. Cancel it and quit?", "Quit SonaBar", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        if (controller?.Busy == true && MessageBox.Show("An operation is still running. Cancel it and quit?", "Klang beenden", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         quitting = true;
         try
         {
-            window?.SaveNoteEdits();window?.StopMcpHost();window?.StopConnectorWork();
+            window?.SaveNoteEdits();
             if(controller is not null)await controller.StopSafelyAsync();
             foregroundTracker?.Stop();if(desktopTray?.Current is {} activeMenu)activeMenu.IsOpen=false; tray?.Dispose();trayBridge?.Dispose(); activationWait?.Unregister(null); SystemEvents.UserPreferenceChanged -= PreferenceChanged;
 #if SONABAR_DEVELOPMENT
@@ -491,7 +461,7 @@ public static class Theme
     {
         var handle=new System.Windows.Interop.WindowInteropHelper(window).Handle;
         if(window is RecordingOverlay)WindowIntegration.RemoveOverlayFrame(handle);
-        else WindowIntegration.ApplyTitleBar(handle,active.IsDark,Palette.ToWindowColour(active.AppBackground));
+        else WindowIntegration.ApplyTitleBar(handle,active.IsDark,active.NativeCaptionColor);
     }
     /// <summary>
     /// Applies the colour system and keeps the native title bar in step with it. Every colour

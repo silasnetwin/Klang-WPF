@@ -55,8 +55,22 @@ if(!$parakeetDlls){throw 'NeMo-Speech.cpp build did not produce runtime DLLs.'}
 Copy-Item -LiteralPath $parakeetDlls.FullName -Destination $parakeetOut -Force
 $nativeBuild=Join-Path $root 'artifacts/native-build'
 $nativeOut=Join-Path $root 'artifacts/native'
-$generator=@('-S','src/SonaBar.Transcription.Native','-B',$nativeBuild,'-A','x64','-DSONABAR_ENABLE_VULKAN=OFF')
+$enableVulkan = 'OFF'
+if($env:VULKAN_SDK -or (Test-Path 'C:\VulkanSDK') -or (Get-Command glslc -ErrorAction SilentlyContinue)){
+    $enableVulkan = 'ON'
+    Write-Host "Vulkan SDK detected: building Whisper native with Vulkan GPU support."
+} else {
+    Write-Host "Vulkan SDK not found: building Whisper native CPU-only (install Vulkan SDK for GPU acceleration)."
+}
+$generator=@('-S','src/SonaBar.Transcription.Native','-B',$nativeBuild,'-A','x64',"-DSONABAR_ENABLE_VULKAN=$enableVulkan")
 & $cmakePath @generator
+if($LASTEXITCODE -ne 0 -and $enableVulkan -eq 'ON'){
+    Write-Host 'Vulkan Whisper build failed; retrying CPU-only.'
+    if(Test-Path -LiteralPath $nativeBuild){ Remove-Item -LiteralPath $nativeBuild -Recurse -Force -ErrorAction SilentlyContinue }
+    $enableVulkan = 'OFF'
+    $generator=@('-S','src/SonaBar.Transcription.Native','-B',$nativeBuild,'-A','x64','-DSONABAR_ENABLE_VULKAN=OFF')
+    & $cmakePath @generator
+}
 if($LASTEXITCODE -ne 0){throw 'CMake configuration failed for SonaBarWhisperNative.'}
 & $cmakePath --build $nativeBuild --config $Configuration --target SonaBarWhisperNative
 if($LASTEXITCODE -ne 0){throw 'CMake build failed for SonaBarWhisperNative.'}

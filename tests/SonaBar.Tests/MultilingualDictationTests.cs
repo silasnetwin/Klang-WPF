@@ -38,7 +38,7 @@ public sealed class MultilingualDictationTests
                 var settings=new AppSettings{LocalGrammarEnabled=true,SpokenInstructions=false,UseCustomSpeechModel=true,AutoQuality=false,SpeechModel="parakeet-tdt-0.6b-v3",Language="de"};
                 using var models=new ModelManager(Path.Combine(root,"models"));using var audio=new AudioCaptureService();using var speech=new ParakeetEngine();using var writing=new LocalEnhancementEngine();using var hotkeys=new GlobalHotkeyService();using var ducker=new AudioDucker();var clipboard=new ClipboardService();
                 var handler=new RejectModelCalls();using var grammar=new LocalGrammarService(handler);
-                using var controller=new AppController(settings,new(root),new(root),models,audio,speech,writing,clipboard,new(clipboard),hotkeys,ducker,grammar);
+                using var controller=new AppController(settings,new(root),new(root),models,audio,speech,writing,clipboard,new(clipboard),hotkeys,ducker,grammar,new(root));
                 var output=controller.ProcessOutputAsync("Ja, ja, ja, ich teste es.","Notepad.exe",false,default).GetAwaiter().GetResult();
                 Assert.Equal("Ja, ja, ja, ich teste es.",output);Assert.Equal(0,handler.Calls);
                 Assert.False(controller.SpeechSupportsLanguageSelection);Assert.Equal("de",settings.Language);

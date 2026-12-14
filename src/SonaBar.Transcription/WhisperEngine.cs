@@ -24,7 +24,7 @@ public sealed class WhisperEngine : ITranscriptionEngine
     {
         if (configuredDevice != device) UsingGpu = null;
         configuredDevice = device;
-        preferGpu = device == ProcessingDevice.Gpu;
+        preferGpu = device != ProcessingDevice.Cpu; // Automatic/Gpu try GPU first, then fall back to CPU
         configuredThreads = Math.Clamp(cpuThreads, 0, Math.Max(1, Environment.ProcessorCount));
     }
 
@@ -88,7 +88,7 @@ public sealed class WhisperEngine : ITranscriptionEngine
         var available = Math.Max(1, logicalProcessorCount);
         return configuredThreadCount > 0
             ? Math.Clamp(configuredThreadCount, 1, available)
-            : Math.Clamp(logicalProcessorCount - 1, 1, 16);
+            : Math.Clamp(available, 1, 16); // use all cores by default for fastest dictation
     }
     internal static TranscriptionResult ParseNativeResult(string response, string requestedLanguage)
     {

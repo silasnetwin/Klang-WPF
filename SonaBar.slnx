@@ -4,9 +4,6 @@
     <Project Path="src/SonaBar.Audio/SonaBar.Audio.csproj" />
     <Project Path="src/SonaBar.Core/SonaBar.Core.csproj" />
     <Project Path="src/SonaBar.Enhancement/SonaBar.Enhancement.csproj" />
-    <Project Path="src/SonaBar.Mcp/SonaBar.Mcp.csproj">
-      <Platform Project="x64" />
-    </Project>
     <Project Path="src/SonaBar.Meetings/SonaBar.Meetings.csproj" />
     <Project Path="src/SonaBar.Models/SonaBar.Models.csproj" />
     <Project Path="src/SonaBar.Storage/SonaBar.Storage.csproj" />

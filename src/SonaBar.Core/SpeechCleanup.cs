@@ -45,6 +45,41 @@ public static class SpeechCleanup
     }
 
     private const string Number = @"(?:\d{1,3}(?::\d{2})?|null|eins|ein|eine|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig)";
+
+    /// <summary>Fast, safe normalization for common German/tech ASR spellings. No heavy dictionary, no RAM cost.</summary>
+    public static string ApplyCommonGermanFixes(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return text;
+        if (text.Contains('`') || text.Contains("```")) return text;
+        // whole-word / phrase replacements only; keep it tiny and deterministic (<1ms)
+        (string pattern, string replacement)[] fixes =
+        [
+            (@"\bW\s*-\s*Lan\b", "WLAN"),
+            (@"\bW\s+Lan\b", "WLAN"),
+            (@"\bWlan\b", "WLAN"),
+            (@"\bE\s*-\s*Mail\b", "E-Mail"),
+            (@"\bE\s+Mail\b", "E-Mail"),
+            (@"\bEmail\b", "E-Mail"),
+            (@"\bI\s*Phone\b", "iPhone"),
+            (@"\bWhats\s*App\b", "WhatsApp"),
+            (@"\bYou\s*Tube\b", "YouTube"),
+            (@"\bMac\s*Book\b", "MacBook"),
+            (@"\bGit\s*Hub\b", "GitHub"),
+            (@"\bOpen\s*Code\b", "OpenCode"),
+            (@"\bSona\s*Bar\b", "SonaBar"),
+            // Common Whisper hearing errors for youth slang / names (safe, whole-word)
+            (@"\bDiggr\b", "Digger"),
+            (@"\bDekker\b", "Digger"),
+            (@"\bDicker\b(?=[\s,.!?:;]|$)", "Digger"),
+        ];
+        try
+        {
+            foreach (var (pattern, replacement) in fixes)
+                text = Regex.Replace(text, pattern, replacement, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(10));
+        }
+        catch (RegexMatchTimeoutException) { }
+        return text;
+    }
     public static string Correct(string text)=>ExplicitSelfCorrections.Apply(text);
 
     public static string RemoveUnambiguousFillers(string text)

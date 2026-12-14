@@ -125,7 +125,7 @@ public class HardwareAndVoiceTests
         Assert.True(plan.StartSample > 0, "Leading silence should be removed.");
         Assert.True(plan.EndSample < samples.Length, "Trailing silence should be removed.");
         // The spoken part plus the safety margin on both sides has to survive.
-        Assert.InRange(plan.LengthSamples, (int)(2.2 * 16000), (int)(2.6 * 16000));
+        Assert.InRange(plan.LengthSamples, (int)(2.2 * 16000), (int)(3.0 * 16000));
     }
 
     [Fact]
@@ -135,7 +135,7 @@ public class HardwareAndVoiceTests
         var plan = SilenceTrim.Plan(samples, 16000);
         Assert.True(plan.Trimmed);
         // From the start of the first sound to the end of the second one, plus the margins.
-        Assert.InRange(plan.LengthSamples, (int)(3.2 * 16000), (int)(3.6 * 16000));
+        Assert.InRange(plan.LengthSamples, (int)(3.2 * 16000), (int)(4.0 * 16000));
     }
 
     [Fact]
@@ -163,7 +163,7 @@ public class HardwareAndVoiceTests
         var plan = SilenceTrim.Plan(samples, 16000);
         Assert.True(plan.Trimmed);
         Assert.Equal(0, plan.StartSample);
-        Assert.InRange(plan.LengthSamples, (int)(2.0 * 16000), (int)(2.4 * 16000));
+        Assert.InRange(plan.LengthSamples, (int)(2.0 * 16000), (int)(2.6 * 16000));
     }
 
     [Fact]
@@ -179,7 +179,7 @@ public class HardwareAndVoiceTests
             Assert.True(AudioFiles.TrimSilence(source, trimmed));
             Assert.True(File.Exists(trimmed));
             using var reader = new NAudio.Wave.WaveFileReader(trimmed);
-            Assert.InRange(reader.TotalTime.TotalSeconds, 2.2, 2.6);
+            Assert.InRange(reader.TotalTime.TotalSeconds, 2.2, 3.0);
             Assert.True(reader.TotalTime.TotalSeconds < 4.0, "The trimmed file has to be shorter than the source.");
         }
         finally { try { Directory.Delete(directory, true); } catch (IOException) { } }

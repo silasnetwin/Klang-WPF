@@ -120,6 +120,14 @@ public sealed class InsertionVerificationTests
     }
 
     [Fact]
+    public void DelayedUnchangedFieldIsNotFinalizedBeforeTheVerificationWindowEnds()
+    {
+        Assert.False(TextInsertionService.ShouldFinishUnchangedConfirmation(true, 5));
+        Assert.False(TextInsertionService.ShouldFinishUnchangedConfirmation(false, 31));
+        Assert.True(TextInsertionService.ShouldFinishUnchangedConfirmation(true, 31));
+    }
+
+    [Fact]
     public void ConfirmedAttemptAfterInspectionIsConfirmed()
     {
         var disposition = TextInsertionService.EvaluateInsertionAttempt("before expected text", "expected text", "before");

@@ -22,8 +22,10 @@ public sealed class StorageTests : IDisposable
         repository.Add(entry,false);
         Assert.Empty(repository.Search());
         Assert.Equal(2,new HistoryRepository(directory).DailyActivity()[DateOnly.FromDateTime(stamp.LocalDateTime)]);
+        Assert.Equal(2,new HistoryRepository(directory).Insights().HourlyActivity.Single().Dictations);
         repository.ResetStatistics();
         Assert.Empty(repository.DailyActivity());
+        Assert.Empty(repository.Insights().HourlyActivity);
     }
 
     private readonly string directory=Path.Combine(Path.GetTempPath(),"SonaBar-tests-"+Guid.NewGuid());
@@ -117,7 +119,7 @@ public sealed class StorageTests : IDisposable
         Assert.Equal(SpeechQuality.Fast,settings.Quality);
         Assert.Equal(OutputCasing.Uppercase,settings.OutputCasing);
     }
-    [Fact] public void CorruptSettingsArePreserved(){Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"settings.json"),"broken");var store=new SettingsStore(directory);Assert.Equal("auto",store.Load().Language);Assert.NotNull(store.RecoveryMessage);Assert.Single(Directory.GetFiles(directory,"*.recovered-*"));}
+    [Fact] public void CorruptSettingsArePreserved(){Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"settings.json"),"broken");var store=new SettingsStore(directory);Assert.Equal("de",store.Load().Language);Assert.NotNull(store.RecoveryMessage);Assert.Single(Directory.GetFiles(directory,"*.recovered-*"));}
     [Fact] public void PrivacyModeStoresOnlyStatistics(){var db=new HistoryRepository(directory);db.Add(Entry("sensitive transcript"),false);Assert.Empty(db.Search());Assert.Equal(1,db.Statistics().Single().Dictations);}
     [Fact] public void HistoryDeletionPreservesLifetimeStatistics(){var db=new HistoryRepository(directory);db.Add(Entry("hello there"),true);Assert.Single(db.Search("hello"));db.ClearHistory();Assert.Empty(db.Search());Assert.Equal(2,db.Statistics().Single().Words);db.ResetStatistics();Assert.Empty(db.Statistics());}
     [Fact] public void SearchEscapesSqlWildcards(){var db=new HistoryRepository(directory);db.Add(Entry("100% complete"),true);db.Add(Entry("1000 complete"),true);Assert.Single(db.Search("100%"));}

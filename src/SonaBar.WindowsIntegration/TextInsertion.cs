@@ -843,7 +843,7 @@ public sealed class TextInsertionService(ClipboardService clipboard) : IDisposab
             try
             {
                 await Native.UnicodeAsync(text,token);
-                confirmation=await ConfirmDeliveryAsync(target,text,beforeText,token);
+                confirmation=await ConfirmDeliveryAsync(target,text,beforeText,token,diagnostic);
             }
             catch(OperationCanceledException)
             {
@@ -915,7 +915,7 @@ public sealed class TextInsertionService(ClipboardService clipboard) : IDisposab
                 }
                 Native.Chord(0x56);
                 DeliveryConfirmation confirmation;
-                try { confirmation=await ConfirmDeliveryAsync(target,text,beforeText,token); }
+                try { confirmation=await ConfirmDeliveryAsync(target,text,beforeText,token,diagnostic); }
                 catch(OperationCanceledException)
                 {
                     var cancelAfter=InspectableText(target);
@@ -1562,13 +1562,19 @@ public sealed class TextInsertionService(ClipboardService clipboard) : IDisposab
         "drafteditor","contenteditable","ace_editor"
     ];
     private enum DeliveryConfirmation { Confirmed, Unchanged, ChangedWithoutText, Opaque }
-    private static async Task<DeliveryConfirmation> ConfirmDeliveryAsync(InsertionTarget target,string text,string? beforeText,CancellationToken token)
+    private const int ConfirmationPollAttempts=32;
+    private const int ConfirmationPollIntervalMilliseconds=25;
+    internal static bool ShouldFinishUnchangedConfirmation(bool unchanged,int attempt)=>
+        unchanged&&attempt>=ConfirmationPollAttempts-1;
+    private static async Task<DeliveryConfirmation> ConfirmDeliveryAsync(InsertionTarget target,string text,string? beforeText,CancellationToken token,Action<string>? diagnostic=null)
     {
         if(target.NativeSelection is not null)return DeliveryConfirmation.Confirmed; // NativeTextControl already confirms exact replacement.
         if(target.Element is null)return DeliveryConfirmation.Opaque;
+        var timer=Stopwatch.StartNew();
         var inspectable=false;
+        var reads=0;
         string? last=null;
-        for(var attempt=0;attempt<12;attempt++)
+        for(var attempt=0;attempt<ConfirmationPollAttempts;attempt++)
         {
             token.ThrowIfCancellationRequested();
             try
@@ -1576,18 +1582,26 @@ public sealed class TextInsertionService(ClipboardService clipboard) : IDisposab
                 var after=InspectableText(target);
                 if(after is not null)
                 {
-                    inspectable=true;last=after;
-                    if(ConfirmedChange(after,text,beforeText))return DeliveryConfirmation.Confirmed;
-                    if(beforeText is not null&&attempt>=5&&NormalizeText(after)==NormalizeText(beforeText))
-                        return DeliveryConfirmation.Unchanged;
+                    inspectable=true;last=after;reads++;
+                    if(ConfirmedChange(after,text,beforeText))return Finish(DeliveryConfirmation.Confirmed);
+                    if(ShouldFinishUnchangedConfirmation(beforeText is not null&&NormalizeText(after)==NormalizeText(beforeText),attempt))
+                        return Finish(DeliveryConfirmation.Unchanged);
                 }
             }
             catch(ElementNotAvailableException){throw new InvalidOperationException("The destination field disappeared before insertion could be verified.");}
-            if(attempt<11)await Task.Delay(25,token);
+            if(attempt<ConfirmationPollAttempts-1)await Task.Delay(ConfirmationPollIntervalMilliseconds,token);
         }
-        if(!inspectable)return DeliveryConfirmation.Opaque;
-        if(beforeText is not null&&last is not null&&NormalizeText(last)==NormalizeText(beforeText))return DeliveryConfirmation.Unchanged;
-        return DeliveryConfirmation.ChangedWithoutText;
+        if(!inspectable)return Finish(DeliveryConfirmation.Opaque);
+        if(beforeText is not null&&last is not null&&ShouldFinishUnchangedConfirmation(NormalizeText(last)==NormalizeText(beforeText),ConfirmationPollAttempts-1))return Finish(DeliveryConfirmation.Unchanged);
+        return Finish(DeliveryConfirmation.ChangedWithoutText);
+
+        DeliveryConfirmation Finish(DeliveryConfirmation result)
+        {
+            var foreground=Native.GetForegroundWindow();
+            var focused=Native.FocusedWindow(foreground);
+            diagnostic?.Invoke($"delivery_confirmation=result={result.ToString().ToLowerInvariant()};elapsed_ms={timer.ElapsedMilliseconds};reads={reads};foreground_matches_target={Native.RootWindow(foreground)==target.Window};focused=0x{focused.ToInt64():X}");
+            return result;
+        }
     }
     private static InsertionTarget RefineTarget(InsertionTarget target)
     {

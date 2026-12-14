@@ -20,7 +20,7 @@ public sealed class VocabularyPackWindow : ThemedWindow
             var receipt=controller.Settings.VocabularyImports.LastOrDefault(x=>x.PackId==pack.Id);
             if(receipt is not null){VocabularyPacks.Undo(controller.Settings,receipt.Id);controller.SaveSettings();Refresh();}
         });
-        remove=Ui.Button("Remove category",()=>
+        remove=Ui.DangerButton("Remove category",()=>
         {
             if(category.SelectedItem is CategoryChoice selected&&selected.Id!="all")
             {VocabularyPacks.RemoveCategory(controller.Settings,pack,selected.Id);controller.SaveSettings();Refresh();}

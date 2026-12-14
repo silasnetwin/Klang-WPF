@@ -336,12 +336,109 @@ public static class WindowIntegration
     /// a layered window produces and keeps the window on the graphics processor.
     /// </summary>
     public static void ApplyRoundedRegion(nint handle, int width, int height, int radius)
+        => ApplyRoundedRegion(handle,width,height,radius,radius);
+
+    public static void ApplyRoundedRegion(nint handle,int width,int height,int radiusX,int radiusY)
     {
         if (handle == nint.Zero || width <= 0 || height <= 0) return;
-        var region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radius * 2, radius * 2);
+        var region = CreateRoundRectRgn(0, 0, width + 1, height + 1, radiusX * 2, radiusY * 2);
         if (region == nint.Zero) return;
         // The window takes ownership of the region, so it must not be deleted here.
         SetWindowRgn(handle, region, true);
+    }
+
+    private enum TaskbarEdge { Left = 0, Top = 1, Right = 2, Bottom = 3 }
+    private readonly record struct TaskbarAnchorInfo(TaskbarEdge Edge, Native.RECT Rect, Native.RECT Screen);
+
+    /// <summary>Finds the taskbar rectangle and edge so the overlay can sit on the taskbar.</summary>
+    private static TaskbarAnchorInfo TaskbarAnchor()
+    {
+        var data = new Native.APPBARDATA { cbSize = (uint)Marshal.SizeOf<Native.APPBARDATA>() };
+        Native.RECT rect;
+        var edge = TaskbarEdge.Bottom;
+        if (Native.SHAppBarMessage(5 /*ABM_GETTASKBARPOS*/, ref data) != 0)
+        {
+            rect = data.rc;
+            edge = data.uEdge switch { 0 => TaskbarEdge.Left, 1 => TaskbarEdge.Top, 2 => TaskbarEdge.Right, _ => TaskbarEdge.Bottom };
+        }
+        else
+        {
+            var tray = Native.FindWindow("Shell_TrayWnd", null);
+            if (tray != 0 && Native.GetWindowRect(tray, out rect)) { }
+            else
+            {
+                var area = System.Windows.Forms.Screen.PrimaryScreen?.Bounds ?? new System.Drawing.Rectangle(0, 0, 1920, 1080);
+                rect = new Native.RECT { Left = area.Left, Top = area.Bottom - 48, Right = area.Right, Bottom = area.Bottom };
+            }
+        }
+        var center = new Native.POINT { X = rect.Left + Math.Max(1, (rect.Right - rect.Left) / 2), Y = rect.Top + Math.Max(1, (rect.Bottom - rect.Top) / 2) };
+        var monitor = Native.MonitorFromPoint(center, 2);
+        var screen = new Native.RECT { Left = rect.Left, Top = rect.Top, Right = rect.Right, Bottom = rect.Bottom };
+        var info = new MonitorInfo { cbSize = Marshal.SizeOf<MonitorInfo>() };
+        if (GetMonitorInfo(monitor, ref info)) screen = info.rcMonitor;
+        else
+        {
+            var bounds = System.Windows.Forms.Screen.FromPoint(new System.Drawing.Point(center.X, center.Y)).Bounds;
+            screen = new Native.RECT { Left = bounds.Left, Top = bounds.Top, Right = bounds.Right, Bottom = bounds.Bottom };
+        }
+        return new TaskbarAnchorInfo(edge, rect, screen);
+    }
+
+    [StructLayout(LayoutKind.Sequential)] private struct MonitorInfo { public int cbSize; public Native.RECT rcMonitor; public Native.RECT rcWork; public uint dwFlags; }
+    [DllImport("user32.dll")] private static extern bool GetMonitorInfo(nint monitor, ref MonitorInfo info);
+
+    /// <summary>Positions the overlay on the taskbar based on taskbar edge and Windows 11 alignment.</summary>
+    public static void PositionOverlayOnTaskbar(nint window, double width, double height)
+    {
+        var taskbar = TaskbarAnchor();
+        var monitor = Native.MonitorFromPoint(new Native.POINT { X = taskbar.Rect.Left + 2, Y = taskbar.Rect.Top + 2 }, 2);
+        if (Native.GetDpiForMonitor(monitor, 0, out var dpi, out _) != 0) dpi = 96;
+        var scale = dpi / 96.0;
+        var taskW = Math.Max(1, taskbar.Rect.Right - taskbar.Rect.Left);
+        var taskH = Math.Max(1, taskbar.Rect.Bottom - taskbar.Rect.Top);
+        var pixelWidth = Math.Min(taskW, (int)Math.Ceiling(width * scale));
+        var pixelHeight = Math.Min(taskH, (int)Math.Ceiling(height * scale));
+        var pad = (int)Math.Round(12 * scale);
+
+        // TaskbarAl: 0 = left-aligned, 1 = centered (Windows 11 default)
+        var centered = TaskbarIsCentered();
+        int x;
+        int y;
+        if (taskbar.Edge is TaskbarEdge.Left or TaskbarEdge.Right)
+        {
+            // Vertical taskbar: exact geometric middle.
+            x = taskbar.Rect.Left + Math.Max(0, (taskW - pixelWidth) / 2);
+            y = taskbar.Rect.Top + Math.Max(0, (taskH - pixelHeight) / 2);
+        }
+        else if (!centered)
+        {
+            // Left-aligned horizontal taskbar: exact geometric middle horizontally.
+            x = taskbar.Rect.Left + Math.Max(0, (taskW - pixelWidth) / 2);
+            y = taskbar.Rect.Top + Math.Max(0, (taskH - pixelHeight) / 2);
+        }
+        else
+        {
+            // Centered horizontal taskbar (Win11): place on free left side, away from centered icons and right tray.
+            var leftOffset = (int)Math.Round(140 * scale); // clear left edge/weather widget
+            x = taskbar.Rect.Left + leftOffset;
+            y = taskbar.Rect.Top + Math.Max(0, (taskH - pixelHeight) / 2);
+        }
+        x = Math.Clamp(x, taskbar.Screen.Left + pad, Math.Max(taskbar.Screen.Left + pad, taskbar.Screen.Right - pixelWidth - pad));
+        y = Math.Clamp(y, taskbar.Screen.Top, Math.Max(taskbar.Screen.Top, taskbar.Screen.Bottom - pixelHeight));
+        Native.SetWindowPos(window, new nint(-1) /*HWND_TOPMOST*/, x, y, pixelWidth, pixelHeight, 0x0010 | 0x0040);
+    }
+
+    private static bool TaskbarIsCentered()
+    {
+        try
+        {
+            using var key = Microsoft.Win32.Registry.CurrentUser.OpenSubKey(@"Software\Microsoft\Windows\CurrentVersion\Explorer\Advanced");
+            var value = key?.GetValue("TaskbarAl");
+            if (value is int i) return i == 1;
+            if (value is byte b) return b == 1;
+        }
+        catch { }
+        return true; // Windows 11 default
     }
 
     public static void PositionOverlay(nint window,double width,double height,int? savedX,int? savedY)

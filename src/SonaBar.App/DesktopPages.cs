@@ -6,7 +6,11 @@ namespace SonaBar.App;
 public sealed partial class MainWindow
 {
     private readonly Dictionary<string,Button> railButtons=new();
+    private readonly Dictionary<string,bool> settingsGroupExpanded=new(StringComparer.Ordinal);
+    private string settingsSearchText="";
+    private string? settingsSearchTargetKey;
     private TextBlock? engineStatus,engineModel;
+
     private Border BuildEngineFooter()
     {
         engineStatus=Ui.Text(c.PresenceLabel,12,true);engineModel=Ui.Text(c.SpeechEngineName,12,true);
@@ -15,6 +19,7 @@ public sealed partial class MainWindow
         var footer=new Border{CornerRadius=new CornerRadius(0,0,20,20),Padding=new Thickness(20,12,20,12),Margin=new Thickness(0,0,8,8),Child=row};
         footer.SetResourceReference(Border.BackgroundProperty,"Surface");return footer;
     }
+
     private static ControlTemplate RailTemplate()
     {
         var template=new ControlTemplate(typeof(Button));
@@ -25,157 +30,277 @@ public sealed partial class MainWindow
         {var trigger=new Trigger{Property=property,Value=true};trigger.Setters.Add(new Setter(Control.BackgroundProperty,new DynamicResourceExtension("Border")));template.Triggers.Add(trigger);}
         return template;
     }
-    private static Border InsightCard(UIElement child)
-    {
-        var card=new Border{CornerRadius=new CornerRadius(12),Padding=new Thickness(16),Child=child};
-        card.SetResourceReference(Border.BackgroundProperty,"Card");return card;
-    }
 
     private UIElement BuildNavigationRail()
     {
-        var items = new StackPanel { Margin = new Thickness(8, 12, 8, 12) };
-        items.Children.Add(Ui.Logo(24));
-        foreach (var (label, key, glyph) in new[]
+        var items=new StackPanel{Margin=new Thickness(12,16,12,16)};
+        var brand=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,0,4,20)};
+        brand.Children.Add(Ui.Logo(32));
+        var wordmark=new TextBlock{Text="SonaBar",FontSize=17,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,0,0)};
+        wordmark.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
+        brand.Children.Add(wordmark);
+        items.Children.Add(brand);
+        foreach(var (label,key,path) in new[]
         {
-            ("Home", "Overview", "\uE80F"), ("Insights", "Statistics", "\uE9D9"),
-            ("Dictionary", "Custom Words", "\uE82D"), ("Snippets", "Snippets", "\uE8C8"),
-            ("Style", "Writing", "\uE70F"),
-            ("Notetaker", "Meetings", "\uE716"), ("Settings", "General", "\uE713")
+            ("Diktat","DictationHome",Ui.MicSvgIcon),
+            ("Dateien","Files",Ui.FilesSvgIcon),
+            ("Verlauf","History",Ui.HistorySvgIcon),
+            ("Insights","Insights",Ui.BarChartSvgIcon),
+            ("Einstellungen","Settings",Ui.SettingsSvgIcon)
         })
         {
-            var button = Ui.Button("", () => Navigate(key));
-            button.Content = Ui.Icon(key switch
+            var button=Ui.Button("",()=>Navigate(key));
+            button.Content=new StackPanel
             {
-                "Overview"=>"M3,10L12,3L21,10V21H15V14H9V21H3Z",
-                "Statistics"=>"M4,20V13M10,20V5M16,20V9M22,20V2",
-                "Custom Words"=>"M3,4L12,6L21,4V20L12,22L3,20ZM12,6V22",
-                "Snippets"=>"M8,3H21V16H8ZM3,8V21H16",
-                "Writing"=>"M4,20L5,14L16,3L21,8L10,19ZM13,6L18,11",
-                "Files"=>"M5,2H14L20,8V22H5ZM14,2V8H20",
-                "Meetings"=>"M8,3A3,3 0 1 0 8,9A3,3 0 1 0 8,3M2,21V17Q2,12 8,12Q14,12 14,17V21M16,5Q22,5 22,10M17,13Q22,13 22,19",
-                _=>Ui.SettingsIcon
-            },16);
-            button.Template=RailTemplate();railButtons[key]=button;button.Width = 32; button.Height = 32; button.Padding = new Thickness(0);
-            button.Margin = new Thickness(0, 8, 0, 0); button.ToolTip = label;
-            AutomationProperties.SetName(button, label);
-            items.Children.Add(button);
+                Orientation=Orientation.Horizontal,
+                VerticalAlignment=VerticalAlignment.Center,
+                Children=
+                {
+                    Ui.Icon(path,16),
+                    new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0)}
+                }
+            };
+            button.HorizontalAlignment=HorizontalAlignment.Stretch;
+            button.HorizontalContentAlignment=HorizontalAlignment.Left;
+            button.Style=(Style)FindResource("SidebarNavigationButton");
+            button.MinHeight=40;button.Height=40;button.Padding=new Thickness(12,4,12,4);button.Margin=new Thickness(0,2,0,2);button.BorderThickness=new Thickness(1);
+            button.SetResourceReference(Control.BackgroundProperty,"Sidebar");
+            button.SetResourceReference(Control.ForegroundProperty,"TextSecondary");
+            railButtons[key]=button;
+            button.ToolTip=label;
+            AutomationProperties.SetName(button,label);items.Children.Add(button);
         }
-        var rail = new Border { Child = new ScrollViewer { Content = items, VerticalScrollBarVisibility = ScrollBarVisibility.Auto }, BorderThickness = new Thickness(0) };
-        rail.SetResourceReference(Border.BackgroundProperty, "Sidebar");
-        rail.SetResourceReference(Border.BorderBrushProperty, "Border");
-        return rail;
+        var rail=new Border
+        {
+            Width=192,
+            Child=new ScrollViewer{Content=items,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled},
+            BorderThickness=new Thickness(0,0,1,0),
+            Padding=new Thickness(0)
+        };
+        rail.SetResourceReference(Border.BackgroundProperty,"Sidebar");rail.SetResourceReference(Border.BorderBrushProperty,"Line");return rail;
     }
 
-    private static readonly (string Label,string Key)[] SettingsDestinations=
+    private sealed record SettingsSearchResult(string Label,string Group,string Key,string Match)
+    {
+        public string Description=>$"{Group} - Matching setting: {Match}";
+        public string AutomationName=>$"{Label} - {Description}";
+    }
+
+    private static readonly (string Group,string Label,string Key,string SearchTerms)[] SettingsDestinations=
     [
-        ("General","General"),("SonaBar Mini","Mini"),("Vibe Coding","Vibe Coding"),("MCP","MCP"),("Connectors","Connectors"),("Update Center","Updates"),("Dictation","Dictation"),("Audio & feedback","Audio"),("Shortcuts","Shortcuts"),
-        ("Speech & writing models","Models"),("Languages","Languages"),("Applications","Applications"),
-        ("Privacy & history","Privacy"),("Performance","Advanced"),("Diagnostics","Debug"),
-        ("File transcription","Files"),("Saved history","History"),("About","About"),("Help","Help")
+        ("Preferences","General","General","preferences;appearance;theme;light mode;dark mode;startup;launch;shortcuts"),
+        ("Dictation","Dictation & writing","Dictation","dictation;language;punctuation;formatting;transcription;recognition;voice"),
+        ("Dictation","Writing tools","Writing","writing;cleanup;filler words;capitalization;spoken commands;editing"),
+        ("Dictation","Models","Models","speech model;writing assistant;local model;download;engine"),
+        ("Dictation","Languages","Languages","speech language;recognition language;multilingual"),
+        ("Dictation","Audio & feedback","Audio","microphone;audio input;device;feedback sounds;volume;ducking"),
+        ("Dictation","Shortcuts","Shortcuts","hotkey;keyboard shortcut;toggle dictation;push to talk;edit selected text"),
+        ("Personalization","Custom words","Custom Words","custom words;vocabulary;pronunciation;corrections"),
+        ("Personalization","Snippets","Snippets","text snippets;trigger;expansion;insert text"),
+        ("Personalization","Applications","Applications","application profile;app-aware;insertion;enter key"),
+        ("Personalization","Privacy","Privacy","transcription history;store history;retention;privacy;local data"),
+        ("System","Performance","Advanced","performance;cpu;gpu;workers;memory;processing"),
+        ("System","Diagnostics","Debug","diagnostics;debug;logging;latency"),
+        ("System","Updates","Updates","updates;update feed;release;automatic updates"),
+        ("About","About","About","version;license;publisher;sonabar"),
+        ("About","Help","Help","help;getting started;troubleshooting;keyboard")
     ];
-    private static bool InSettingsWorkspace(string page) => SettingsDestinations.Any(x=>x.Key==page);
+    private static bool InSettingsWorkspace(string page)=>SettingsDestinations.Any(x=>x.Key==page);
+
     private UIElement SettingsWorkspace(string selected,UIElement content)
     {
-        var grid=new Grid();grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(176)});grid.ColumnDefinitions.Add(new ColumnDefinition());
+        var root=new Grid();
+        root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        root.RowDefinitions.Add(new RowDefinition());
+        var searchPanel=new StackPanel{Margin=new Thickness(0,0,0,16)};
+        var searchLabel=Ui.Text("Search settings",12,true);
+        searchLabel.Margin=new Thickness(0,0,0,8);
+        var searchBox=Ui.Input(settingsSearchText);
+        searchBox.ToolTip="Search by category or setting name";
+        AutomationProperties.SetName(searchBox,"Search settings");
+        var searchResults=new ListBox{MaxHeight=176,Margin=new Thickness(0,8,0,0),Visibility=Visibility.Collapsed};
+        AutomationProperties.SetName(searchResults,"Matching settings");
+        var resultTemplate=new DataTemplate(typeof(SettingsSearchResult));
+        var resultStack=new FrameworkElementFactory(typeof(StackPanel));
+        resultStack.SetBinding(AutomationProperties.NameProperty,new System.Windows.Data.Binding(nameof(SettingsSearchResult.AutomationName)));
+        var resultLabel=new FrameworkElementFactory(typeof(TextBlock));
+        resultLabel.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(SettingsSearchResult.Label)));
+        resultLabel.SetValue(TextBlock.FontWeightProperty,FontWeights.SemiBold);
+        var resultDescription=new FrameworkElementFactory(typeof(TextBlock));
+        resultDescription.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(SettingsSearchResult.Description)));
+        resultDescription.SetValue(TextBlock.FontSizeProperty,12d);
+        resultDescription.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+        resultStack.AppendChild(resultLabel);
+        resultStack.AppendChild(resultDescription);
+        resultTemplate.VisualTree=resultStack;
+        searchResults.ItemTemplate=resultTemplate;
+        var noMatches=Ui.Text("No matching settings found.",12);
+        noMatches.Margin=new Thickness(2,8,0,0);
+        noMatches.Visibility=Visibility.Collapsed;
+        searchPanel.Children.Add(searchLabel);
+        searchPanel.Children.Add(searchBox);
+        searchPanel.Children.Add(searchResults);
+        searchPanel.Children.Add(noMatches);
+        root.Children.Add(searchPanel);
+
+        var grid=new Grid();
+        grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        grid.RowDefinitions.Add(new RowDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(176)});
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
         var navigation=new StackPanel{Margin=new Thickness(0,0,16,0)};
-        foreach(var destination in SettingsDestinations)
+        foreach(var group in SettingsDestinations.GroupBy(x=>x.Group))
         {
-            var button=Ui.Button(destination.Label,()=>Navigate(destination.Key));
-            button.Template=RailTemplate();button.HorizontalAlignment=HorizontalAlignment.Stretch;button.Height=32;
-            button.Margin=new Thickness(0,2,0,2);button.FontSize=12;button.ToolTip=destination.Label;
-            button.SetResourceReference(Control.BackgroundProperty,destination.Key==selected?"SurfaceSelected":"Surface");
-            navigation.Children.Add(button);
+            var destinations=group.ToArray();
+            var groupItems=new StackPanel{Visibility=settingsGroupExpanded.GetValueOrDefault(group.Key,true)?Visibility.Visible:Visibility.Collapsed};
+            var chevron=new System.Windows.Shapes.Path
+            {
+                Width=8,
+                Height=8,
+                StrokeThickness=1.5,
+                Data=Geometry.Parse(groupItems.Visibility==Visibility.Visible?"M1,3 L4,6 L7,3":"M3,1 L6,4 L3,7"),
+                VerticalAlignment=VerticalAlignment.Center
+            };
+            chevron.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"TextSecondary");
+            var groupTitle=Ui.Text(group.Key,12,true);
+            groupTitle.FontWeight=FontWeights.SemiBold;
+            var groupHeaderContent=new Grid();
+            groupHeaderContent.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(16)});
+            groupHeaderContent.ColumnDefinitions.Add(new ColumnDefinition());
+            groupHeaderContent.Children.Add(chevron);
+            Grid.SetColumn(groupTitle,1);
+            groupHeaderContent.Children.Add(groupTitle);
+            var groupHeader=new Button();
+            groupHeader.Click+=(_,_) =>
+            {
+                var expanded=groupItems.Visibility!=Visibility.Visible;
+                settingsGroupExpanded[group.Key]=expanded;
+                groupItems.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;
+                chevron.Data=Geometry.Parse(expanded?"M1,3 L4,6 L7,3":"M3,1 L6,4 L3,7");
+                AutomationProperties.SetHelpText(groupHeader,expanded?"Collapse category":"Expand category");
+            };
+            groupHeader.Content=groupHeaderContent;
+            groupHeader.Style=(Style)FindResource("SidebarNavigationButton");
+            groupHeader.HorizontalAlignment=HorizontalAlignment.Stretch;
+            groupHeader.HorizontalContentAlignment=HorizontalAlignment.Left;
+            groupHeader.Height=32;
+            groupHeader.Padding=new Thickness(12,4,8,4);
+            groupHeader.Margin=new Thickness(0,8,0,2);
+            AutomationProperties.SetName(groupHeader,$"{group.Key} settings category");
+            AutomationProperties.SetHelpText(groupHeader,groupItems.Visibility==Visibility.Visible?"Collapse category":"Expand category");
+            navigation.Children.Add(groupHeader);
+            foreach(var destination in destinations)
+            {
+                var button=Ui.Button(destination.Label,()=>
+                {
+                    settingsSearchTargetKey=null;
+                    Navigate(destination.Key);
+                });
+                button.Style=(Style)FindResource("SidebarNavigationButton");
+                button.HorizontalAlignment=HorizontalAlignment.Stretch;
+                button.Height=36;
+                button.Margin=new Thickness(0,2,0,2);
+                button.FontSize=12;
+                button.HorizontalContentAlignment=HorizontalAlignment.Left;
+                button.Padding=new Thickness(12,4,12,4);
+                button.ToolTip=destination.Label;
+                button.SetResourceReference(Control.BackgroundProperty,destination.Key==selected?"SurfaceSelected":"Surface");
+                button.SetResourceReference(Control.ForegroundProperty,destination.Key==selected?"TextPrimary":"TextSecondary");
+                if(destination.Key==selected)button.SetResourceReference(Control.BorderBrushProperty,"Accent");
+                groupItems.Children.Add(button);
+            }
+            navigation.Children.Add(groupItems);
         }
         var navScroll=new ScrollViewer{Content=navigation,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
-        var bodyScroll=new ScrollViewer{Content=content,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,8,12)};
-        System.Windows.Automation.AutomationProperties.SetName(navScroll,"Settings categories");System.Windows.Automation.AutomationProperties.SetName(bodyScroll,"Settings content");
-        grid.Children.Add(navScroll);Grid.SetColumn(bodyScroll,1);grid.Children.Add(bodyScroll);return grid;
-    }
-
-    private HistoryEntry? deletedHistoryUndo;
-    private UIElement MiniWorkspace()=>Ui.Stack(
-        Ui.Card(Ui.Text("Always within reach",20),Ui.Text("A quiet companion for dictation. Hover over the idle capsule to reveal controls; recording stays in the window you were using.",13,true),
-            Ui.SettingRow("Show Mini while idle","Off by default. Uses static dots and no microphone capture or continuous animation.",Ui.Check("",c.Settings.ShowMiniWhenIdle,value=>{c.Settings.ShowMiniWhenIdle=value;c.SaveDesktopPreferences();})),
-            Ui.SettingRow("Automatically hide Mini","Hide after eight seconds away from its controls. Show it again from the tray.",Ui.Check("",c.Settings.AutoHideMini,value=>{c.Settings.AutoHideMini=value;c.SaveDesktopPreferences();})),
-            Ui.Row(Ui.Button("Show Mini",c.ShowMini),Ui.Button("Reset position",()=>{c.Settings.OverlayPixelLeft=null;c.Settings.OverlayPixelTop=null;c.SaveDesktopPreferences();c.ShowMini();}))),
-        Ui.Card(CalendarView.Upcoming(c,()=>Navigate("Meetings"),()=>Navigate("Connectors"))),
-        Ui.Card(Ui.Text("Your dictation setup",18),Ui.Text(c.Settings.PlainHotkey+" · "+c.SpeechModelName,14),Ui.Text(c.PresenceLabel,13,true),Ui.Row(Ui.Button("Microphone",()=>Navigate("Audio")),Ui.Button("Shortcuts",()=>Navigate("Shortcuts")))));
-
-    private UIElement DesktopHome()
-    {
-        var snapshot=c.History.Insights();var totals=snapshot.Lifetime.Where(x=>InsightsMetrics.IsDictation(x.Application)).ToArray();
-        var daily=snapshot.Daily.Where(x=>InsightsMetrics.IsDictation(x.Application)).ToArray();var today=DateOnly.FromDateTime(DateTime.Today);
-        var words=totals.Sum(x=>x.Words);var seconds=totals.Sum(x=>x.RecordingSeconds);var count=totals.Sum(x=>x.Dictations);
-        var streak=InsightsMetrics.Streaks(daily.Where(x=>x.Dictations>0).Select(x=>x.Day),today).Current;
-        var savings=TimeSavings.Calculate(snapshot.Savings,SavingsRange.For("All time",today),c.Settings.TypingWordsPerMinute);
-        var columns=new Grid{MaxWidth=1040,HorizontalAlignment=HorizontalAlignment.Stretch};columns.ColumnDefinitions.Add(new ColumnDefinition());columns.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(236)});columns.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});columns.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        var main=new StackPanel{Margin=new Thickness(0,0,24,0)};
-        main.Children.Add(Ui.Text(DateTime.Now.Hour<12?"Good morning.":DateTime.Now.Hour<18?"Good afternoon.":"Good evening.",24));
-        var keycap=new Border{CornerRadius=new CornerRadius(6),Padding=new Thickness(10,6,10,6),HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,8,0,16),Child=Ui.Text(c.Settings.PlainHotkey.ToString(),13)};
-        keycap.SetResourceReference(Border.BackgroundProperty,"Card");main.Children.Add(keycap);
-        main.Children.Add(Ui.Text(daily.Where(x=>x.Day==today).Sum(x=>x.Dictations).ToString("N0")+" dictations today",13,true));
-        var start=Ui.Button("Start dictation",DictationAction);var startStyle=new Style(typeof(Button),(Style)FindResource(typeof(Button)));var pausedTrigger=new DataTrigger{Binding=new System.Windows.Data.Binding(nameof(AppController.Paused)),Value=true};pausedTrigger.Setters.Add(new Setter(IsEnabledProperty,false));startStyle.Triggers.Add(pausedTrigger);start.Style=startStyle;
-        main.Children.Add(Ui.Row(start,Ui.Button("Open Notetaker",()=>Navigate("Meetings"))));
-        var search=new TextBox{Height=32,MinHeight=32,Width=280,MaxWidth=320,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(0,6,0,12),ToolTip="Search retained dictations"};
-        AutomationProperties.SetName(search,"Search dictation history");search.Visibility=c.Settings.StoreHistory?Visibility.Visible:Visibility.Collapsed;
-        var history=new StackPanel();var undo=Ui.Button("Undo delete",()=>{if(c.Settings.StoreHistory&&deletedHistoryUndo is {} entry&&c.History.RestoreRetainedEntry(entry)){deletedHistoryUndo=null;Navigate("Overview");}});undo.IsEnabled=c.Settings.StoreHistory&&deletedHistoryUndo is not null;undo.Visibility=undo.IsEnabled?Visibility.Visible:Visibility.Collapsed;
-        void Export(string text){var dialog=new Microsoft.Win32.SaveFileDialog{Filter="Text file|*.txt|Markdown|*.md",FileName="SonaBar-dictation.txt"};if(dialog.ShowDialog(this)==true)File.WriteAllText(dialog.FileName,text);}
-        void Refresh()
+        var bodyHost=new Grid{HorizontalAlignment=HorizontalAlignment.Stretch};
+        bodyHost.Children.Add(content);
+        var bodyScroll=new ScrollViewer{Content=bodyHost,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,HorizontalContentAlignment=HorizontalAlignment.Stretch,Padding=new Thickness(0,0,8,12)};
+        var compactChoice=Ui.Choice(SettingsDestinations.Select(x=>x.Label),SettingsDestinations.First(x=>x.Key==selected).Label,label=>
         {
-            history.Children.Clear();
-            if(!c.Settings.StoreHistory)
+            var destination=SettingsDestinations.First(x=>x.Label==label);
+            if(destination.Key!=selected)
             {
-                history.Children.Add(InsightCard(Ui.Stack(Ui.Text("Your words can stay transient.",18),Ui.Text("Transcript history is off. Usage counts are saved without retaining your dictated text. Previously saved text stays private until you open Saved history.",13,true),Ui.Button("Enable history…",()=>{if(Confirm("Save future dictation transcripts locally on this PC?")){c.Settings.StoreHistory=true;c.SaveDesktopPreferences();Navigate("Overview");}}))));return;
+                settingsSearchTargetKey=null;
+                Navigate(destination.Key);
             }
-            var entries=c.History.Search(search.Text).Where(x=>InsightsMetrics.IsDictation(x.Application)).OrderByDescending(x=>x.Timestamp).ThenByDescending(x=>x.Id).Take(100).ToArray();
-            if(entries.Length==0)history.Children.Add(InsightCard(Ui.Stack(Ui.Text(search.Text.Length>0?"No matching dictations":"Ready for your first saved dictation",18),Ui.Text("Use your shortcut in a text field. Your retained dictations will appear here.",13,true))));
-            foreach(var group in entries.GroupBy(x=>x.Timestamp.LocalDateTime.Date))
-            {
-                var label=Ui.Text(group.Key==DateTime.Today?"Today":group.Key.ToString("dddd, d MMMM"),13,true);label.Margin=new Thickness(0,16,0,8);history.Children.Add(label);
-                foreach(var entry in group)
-                {
-                    var text=string.IsNullOrEmpty(entry.Enhanced)?entry.Original:entry.Enhanced;
-                    void Delete(){if(Confirm("Delete this saved dictation? Undo is available in this session.")){c.History.Delete(entry.Id);deletedHistoryUndo=entry;undo.IsEnabled=true;undo.Visibility=Visibility.Visible;Refresh();}}
-                    void Edit()
-                    {
-                        var dialog=new ThemedWindow{Owner=this,Title="Edit saved dictation",Width=620,Height=420,MinWidth=420,MinHeight=300,WindowStartupLocation=WindowStartupLocation.CenterOwner};
-                        var editor=Ui.Input(text,true);editor.AcceptsReturn=true;editor.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
-                        var layout=new DockPanel{Margin=new Thickness(24)};var buttons=Ui.Row(Ui.Button("Save",()=>{c.History.UpdateRetainedText(entry.Id,editor.Text);dialog.Close();Refresh();}),Ui.Button("Cancel",dialog.Close));DockPanel.SetDock(buttons,Dock.Bottom);layout.Children.Add(buttons);layout.Children.Add(editor);dialog.Content=layout;dialog.ShowDialog();
-                    }
-                    var menu=new ContextMenu();void Action(string title,Action action){var item=new MenuItem{Header=title};item.Click+=(_,_)=>action();menu.Items.Add(item);}
-                    Action("Copy",()=>c.Clipboard.SetText(text));Action("Edit…",Edit);Action("Export…",()=>Export(text));menu.Items.Add(new Separator());Action("Delete",Delete);
-                    Button? more=null;more=Ui.Button("More",()=>{menu.PlacementTarget=more;menu.Placement=PlacementMode.Bottom;menu.IsOpen=true;});AutomationProperties.SetName(more,"Actions for dictation at "+entry.Timestamp.LocalDateTime.ToString("HH:mm"));
-                    var excerpt=Ui.Text(text,14);excerpt.TextWrapping=TextWrapping.Wrap;excerpt.MaxHeight=54;excerpt.LineHeight=18;excerpt.TextTrimming=TextTrimming.CharacterEllipsis;excerpt.ToolTip=text;
-                    var row=Ui.Stack(Ui.Text(entry.Timestamp.LocalDateTime.ToString("HH:mm")+" · "+ApplicationLabel(entry.Application),12,true),excerpt,Ui.Row(Ui.Button("Copy",()=>c.Clipboard.SetText(text)),more));
-                    var border=new Border{Child=row,Padding=new Thickness(0,8,0,12),BorderThickness=new Thickness(0,0,0,1),ContextMenu=menu};border.SetResourceReference(Border.BorderBrushProperty,"Line");history.Children.Add(border);
-                }
-            }
-            if(entries.Length==100)history.Children.Add(Ui.Text("Showing the latest 100 matches. Use search or Saved history for older entries.",12,true));
-        }
-        search.TextChanged+=(_,_)=>Refresh();Refresh();main.Children.Add(Ui.Row(Ui.Text("Dictation history",16),undo));if(c.Settings.StoreHistory)main.Children.Add(Ui.Text("Search saved dictations",12,true));main.Children.Add(search);main.Children.Add(history);columns.Children.Add(main);
-        var presence=Ui.Text(c.PresenceLabel,12,true);presence.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(AppController.PresenceLabel)));
-        var side=Ui.Stack(InsightCard(Ui.Stack(Ui.Text(words.ToString("N0"),24),Ui.Text("Words dictated",13,true),Ui.Text(count.ToString("N0")+" dictations",12,true))),
-            InsightCard(Ui.Stack(Ui.Text((seconds>0?words/(seconds/60):0).ToString("N0"),24),Ui.Text("Words per minute",13,true),Ui.Text(streak+" day streak",12,true))),
-            InsightCard(Ui.Stack(Ui.Text(InsightsMetrics.HasEnoughSavingsData(savings)?TimeSpan.FromSeconds(Math.Abs(savings.SavedSeconds)).TotalMinutes.ToString("N1")+" min":"Collecting data",20),Ui.Text(savings.SavedSeconds<0&&InsightsMetrics.HasEnoughSavingsData(savings)?"Estimated additional time":"Estimated time saved",13,true),Ui.Button("View Insights",()=>Navigate("Statistics")))),
-            InsightCard(Ui.Stack(Ui.Text("Your voice",16),Ui.Text(count>0?Math.Round((double)words/count)+" words per dictation":"Your profile grows with use.",13,true),Ui.Text(c.SpeechModelName,12,true),presence,Ui.Button("SonaBar Mini",()=>Navigate("Mini")))));
-        side.Children.Add(InsightCard(CalendarView.Upcoming(c,()=>Navigate("Meetings"),()=>Navigate("Connectors"))));
-        foreach(FrameworkElement card in side.Children)card.Margin=new Thickness(0,0,0,12);Grid.SetColumn(side,1);columns.Children.Add(side);
-        columns.SizeChanged+=(_,_)=>{var narrow=columns.ActualWidth<680;columns.ColumnDefinitions[1].Width=narrow?new GridLength(0):new GridLength(236);Grid.SetColumn(side,narrow?0:1);Grid.SetRow(side,narrow?1:0);main.Margin=new Thickness(0,0,narrow?0:24,narrow?16:0);};
-        return columns;
-    }
-    private static string ApplicationLabel(string executable) => executable.ToLowerInvariant() switch
-    {
-        "discordcanary.exe"=>"Discord Canary","discord.exe"=>"Discord","chrome.exe"=>"Google Chrome","notepad.exe"=>"Notepad","searchhost.exe"=>"Windows Search",
-        "chatgpt.exe"=>"ChatGPT","code.exe"=>"Visual Studio Code","msedge.exe"=>"Microsoft Edge","meeting"=>"Meetings",
-        _=>System.IO.Path.GetFileNameWithoutExtension(executable)
-    };
+        });
+        compactChoice.Margin=new Thickness(0,0,0,12);
+        compactChoice.HorizontalAlignment=HorizontalAlignment.Stretch;
+        compactChoice.Visibility=Visibility.Collapsed;
+        AutomationProperties.SetName(navScroll,"Settings categories");
+        AutomationProperties.SetName(bodyScroll,"Settings content");
+        AutomationProperties.SetName(compactChoice,"Settings category");
+        Grid.SetRowSpan(navScroll,2);
+        Grid.SetRowSpan(bodyScroll,2);
+        Grid.SetColumn(bodyScroll,1);
+        Grid.SetColumnSpan(compactChoice,2);
+        grid.Children.Add(navScroll);
+        grid.Children.Add(bodyScroll);
+        grid.Children.Add(compactChoice);
+        Grid.SetRow(grid,1);
+        root.Children.Add(grid);
 
-    private static UIElement HeatLegend()
-    {
-        var row=new StackPanel{Orientation=Orientation.Horizontal};
-        var less=SmallText("Less",11);less.Margin=new Thickness(0,0,4,0);row.Children.Add(less);
-        for(var i=0;i<5;i++){var swatch=new Border{Width=8,Height=8,CornerRadius=new CornerRadius(2),Margin=new Thickness(2,4,2,0),Opacity=.2+i*.2};swatch.SetResourceReference(Border.BackgroundProperty,"Accent");row.Children.Add(swatch);}
-        var more=SmallText("More",11);more.Margin=new Thickness(4,0,0,0);row.Children.Add(more);return row;
+        void UpdateSearchResults(bool restoreTarget)
+        {
+            var query=searchBox.Text.Trim();
+            settingsSearchText=query;
+            if(query.Length==0)
+            {
+                searchResults.ItemsSource=null;
+                searchResults.Visibility=Visibility.Collapsed;
+                noMatches.Visibility=Visibility.Collapsed;
+                return;
+            }
+
+            var queryTerms=query.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
+            var matches=SettingsDestinations
+                .Select(destination=>
+                {
+                    var terms=destination.SearchTerms.Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
+                    var searchText=$"{destination.Group} {destination.Label} {destination.Key} {destination.SearchTerms}";
+                    return new
+                    {
+                        Destination=destination,
+                        Match=terms.FirstOrDefault(term=>queryTerms.All(queryTerm=>term.Contains(queryTerm,StringComparison.OrdinalIgnoreCase)))
+                            ??(queryTerms.All(queryTerm=>destination.Label.Contains(queryTerm,StringComparison.OrdinalIgnoreCase))?destination.Label:null),
+                        Matches=queryTerms.All(queryTerm=>searchText.Contains(queryTerm,StringComparison.OrdinalIgnoreCase))
+                    };
+                })
+                .Where(result=>result.Matches)
+                .Select(result=>new SettingsSearchResult(result.Destination.Label,result.Destination.Group,result.Destination.Key,result.Match??result.Destination.Label))
+                .ToArray();
+            searchResults.ItemsSource=matches;
+            searchResults.SelectedItem=restoreTarget&&settingsSearchTargetKey is not null
+                ?matches.FirstOrDefault(result=>result.Key==settingsSearchTargetKey)
+                :null;
+            searchResults.Visibility=matches.Length>0?Visibility.Visible:Visibility.Collapsed;
+            noMatches.Visibility=matches.Length==0?Visibility.Visible:Visibility.Collapsed;
+        }
+
+        UpdateSearchResults(restoreTarget:true);
+        searchBox.TextChanged+=(_,_) =>
+        {
+            settingsSearchTargetKey=null;
+            UpdateSearchResults(restoreTarget:false);
+        };
+        searchResults.SelectionChanged+=(_,_) =>
+        {
+            if(searchResults.SelectedItem is not SettingsSearchResult result)return;
+            settingsSearchText=searchBox.Text;
+            settingsSearchTargetKey=result.Key;
+            Navigate(result.Key);
+        };
+        grid.SizeChanged+=(_,_) =>
+        {
+            var compact=grid.ActualWidth<680;
+            grid.ColumnDefinitions[0].Width=compact?new GridLength(0):new GridLength(176);
+            navScroll.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+            compactChoice.Visibility=compact?Visibility.Visible:Visibility.Collapsed;
+            Grid.SetRow(bodyScroll,compact?1:0);
+            Grid.SetRowSpan(bodyScroll,compact?1:2);
+            Grid.SetColumn(bodyScroll,compact?0:1);
+            Grid.SetColumnSpan(bodyScroll,compact?2:1);
+        };
+        return root;
     }
-    private UIElement DesktopInsights()=>BuildInsightsV3();
 }

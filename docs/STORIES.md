@@ -42,3 +42,35 @@ Stop after B. C–E remain deferred.
 - [ ] Physical German/English/mixed coding insertion, full interactive IDE handoff and mixed-DPI/high-contrast walkthrough.
 
 Stop at C checkpoint. D/E and homeserver deferred.
+
+## D1 — A clearer SonaBar workspace and restored Insights
+
+- [x] Keep Dictation, Files, History, and Settings as the visible main destinations; restore Insights and keep Meeting reversibly hidden from primary navigation.
+- [x] Keep the mascot and live waveform in a compact, readable recording overlay with clear recording/processing states and an unobtrusive live preview.
+- [x] Restore Insights using persisted aggregate data, with no fabricated history, duplicate deliveries, or inferred timing coverage.
+- [x] Keep Light and Dark themes readable and preserve the WPF framework and audio pipeline.
+- [x] Release build has zero warnings/errors; full regression suite passes 539/539; Light/Dark snapshots rendered for all pages.
+
+UX:
+- Flow: Main navigation → Insights → review totals → select 7 or 30 days for activity and speech-rate trends → adjust the disclosed typing-speed assumption on the same page.
+- Surface: a dedicated navigation page because Insights is a place people return to; a compact non-activating overlay for live recording status and controls.
+- States: meetings without notes show “No meeting notes yet” and clear creation/import actions; no saved aggregate activity is shown as empty; days without saved activity and missing time measurements are labeled as unavailable; live preview appears only while recording; errors retain their existing actionable notice.
+- Words: “Insights”, “Dictation activity”, “Estimated time saved”, “Manual typing speed”, “Live preview”, “Stop”, “Cancel”.
+- Access: named navigation and preview controls; Enter saves the typing-speed assumption; the overlay remains non-activating and existing shortcuts continue to work.
+
+## E1 — Design polish and reversible Meeting visibility
+
+- [x] Give the recording overlay a more legible mascot, consistent rounded clipping, and a compact context menu that only reuses current actions.
+- [x] Present saved dictation totals and time-savings assumptions with clearer hierarchy and a responsive 7/30-day activity chart.
+- [x] Group existing Settings categories, add live search, and provide a narrow-window category picker without removing any settings.
+- [x] Improve Dark-mode surface separation and replace mismatched Unicode control glyphs with the existing vector icon treatment.
+- [x] Hide Meeting from the main navigation without removing its route, tray entry, recovery flow, implementation, or data.
+- [x] Release build, all 539 tests, UI smoke, and Light/Dark captures passed; physical device checks remain.
+- [ ] Verify mixed-DPI/multi-monitor behavior, live microphone recording, and overlay right-click interaction on hardware.
+
+UX:
+- Flow: Right-click the overlay → see only actions available in the current state → choose an existing command; Settings → search by setting or category → select a matching result to open its page; expand or collapse categories and navigate without losing their state.
+- Surface: Native WPF context menu for existing state-specific commands; dedicated Insights page for recurring statistics; searchable grouped Settings workspace with a category picker when the nested workspace no longer fits.
+- States: Recording offers stop/cancel; processing offers cancel; idle text offers copy/undo/retry/more actions as applicable; an error offers copy details; empty Insights stays empty, missing timings remain unavailable, and small timing samples are labeled preliminary with their coverage.
+- Words: “Stop dictation”, “Cancel dictation”, “Cancel operation”, “Copy”, “Undo insertion”, “Retry text processing”, “More text actions”, “Copy error details”, “Search settings”, and “No matching settings found”.
+- Access: Existing controller actions and clipboard behavior are reused; the overlay remains non-activating; search, result rows, and collapsible category controls have automation names; every Settings destination remains selectable in both layouts.

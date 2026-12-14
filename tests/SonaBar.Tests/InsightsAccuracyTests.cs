@@ -47,12 +47,23 @@ public sealed class InsightsAccuracyTests:IDisposable
         Assert.Equal(1,data.Verified.Sum(x=>x.Improved));Assert.Equal(2,data.Verified.Sum(x=>x.ProcessingCount));Assert.Equal(2,data.Verified.Sum(x=>x.ProcessingSeconds));
         Assert.Equal(8,data.Savings.Sum(x=>x.MeasuredWords));Assert.Equal(8,data.Savings.Sum(x=>x.ElapsedSeconds));Assert.Equal(2,reopened.DailyActivity(false).Values.Sum());
     }
+    [Fact] public void DisabledTranscriptHistoryDoesNotApplyRetentionToExistingEntries()
+    {
+        var repository=new HistoryRepository(root);
+        var oldEntry=new HistoryEntry(0,DateTimeOffset.UtcNow.AddDays(-60),"retained transcript","",4,"en","notepad.exe","test");
+        repository.Add(oldEntry,true);
+
+        repository.Add(Entry("new-aggregate-only","new activity"),false,30);
+
+        Assert.Equal("retained transcript",Assert.Single(repository.Search()).Original);
+        Assert.Equal(2,repository.Statistics().Sum(row=>row.Dictations));
+    }
     [Fact] public void ExistingStatisticsSurviveAdditiveUpgradeWithoutInventedImprovementOrTimingCoverage()
     {
         var repository=new HistoryRepository(root);repository.Add(Entry("legacy") with{ElapsedSeconds=null,ProcessingSeconds=null,Enhanced="One two three four."},false);
         using(var db=new SqliteConnection(new SqliteConnectionStringBuilder{DataSource=Path.Combine(root,"sonabar.db")}.ToString()))
-        {db.Open();using var command=db.CreateCommand();command.CommandText="DROP TABLE dictation_verified_daily";command.ExecuteNonQuery();}
-        var upgraded=new HistoryRepository(root).Insights();Assert.Equal(4,upgraded.Lifetime.Sum(x=>x.Words));Assert.Equal(1,upgraded.LegacyImprovements);Assert.Empty(upgraded.Verified);Assert.Equal(0,upgraded.Savings.Sum(x=>x.MeasuredDictations));
+        {db.Open();using var command=db.CreateCommand();command.CommandText="DROP TABLE dictation_verified_daily; DROP TABLE hourly_activity";command.ExecuteNonQuery();}
+        var upgraded=new HistoryRepository(root).Insights();Assert.Equal(4,upgraded.Lifetime.Sum(x=>x.Words));Assert.Equal(1,upgraded.LegacyImprovements);Assert.Empty(upgraded.Verified);Assert.Empty(upgraded.HourlyActivity);Assert.Equal(0,upgraded.Savings.Sum(x=>x.MeasuredDictations));
     }
     [Fact] public void CategoryMappingsPersistWithoutClassifyingUnmappedBrowsers()
     {

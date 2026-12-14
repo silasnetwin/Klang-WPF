@@ -21,13 +21,9 @@ internal sealed class DesktopTrayMenu
             var item=new MenuItem{Header=label,IsEnabled=enabled,InputGestureText=shortcut??""};
             AutomationProperties.SetName(item,label);item.Click+=(_,_)=>action();menu.Items.Add(item);return item;
         }
-        var calendar=Item("Upcoming meetings",()=>c.OpenWorkspace("Mini"));calendar.ToolTip="Imported local calendar. Recording always requires explicit action and permission.";
-        foreach(var meeting in c.Calendar.Upcoming(DateTimeOffset.UtcNow))calendar.Items.Add(Command(meeting.Title+" · "+meeting.When,()=>c.OpenWorkspace("Meetings")));
-        calendar.Items.Add(Command("Calendar connections",()=>c.OpenWorkspace("Connectors")));
-        Item("Open Notetaker",()=>c.OpenWorkspace("Meetings"));
-        menu.Items.Add(new Separator());Item("Open SonaBar",show);
+        menu.Items.Add(new Separator());Item("Klang öffnen",show);
         Item(c.Machine.State==OperationState.Recording?"Finish dictation":"Start dictation",c.ToggleDictation,!c.Paused&&(!c.Busy||c.Machine.State==OperationState.Recording),c.Settings.PlainHotkey.ToString());
-        Item("Show SonaBar Mini",c.ShowMini);
+        Item("Meeting",()=>c.OpenWorkspace("Meetings"));
         Item("Paste last transcript",async()=>{try{await c.PasteLastTranscriptAsync();}catch(Exception error){c.Notify(error.Message);}},!c.Busy&&!string.IsNullOrWhiteSpace(c.LastText));
         Item("Edit selected text",c.EditSelection,!c.Busy,c.Settings.EditHotkey.ToString());
         menu.Items.Add(new Separator());
@@ -45,7 +41,7 @@ internal sealed class DesktopTrayMenu
             option.ToolTip=profile switch{DesktopProcessingProfile.Eco=>"CPU only, Quiet worker cap and post-dictation model release. Slower recognition.",DesktopProcessingProfile.Maximum=>"Up to eight Parakeet CPU workers; optional GPU writing. Does not select or download a new model.",_=>"Four Parakeet workers; CPU processing. Keeps your selected model."};profiles.Items.Add(option);
         }
         menu.Items.Add(new Separator());Item(c.Paused?"Resume SonaBar":"Pause SonaBar",()=>c.Paused=!c.Paused,!c.Busy);
-        Item("Shortcuts",()=>c.OpenWorkspace("Shortcuts"));Item("Settings",()=>c.OpenWorkspace("General"));Item("Diagnostics",()=>c.OpenWorkspace("Debug"));Item("Check for updates",checkUpdates,!c.Busy);
+        Item("Settings",()=>c.OpenWorkspace("General"));Item("Check for updates",checkUpdates,!c.Busy);
         menu.Items.Add(new Separator());Item("Exit",exit);
         return menu;
     }

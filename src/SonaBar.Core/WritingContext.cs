@@ -35,13 +35,45 @@ public static class WritingContext
 
 public static class VocabularyPrompt
 {
-    public static string Build(IEnumerable<string> words)
+    public static string Build(IEnumerable<string> words) => Build("de", words);
+
+    public static string Build(string language, IEnumerable<string> words)
     {
-        // Whisper has a bounded prompt context. Explicit user terms precede built-in names.
+        // Whisper has a bounded prompt context. Keep it compact (0 extra RAM/CPU): a small
+        // language/style hint plus the user's own words/names.
+        var result = new List<string>();
+        var length = 0;
+        void Add(string value)
+        {
+            if (string.IsNullOrWhiteSpace(value)) return;
+            var v = value.Trim();
+            if (v.Length > 160) return;
+            if (result.Contains(v, StringComparer.OrdinalIgnoreCase)) return;
+            if (length + v.Length + 1 > 480) return;
+            result.Add(v);
+            length += v.Length + 2;
+        }
+
+        var lang = (language ?? "de").Trim().ToLowerInvariant();
+        if (lang.StartsWith("de"))
+        {
+            // Compact German context: spelling, punctuation, common words/tech/slang, no heavy dictionary.
+            Add("Deutsch, korrekte Rechtschreibung und Zeichensetzung.");
+            Add("Ich du wir bitte danke kurz jetzt nicht eigentlich.");
+            Add("SonaBar WLAN E-Mail Handy Laptop PC JBL Discord Nitro OpenCode App.");
+            Add("okay cool nice Digga Digger Alter Bro chillen krass wild stabil ey.");
+        }
+        else if (lang.StartsWith("en"))
+        {
+            Add("English, correct spelling and punctuation.");
+            Add("SonaBar, email, Wi-Fi, laptop, meeting, update.");
+        }
+
+        // Explicit user terms first among custom words (names/brands), then others.
         var selected = words.Where(x => !string.IsNullOrWhiteSpace(x)).Select(x => x.Trim()).Distinct(StringComparer.OrdinalIgnoreCase)
-            .OrderBy(x => x is "SonaBar" or "SilasNet" ? 1 : 0);
-        var result = new List<string>(); var length = 0;
-        foreach (var word in selected) { if (word.Length > 120 || length + word.Length + 2 > 700) continue; result.Add(word); length += word.Length + 2; }
-        return string.Join(", ", result);
+            .OrderBy(x => x is "SonaBar" or "SilasNet" ? 0 : 1);
+        foreach (var word in selected) Add(word);
+
+        return string.Join(" ", result);
     }
 }

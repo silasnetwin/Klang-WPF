@@ -17,11 +17,10 @@ public sealed class DesktopExpansionTests:IDisposable
         Assert.Equal(profile,DesktopProcessingProfiles.Current(settings));Assert.Equal("parakeet-tdt-0.6b-v3",settings.SpeechModel);Assert.True(settings.UseCustomSpeechModel);Assert.Equal(SpeechQuality.Maximum,settings.Quality);Assert.False(settings.StoreHistory);Assert.Equal("PrivateName",Assert.Single(settings.CustomWords));Assert.True(settings.SpokenInstructions);
         if(profile==DesktopProcessingProfile.Eco){Assert.True(settings.QuietMode);Assert.Equal(ProcessingDevice.Cpu,settings.ProcessingDevice);Assert.InRange(settings.QuietParakeetThreads,1,2);}
     }
-    [Fact] public void MiniVisibilityAndAutoHidePersistWithoutEnablingHistory()
+    [Fact] public void RecordingOverlayPositionPersistsWithoutEnablingHistory()
     {
-        var store=new SettingsStore(root);var settings=new AppSettings{ShowMiniWhenIdle=true,AutoHideMini=true,StoreHistory=false,OverlayPixelLeft=-1800,OverlayPixelTop=850};store.Save(settings);var actual=store.Load();
-        Assert.True(actual.ShowMiniWhenIdle);Assert.True(actual.AutoHideMini);Assert.False(actual.StoreHistory);Assert.Equal(-1800,actual.OverlayPixelLeft);Assert.Equal(850,actual.OverlayPixelTop);
-        var defaults=new AppSettings();Assert.False(defaults.ShowMiniWhenIdle);Assert.False(defaults.AutoHideMini);
+        var store=new SettingsStore(root);var settings=new AppSettings{StoreHistory=false,OverlayPixelLeft=-1800,OverlayPixelTop=850};store.Save(settings);var actual=store.Load();
+        Assert.False(actual.StoreHistory);Assert.Equal(-1800,actual.OverlayPixelLeft);Assert.Equal(850,actual.OverlayPixelTop);
     }
     [Fact] public void EditingDeletingAndUndoingHistoryCannotReplayStatistics()
     {
@@ -30,7 +29,7 @@ public sealed class DesktopExpansionTests:IDisposable
         var original=Assert.Single(repo.Search());var before=repo.Insights();
         Assert.True(repo.UpdateRetainedText(original.Id,"Edited text."));var edited=Assert.Single(repo.Search());Assert.Equal("one two three",edited.Original);Assert.Equal("Edited text.",edited.Enhanced);
         repo.Delete(original.Id);Assert.Empty(repo.Search());Assert.True(repo.RestoreRetainedEntry(edited));Assert.False(repo.RestoreRetainedEntry(original));Assert.Equal("Edited text.",Assert.Single(repo.Search()).Enhanced);
-        var after=new HistoryRepository(root).Insights();Assert.Equal(before.Lifetime,after.Lifetime);Assert.Equal(before.Daily,after.Daily);Assert.Equal(before.Savings,after.Savings);Assert.Equal(before.Verified,after.Verified);
+        var after=new HistoryRepository(root).Insights();Assert.Equal(before.Lifetime,after.Lifetime);Assert.Equal(before.Daily,after.Daily);Assert.Equal(before.HourlyActivity,after.HourlyActivity);Assert.Equal(before.Savings,after.Savings);Assert.Equal(before.Verified,after.Verified);
         Assert.False(repo.UpdateRetainedText(999,"Missing"));Assert.Throws<ArgumentException>(()=>repo.UpdateRetainedText(original.Id,""));Assert.Throws<ArgumentException>(()=>repo.UpdateRetainedText(original.Id,new('a',50001)));Assert.Throws<ArgumentException>(()=>repo.RestoreRetainedEntry(edited with{Id=0}));
     }
     [Theory]
