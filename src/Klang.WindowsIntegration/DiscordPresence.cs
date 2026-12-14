@@ -24,7 +24,7 @@ public sealed record DiscordActivity(
 /// </summary>
 public sealed class DiscordPresence : IDisposable
 {
-    public const string DiscordApplicationId = "1502095434900574291";
+    public const string DiscordApplicationId = "1582095434900574291";
     private const int MaxFrameBytes = 1024 * 1024;
     private static readonly TimeSpan RetryDelay = TimeSpan.FromSeconds(15);
 
