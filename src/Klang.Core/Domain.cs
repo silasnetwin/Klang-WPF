@@ -145,6 +145,8 @@ public sealed class AppSettings
     /// <summary>Optional birthday (month/day) for a small overlay easter egg. Not shown elsewhere.</summary>
     public int BirthdayMonth { get; set; }
     public int BirthdayDay { get; set; }
+    /// <summary>Seasonal pill decoration: "auto" follows the date, otherwise a preview key.</summary>
+    public string SeasonalPreview { get; set; } = "auto";
     /// <summary>Legacy preference retained for file compatibility. Model grammar is review-only.</summary>
     public bool LocalGrammarEnabled {get;set;}
     public string LocalGrammarModel {get;set;}="qwen3.5:4b";

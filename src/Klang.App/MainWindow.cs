@@ -730,7 +730,7 @@ public sealed partial class MainWindow : ThemedWindow
         IReadOnlyList<HistoryEntry> items;
         try { items = await Task.Run(()=>c.History.Search().Take(8).ToList()); } catch { return; }
         // Await may resume on a pool thread when no dispatcher context exists (tests, shutdown).
-        if(!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(()=>ApplyRecentTranscriptions(items,generation)); return; }
+        if(!Dispatcher.CheckAccess()) { _ = Dispatcher.BeginInvoke(()=>ApplyRecentTranscriptions(items,generation)); return; }
         ApplyRecentTranscriptions(items,generation);
     }
     private void ApplyRecentTranscriptions(IReadOnlyList<HistoryEntry> items,int generation)
@@ -778,6 +778,14 @@ public sealed partial class MainWindow : ThemedWindow
         birthdayRow.Children.Add(dayBox);
         birthdayRow.Children.Add(new FrameworkElement { Width = 8 });
         birthdayRow.Children.Add(monthBox);
+        var seasonalLabels = new[]{"Automatisch (nach Datum)","Weihnachten","Silvester","Valentinstag","Ostern","Geburtstag"};
+        string SeasonalLabel(string? value) => value switch { "christmas"=>"Weihnachten", "newyear"=>"Silvester", "valentines"=>"Valentinstag", "easter"=>"Ostern", "birthday"=>"Geburtstag", _=>"Automatisch (nach Datum)" };
+        var seasonal = Ui.Choice(seasonalLabels, SeasonalLabel(c.Settings.SeasonalPreview), label =>
+        {
+            c.Settings.SeasonalPreview = label switch { "Weihnachten"=>"christmas", "Silvester"=>"newyear", "Valentinstag"=>"valentines", "Ostern"=>"easter", "Geburtstag"=>"birthday", _=>"auto" };
+            c.SaveSettings();
+            c.RefreshOverlayDecor();
+        });
 
         return Ui.Stack(Ui.CompactCard(Ui.Text("Appearance & startup",18),Ui.CompactSettingRow("Appearance","Follow Windows or choose a theme.",appearance),
             Ui.CompactSettingRow("Keep window on top","For this window session.",Ui.Check("",Topmost,x=>Topmost=x)),
@@ -787,7 +795,8 @@ public sealed partial class MainWindow : ThemedWindow
                 Ui.CompactSettingRow("Discord Rich Presence anzeigen","Teilt nur den Diktat-Status und den Modellnamen mit Discord. Niemals Transkripte, Wörter oder Ziel-Apps.",discord),
                 discordStatus),
             Ui.CompactCard(Ui.Text("Persönliche Extras",18),
-                Ui.CompactSettingRow("Geburtstag (optional)","Nur für ein kleines Überraschungs-Icon am Taskleisten-Widget. Wird nirgends sonst angezeigt.", birthdayRow),
+                Ui.CompactSettingRow("Geburtstag (optional)","Nur für ein kleines Überraschungs-Icon auf der schwebenden Pill. Wird nirgends sonst angezeigt.", birthdayRow),
+                Ui.CompactSettingRow("Saison-Deko (Vorschau)","Zum Testen der fünf saisonalen Pill-Icons. Automatisch folgt dem Datum.", seasonal),
                 Ui.Row(Ui.Button("Intro erneut starten",()=>{ c.Settings.Onboarded=false; welcomeStep=0; Navigate("Welcome"); }))));
     }
     private List<LanguageChoice> LanguageChoices()

@@ -209,6 +209,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     }
     /// <summary>Re-applies the Discord Rich Presence after the user changes its settings.</summary>
     public void ApplyDiscordPresence() => ApplyDiscordPresence(Machine.State);
+    /// <summary>Re-renders the seasonal pill decoration after a preview or birthday change.</summary>
+    public void RefreshOverlayDecor() => overlay?.RefreshSeasonalDecor();
     /// <summary>Connection state shown next to the Discord settings.</summary>
     public string DiscordStatus => discordPresence?.Status ?? "Rich Presence nicht verfügbar";
     private void ApplyDiscordPresence(OperationState state)

@@ -3,6 +3,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Media.Animation;
+using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Klang.WindowsIntegration;
 namespace Klang.App;
@@ -32,7 +33,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly DispatcherTimer timer;
     private readonly DispatcherTimer dismiss;
     private readonly DispatcherTimer anchorTimer;
-    private readonly ContentControl decorHost=new(){IsHitTestVisible=false,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,-6,0,0)};
+    private readonly ContentControl decorHost=new(){IsHitTestVisible=false,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,-8,0,0)};
     private string decorKey="";
     private string lastTimerText="";
     private DateTime lastToggle=DateTime.MinValue;
@@ -466,147 +467,35 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     private static FrameworkElement? CreateSeasonalDecor(AppController controller)
     {
-        var today = DateTime.Now;
-        var isBirthday = controller.Settings.BirthdayMonth >= 1 && controller.Settings.BirthdayMonth <= 12
-            && controller.Settings.BirthdayDay >= 1 && controller.Settings.BirthdayDay <= 31
-            && today.Month == controller.Settings.BirthdayMonth && today.Day == controller.Settings.BirthdayDay;
-        if (isBirthday) return BirthdayCake();
-        if (today.Month == 12) return SantaHat();
-        if (IsEasterSeason(today)) return BunnyEars();
-        return null;
-    }
-
-    private static bool IsEasterSeason(DateTime date)
-    {
-        // Show around Easter (March/April) including a small window around Easter Sunday.
-        if (date.Month is < 3 or > 4) return false;
-        var easter = EasterSunday(date.Year);
-        return date.Date >= easter.AddDays(-10).Date && date.Date <= easter.AddDays(7).Date;
-    }
-
-    private static DateTime EasterSunday(int year)
-    {
-        // Anonymous Gregorian algorithm
-        int a = year % 19;
-        int b = year / 100;
-        int c = year % 100;
-        int d = b / 4;
-        int e = b % 4;
-        int f = (b + 8) / 25;
-        int g = (b - f + 1) / 3;
-        int h = (19 * a + b - d - g + 15) % 30;
-        int i = c / 4;
-        int k = c % 4;
-        int l = (32 + 2 * e + 2 * i - h - k) % 7;
-        int m = (a + 11 * h + 22 * l) / 451;
-        int month = (h + l - 7 * m + 114) / 31;
-        int day = ((h + l - 7 * m + 114) % 31) + 1;
-        return new DateTime(year, month, day);
-    }
-
-    private static FrameworkElement SantaHat()
-    {
-        var canvas = new Canvas { Width = 34, Height = 26, IsHitTestVisible = false };
-        // soft red hat body
-        var body = new System.Windows.Shapes.Path
+        var settings = controller.Settings;
+        var value = SeasonalCalendar.EventFor(DateTime.Now, settings.BirthdayMonth, settings.BirthdayDay, settings.SeasonalPreview);
+        return value switch
         {
-            Data = Geometry.Parse("M3,22 C8,10 16,4 24,6 C28,7 30,10 31,14 C25,13 16,15 8,22 Z"),
-            Fill = new LinearGradientBrush(Color.FromRgb(0xE8,0x3A,0x3A), Color.FromRgb(0xB8,0x1E,0x2A), 45),
-            Stroke = new SolidColorBrush(Color.FromArgb(0x55,0xFF,0xFF,0xFF)),
-            StrokeThickness = 0.6
+            SeasonalEvent.Birthday => SeasonalImage("birthday-cake.png", 26),
+            SeasonalEvent.NewYear => SeasonalImage("new-year-hat.png", 24),
+            SeasonalEvent.Christmas => SeasonalImage("santa-hat.png", 22),
+            SeasonalEvent.Valentines => SeasonalImage("valentines-heart.png", 23),
+            SeasonalEvent.Easter => SeasonalImage("easter-ears.png", 22),
+            _ => null
         };
-        // white brim
-        var brim = new System.Windows.Shapes.Path
-        {
-            Data = Geometry.Parse("M2,20 C6,17 16,14 30,15 C32,15 33,17 32,19 C30,22 20,24 9,24 C4,24 1,22 2,20 Z"),
-            Fill = new SolidColorBrush(Color.FromRgb(0xF7,0xF7,0xFA)),
-            Stroke = new SolidColorBrush(Color.FromArgb(0x55,0xD0,0xD6,0xDE)),
-            StrokeThickness = 0.6
-        };
-        // pompom
-        var pom = new System.Windows.Shapes.Ellipse
-        {
-            Width = 7, Height = 7,
-            Fill = new SolidColorBrush(Color.FromRgb(0xFF,0xFA,0xFA)),
-            Stroke = new SolidColorBrush(Color.FromArgb(0x66,0xD8,0xDE,0xE8)),
-            StrokeThickness = 0.6
-        };
-        Canvas.SetLeft(pom, 24); Canvas.SetTop(pom, 3);
-        canvas.Children.Add(body);
-        canvas.Children.Add(brim);
-        canvas.Children.Add(pom);
-        var g = new TransformGroup();
-        g.Children.Add(new ScaleTransform(0.8, 0.8));
-        g.Children.Add(new RotateTransform(18, 20, 10));
-        canvas.RenderTransform = g;
-        canvas.Width = 28; canvas.Height = 20;
-        return new Viewbox { Child = canvas, Width = 24, Height = 18, Stretch = Stretch.Uniform };
     }
-
-    private static FrameworkElement BunnyEars()
+    /// <summary>High-resolution seasonal artwork, decoded once and scaled with high quality.</summary>
+    private static FrameworkElement SeasonalImage(string fileName, double height)
     {
-        var canvas = new Canvas { Width = 34, Height = 28, IsHitTestVisible = false };
-        Canvas MakeEar(double left, double tilt)
+        var image = new System.Windows.Controls.Image { Height = height, Stretch = Stretch.Uniform };
+        try
         {
-            var g = new Canvas { Width = 14, Height = 26 };
-            var outer = new System.Windows.Shapes.Path
-            {
-                Data = Geometry.Parse("M0,24 C0,10 2,2 7,0 C12,2 14,10 14,24 C10,26 4,26 0,24 Z"),
-                Fill = new SolidColorBrush(Color.FromRgb(0xF4,0xF0,0xEC)),
-                Stroke = new SolidColorBrush(Color.FromArgb(0x55,0xD8,0xD2,0xCC)),
-                StrokeThickness = 0.6
-            };
-            var inner = new System.Windows.Shapes.Path
-            {
-                Data = Geometry.Parse("M3,22 C3,12 5,6 7,4 C9,6 11,12 11,22 C9,23 5,23 3,22 Z"),
-                Fill = new SolidColorBrush(Color.FromRgb(0xF2,0xC9,0xD3))
-            };
-            g.Children.Add(outer);
-            g.Children.Add(inner);
-            g.RenderTransform = new RotateTransform(tilt, 7, 24);
-            Canvas.SetLeft(g, left);
-            Canvas.SetTop(g, 0);
-            return g;
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri($"pack://application:,,,/Klang.App;component/Assets/Seasonal/{fileName}", UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+            image.Source = bitmap;
         }
-        canvas.Children.Add(MakeEar(2, -8));
-        canvas.Children.Add(MakeEar(16, 10));
-        return new Viewbox { Child = canvas, Width = 22, Height = 18, Stretch = Stretch.Uniform };
-    }
-
-    private static FrameworkElement BirthdayCake()
-    {
-        var canvas = new Canvas { Width = 30, Height = 30, IsHitTestVisible = false };
-        // cake base
-        var baseRect = new System.Windows.Shapes.Path
-        {
-            Data = Geometry.Parse("M4,16 L26,16 L24,27 C24,28 22,29 15,29 C8,29 6,28 6,27 Z"),
-            Fill = new LinearGradientBrush(Color.FromRgb(0xF4,0xC7,0xA1), Color.FromRgb(0xE6,0xA9,0x7A), 90),
-            Stroke = new SolidColorBrush(Color.FromArgb(0x55,0xFF,0xFF,0xFF)), StrokeThickness = 0.6
-        };
-        // icing
-        var icing = new System.Windows.Shapes.Path
-        {
-            Data = Geometry.Parse("M4,16 C6,13 8,18 10,15 C12,12 14,18 16,15 C18,12 20,18 22,15 C24,13 25,14 26,16 L26,18 C24,20 22,17 20,19 C18,21 16,17 14,19 C12,21 10,17 8,19 C6,21 4,18 4,16 Z"),
-            Fill = new SolidColorBrush(Color.FromRgb(0xFF,0xE8,0xF0)),
-            Stroke = new SolidColorBrush(Color.FromArgb(0x44,0xFF,0xC0,0xD0)), StrokeThickness = 0.5
-        };
-        // candle
-        var candle = new System.Windows.Shapes.Rectangle { Width = 3, Height = 9, RadiusX = 1, RadiusY = 1, Fill = new SolidColorBrush(Color.FromRgb(0x7D,0xD3,0xFC)) };
-        Canvas.SetLeft(candle, 13); Canvas.SetTop(candle, 7);
-        // flame
-        var flame = new System.Windows.Shapes.Path
-        {
-            Data = Geometry.Parse("M14.5,1 C16.5,3 17,5 16.2,6.8 C15.7,8 13.3,8 12.8,6.8 C12,5 12.5,3 14.5,1 Z"),
-            Fill = new RadialGradientBrush(Color.FromRgb(0xFF,0xF6,0xA8), Color.FromRgb(0xFF,0x9A,0x3C)) { GradientOrigin = new System.Windows.Point(0.5,0.35) }
-        };
-        var glow = new System.Windows.Shapes.Ellipse { Width = 8, Height = 8, Fill = new SolidColorBrush(Color.FromArgb(0x55,0xFF,0xD0,0x60)) };
-        Canvas.SetLeft(glow, 10.5); Canvas.SetTop(glow, 1.5);
-        canvas.Children.Add(glow);
-        canvas.Children.Add(baseRect);
-        canvas.Children.Add(icing);
-        canvas.Children.Add(candle);
-        canvas.Children.Add(flame);
-        return new Viewbox { Child = canvas, Width = 18, Height = 18, Stretch = Stretch.Uniform };
+        catch { return new Grid(); }
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        return image;
     }
 
     private void TriggerBirthdayConfetti()
@@ -614,7 +503,7 @@ public sealed class RecordingOverlay : ThemedWindow
         try
         {
             var now = DateTime.Now;
-            var isBirthday = controller.Settings.BirthdayMonth == now.Month && controller.Settings.BirthdayDay == now.Day && controller.Settings.BirthdayMonth > 0;
+            var isBirthday = SeasonalCalendar.EventFor(now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview) == SeasonalEvent.Birthday;
             if (!isBirthday) return;
             // small confetti impulse: quick colorful glow pulse
             var glow = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0xFF,0x8A,0xD8), BlurRadius = 0, ShadowDepth = 0, Opacity = 0.0 };
@@ -627,10 +516,10 @@ public sealed class RecordingOverlay : ThemedWindow
         catch { }
     }
 
-    private void RefreshSeasonalDecor()
+    internal void RefreshSeasonalDecor()
     {
         var today = DateTime.Now;
-        var key = $"{today:yyyy-MM-dd}|{controller.Settings.BirthdayMonth}|{controller.Settings.BirthdayDay}";
+        var key = $"{today:yyyy-MM-dd}|{controller.Settings.BirthdayMonth}|{controller.Settings.BirthdayDay}|{controller.Settings.SeasonalPreview}";
         if (key == decorKey) return;
         decorKey = key;
         decorHost.Content = CreateSeasonalDecor(controller);
@@ -642,8 +531,9 @@ public sealed class RecordingOverlay : ThemedWindow
         try
         {
             var now = DateTime.Now;
-            var isNewYear = (now.Month == 12 && now.Day == 31) || (now.Month == 1 && now.Day == 1);
-            var isBirthday = controller.Settings.BirthdayMonth == now.Month && controller.Settings.BirthdayDay == now.Day && controller.Settings.BirthdayMonth > 0;
+            var seasonal = SeasonalCalendar.EventFor(now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
+            var isNewYear = seasonal == SeasonalEvent.NewYear;
+            var isBirthday = seasonal == SeasonalEvent.Birthday;
             if (isNewYear && pill is not null)
             {
                 // subtle sparkle: brief glow pulse
@@ -660,7 +550,7 @@ public sealed class RecordingOverlay : ThemedWindow
                 // tiny confetti-like bounce on the cake at startup
                 var tt = new TranslateTransform(0, 0);
                 seasonalDecor.RenderTransform = tt;
-                tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -4, TimeSpan.FromMilliseconds(220)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3), EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+                tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -2, TimeSpan.FromMilliseconds(220)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3), EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
             }
         }
         catch { }
