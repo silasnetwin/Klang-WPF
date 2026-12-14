@@ -1106,7 +1106,67 @@ public sealed partial class MainWindow : ThemedWindow
     private UIElement Debug()
     {
         var timings=Ui.Check("",c.Settings.DebugLogging,x=>c.Settings.DebugLogging=x);
-        return Ui.Stack(Ui.CompactCard(Ui.Text("Diagnostics without your words",18),Ui.Text($"Klang {Brand.Version}\n{Environment.OSVersion}\n{Environment.ProcessorCount} logical processors\nSpeech: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}\nMicrophone: {c.Settings.MicrophoneId??"Windows default"}",13,true),Ui.CompactSettingRow("Record dictation timings","Write T0–T11 durations locally for this device.",timings),Ui.Row(Ui.Button("Copy diagnostics",()=>c.Clipboard.SetText($"Klang {Brand.Version}\n{Environment.OSVersion}\nCPU threads: {Environment.ProcessorCount}\nModel: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}")),Ui.Button("Open log folder",()=> {var path=Path.Combine(Brand.DataRoot,"Logs");Directory.CreateDirectory(path);Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}))),Ui.Text("Timing logs contain stage durations and delivery state, never transcripts, audio, selected text, or native exception messages.",13,true));
+
+        // Dev dashboard for the seasonal pill icons: every slider edits the selected icon.
+        var seasonalEvents=new[]{SeasonalEvent.Christmas,SeasonalEvent.NewYear,SeasonalEvent.Valentines,SeasonalEvent.Easter,SeasonalEvent.Birthday};
+        var active=SeasonalCalendar.EventFor(DateTime.Now,c.Settings.BirthdayMonth,c.Settings.BirthdayDay);
+        var current=seasonalEvents.Contains(active)?active:SeasonalEvent.Christmas;
+        var updating=false;
+        Slider size=null!, offsetX=null!, offsetY=null!;
+        var values=Ui.Text("",12,true);
+        void UpdateValues()
+        {
+            var x=offsetX.Value; var y=offsetY.Value;
+            values.Text=$"{size.Value:0} px  ·  X {(x>0?"+":"")}{x:0}  ·  Y {(y>0?"+":"")}{y:0}";
+        }
+        void Store()
+        {
+            if(updating)return;
+            c.Settings.SeasonalTuning[SeasonalAppearance.Key(current)]=new SeasonalIconTuning{Size=size.Value,OffsetX=offsetX.Value,OffsetY=offsetY.Value};
+            c.Settings.SeasonalPreview=SeasonalAppearance.Key(current);
+            c.SaveSettings();
+            c.RefreshOverlayDecor();
+            UpdateValues();
+        }
+        void Load()
+        {
+            updating=true;
+            var style=SeasonalAppearance.Effective(c.Settings,current);
+            size.Value=style.Size;offsetX.Value=style.OffsetX;offsetY.Value=style.OffsetY;
+            updating=false;
+            UpdateValues();
+        }
+        Slider MakeSlider(double min,double max)
+        {
+            var slider=new Slider{Minimum=min,Maximum=max,Width=180,TickFrequency=1,IsSnapToTickEnabled=true,IsMoveToPointEnabled=true,VerticalAlignment=VerticalAlignment.Center};
+            slider.ValueChanged+=(_,_)=>{ if(!updating)Store(); };
+            return slider;
+        }
+        var iconChoice=Ui.Choice(seasonalEvents.Select(SeasonalCalendar.Label).ToArray(),SeasonalCalendar.Label(current),label=>
+        {
+            current=seasonalEvents.First(value=>SeasonalCalendar.Label(value)==label);
+            Load();
+        });
+        size=MakeSlider(16,64);offsetX=MakeSlider(-24,24);offsetY=MakeSlider(-48,16);
+        Load();
+        var reset=Ui.Button("Auf Standard zurücksetzen",()=>
+        {
+            c.Settings.SeasonalTuning.Remove(SeasonalAppearance.Key(current));
+            c.Settings.SeasonalPreview=SeasonalAppearance.Key(current);
+            c.SaveSettings();c.RefreshOverlayDecor();Load();
+        });
+        var seasonalCard=Ui.CompactCard(Ui.Text("Saison-Icons (Dev)",18),
+            Ui.Text("Feintuning für das ausgewählte Icon. Änderungen erscheinen sofort auf der Pill.",13,true),
+            Ui.CompactSettingRow("Icon",null,iconChoice),
+            Ui.CompactSettingRow("Größe","16–64 px",size),
+            Ui.CompactSettingRow("Offset X","Positiv = nach rechts",offsetX),
+            Ui.CompactSettingRow("Offset Y","Positiv = nach unten",offsetY),
+            values,
+            Ui.Row(reset));
+
+        return Ui.Stack(Ui.CompactCard(Ui.Text("Diagnostics without your words",18),Ui.Text($"Klang {Brand.Version}\n{Environment.OSVersion}\n{Environment.ProcessorCount} logical processors\nSpeech: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}\nMicrophone: {c.Settings.MicrophoneId??"Windows default"}",13,true),Ui.CompactSettingRow("Record dictation timings","Write T0-T11 durations locally for this device.",timings),Ui.Row(Ui.Button("Copy diagnostics",()=>c.Clipboard.SetText($"Klang {Brand.Version}\n{Environment.OSVersion}\nCPU threads: {Environment.ProcessorCount}\nModel: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}")),Ui.Button("Open log folder",()=> {var path=Path.Combine(Brand.DataRoot,"Logs");Directory.CreateDirectory(path);Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}))),
+            seasonalCard,
+            Ui.Text("Timing logs contain stage durations and delivery state, never transcripts, audio, selected text, or native exception messages.",13,true));
     }
     private UIElement Help()=>Ui.Stack(Ui.Hero(Ui.Text("Start here",28),Ui.Text("Start dictating, solve delivery problems and keep your words private.",16,true)),Ui.CompactCard(Ui.Text("Quick start",20),Ui.Text("Choose a speech model in Models. Put the cursor where the text should appear, then press your dictation shortcut and speak. Press the shortcut again to stop; Klang transcribes locally and inserts the result into the window that had focus when you started. Optional feedback sounds can be previewed in Audio. Snippets turn recurring phrases into reusable text; typed expansion is opt-in on the Snippets page.",14,true),Ui.Row(Ui.Button("Choose a model",()=>Navigate("Models")),Ui.Button("Set the shortcut",()=>Navigate("Shortcuts")),Ui.Button("Test the microphone",()=>Navigate("Audio")),Ui.Button("Open snippets",()=>Navigate("Snippets")))),Ui.CompactCard(Ui.Text("If text does not arrive",20),Ui.Text("Keep the target window focused while Klang works. Some elevated applications reject input from a non-elevated app; run both at the same privilege level. For games or opaque windows, select the Compatibility insertion profile for that app. The delivery state and timing are recorded without transcript content.",14,true),Ui.Row(Ui.Button("Open applications",()=>Navigate("Applications")),Ui.Button("Open diagnostics",()=>Navigate("Debug")))),Ui.CompactCard(Ui.Text("Privacy and data",20),Ui.Text("Speech and writing run on this PC. Klang has no account, telemetry or cloud transcription. History is optional, and model downloads only start when you ask for them. The local data folder contains settings, history and logs; audio is removed after processing.",14,true),Ui.Row(Ui.Button("Privacy settings",()=>Navigate("Privacy")),Ui.Button("Open local data folder",()=>Process.Start(new ProcessStartInfo(Brand.DataRoot){UseShellExecute=true})))),Ui.CompactCard(Ui.Text("Free, without a license server",20),Ui.Text("Klang is free to use. There is no checkout, subscription, trial timer or license activation. Optional model downloads remain subject to their upstream licenses.",14,true)),Ui.CompactCard(Ui.Text("Shortcuts and diagnostics",20),Ui.Text("The active shortcut is shown in the footer and can be changed in Shortcuts. Diagnostics include the version, model, processing device, thread setting and device details, never transcripts or audio.",14,true),Ui.Row(Ui.Button("Keyboard shortcuts",()=>Navigate("Shortcuts")),Ui.Button("About Klang",()=>Navigate("About")))));
     private UIElement About()

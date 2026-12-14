@@ -147,6 +147,8 @@ public sealed class AppSettings
     public int BirthdayDay { get; set; }
     /// <summary>Seasonal pill decoration: "auto" follows the date, otherwise a preview key.</summary>
     public string SeasonalPreview { get; set; } = "auto";
+    /// <summary>Per-icon size/offset overrides from the dev dashboard.</summary>
+    public Dictionary<string, SeasonalIconTuning> SeasonalTuning { get; set; } = new();
     /// <summary>Legacy preference retained for file compatibility. Model grammar is review-only.</summary>
     public bool LocalGrammarEnabled {get;set;}
     public string LocalGrammarModel {get;set;}="qwen3.5:4b";
@@ -224,6 +226,16 @@ public sealed class AppSettings
     }
     public void Validate()
     {
+        SeasonalTuning ??= new();
+        foreach (var key in SeasonalTuning.Keys.ToArray())
+        {
+            var value = SeasonalTuning[key];
+            if (SeasonalAppearance.FromKey(key) is null || value is null) { SeasonalTuning.Remove(key); continue; }
+            value.Size = Math.Clamp(value.Size, 16, 64);
+            value.OffsetX = Math.Clamp(value.OffsetX, -64, 64);
+            value.OffsetY = Math.Clamp(value.OffsetY, -64, 64);
+        }
+
         if (Language is null||!Languages.All.ContainsKey(Language)) throw new InvalidDataException("Choose a supported language.");
         VocabularyImports??=[];
         VocabularyImports=VocabularyImports.Where(x=>x is not null&&x.AddedWords is not null&&x.HintWords is not null&&!string.IsNullOrWhiteSpace(x.Id)&&!string.IsNullOrWhiteSpace(x.PackId)).ToList();

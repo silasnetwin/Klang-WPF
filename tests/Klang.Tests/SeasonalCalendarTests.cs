@@ -57,4 +57,25 @@ public sealed class SeasonalCalendarTests
         Assert.Equal(SeasonalEvent.Valentines, SeasonalCalendar.EventFor(summer, preview: "valentines"));
         Assert.Equal(SeasonalEvent.None, SeasonalCalendar.EventFor(summer, preview: "auto"));
     }
+
+    [Fact]
+    public void DefaultIconSizesAreLargeEnough()
+    {
+        foreach (var value in new[] { SeasonalEvent.Christmas, SeasonalEvent.NewYear, SeasonalEvent.Valentines, SeasonalEvent.Easter, SeasonalEvent.Birthday })
+            Assert.InRange(SeasonalAppearance.Default(value).Size, 34, 42);
+    }
+
+    [Fact]
+    public void TuningOverridesOnlyTheSelectedIconAndResetFallsBack()
+    {
+        var settings = new AppSettings();
+        settings.SeasonalTuning["christmas"] = new SeasonalIconTuning { Size = 50, OffsetX = -5, OffsetY = -12 };
+        var christmas = SeasonalAppearance.Effective(settings, SeasonalEvent.Christmas);
+        Assert.Equal(50, christmas.Size);
+        Assert.Equal(-5, christmas.OffsetX);
+        Assert.Equal(-12, christmas.OffsetY);
+        Assert.Equal(SeasonalAppearance.Default(SeasonalEvent.Easter), SeasonalAppearance.Effective(settings, SeasonalEvent.Easter));
+        settings.SeasonalTuning.Remove("christmas");
+        Assert.Equal(SeasonalAppearance.Default(SeasonalEvent.Christmas), SeasonalAppearance.Effective(settings, SeasonalEvent.Christmas));
+    }
 }

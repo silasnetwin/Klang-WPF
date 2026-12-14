@@ -73,3 +73,57 @@ public static class SeasonalCalendar
         _ => "Keine"
     };
 }
+
+
+/// <summary>User-tuned size and offset for one seasonal icon (stored in settings).</summary>
+public sealed class SeasonalIconTuning
+{
+    public double Size { get; set; }
+    public double OffsetX { get; set; }
+    public double OffsetY { get; set; }
+}
+
+/// <summary>How one seasonal icon is drawn on the pill. Offsets are DIP, positive X = right, positive Y = down.</summary>
+public sealed record SeasonalIconStyle(double Size, double OffsetX, double OffsetY, double Rotation = 0);
+
+/// <summary>Per-icon defaults and the settings override lookup.</summary>
+public static class SeasonalAppearance
+{
+    public static SeasonalIconStyle Default(SeasonalEvent value) => value switch
+    {
+        SeasonalEvent.Christmas => new(36, 2, -30, -10),
+        SeasonalEvent.NewYear => new(40, 2, -31),
+        SeasonalEvent.Valentines => new(34, 4, -26),
+        SeasonalEvent.Easter => new(38, 2, -33),
+        SeasonalEvent.Birthday => new(38, 2, -24),
+        _ => new(0, 0, 0)
+    };
+
+    public static string Key(SeasonalEvent value) => value switch
+    {
+        SeasonalEvent.Christmas => "christmas",
+        SeasonalEvent.NewYear => "newyear",
+        SeasonalEvent.Valentines => "valentines",
+        SeasonalEvent.Easter => "easter",
+        SeasonalEvent.Birthday => "birthday",
+        _ => "none"
+    };
+
+    public static SeasonalEvent? FromKey(string? key) => key?.Trim().ToLowerInvariant() switch
+    {
+        "christmas" => SeasonalEvent.Christmas,
+        "newyear" => SeasonalEvent.NewYear,
+        "valentines" => SeasonalEvent.Valentines,
+        "easter" => SeasonalEvent.Easter,
+        "birthday" => SeasonalEvent.Birthday,
+        _ => null
+    };
+
+    public static SeasonalIconStyle Effective(AppSettings settings, SeasonalEvent value)
+    {
+        var fallback = Default(value);
+        return settings.SeasonalTuning.TryGetValue(Key(value), out var tuning)
+            ? fallback with { Size = tuning.Size, OffsetX = tuning.OffsetX, OffsetY = tuning.OffsetY }
+            : fallback;
+    }
+}

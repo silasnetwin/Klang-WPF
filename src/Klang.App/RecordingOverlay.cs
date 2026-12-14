@@ -12,7 +12,7 @@ public sealed class RecordingOverlay : ThemedWindow
 {
     // The window is a transparent safe zone around the pill. The soft shadow and the
     // seasonal hat must never touch the window edge.
-    internal const double SafeWidth=152, SafeHeight=56;
+    internal const double SafeWidth=208, SafeHeight=84;
     internal const double IdleWidth=30, IdleHeight=6;
     internal const double ActiveWidth=136, ActiveHeight=36;
     internal const double ErrorWidth=140, ErrorHeight=36;
@@ -97,7 +97,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(3),Padding=new Thickness(0),Child=compact,BorderThickness=new Thickness(1),Background=new SolidColorBrush(Color.FromRgb(0x16,0x16,0x18)),BorderBrush=new SolidColorBrush(Color.FromRgb(0x2A,0x2A,0x2E)),SnapsToDevicePixels=true,Opacity=0,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
         compact.Opacity=0;
         RenderOptions.SetEdgeMode(pill, EdgeMode.Unspecified);
-        var pillHost=new Grid{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        var pillHost=new Grid{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,10),Height=ActiveHeight};
         pillHost.Children.Add(pill);
         pillHost.Children.Add(decorHost);
         var root=new Grid{ClipToBounds=false,SnapsToDevicePixels=true};
@@ -465,24 +465,33 @@ public sealed class RecordingOverlay : ThemedWindow
         menu.Closed+=(_,_)=>{if(notice&&!controller.Busy)dismiss.Start();};
         menu.IsOpen=true;
     }
-    private static FrameworkElement? CreateSeasonalDecor(AppController controller)
+    private FrameworkElement? CreateSeasonalDecor(AppController controller)
     {
         var settings = controller.Settings;
         var value = SeasonalCalendar.EventFor(DateTime.Now, settings.BirthdayMonth, settings.BirthdayDay, settings.SeasonalPreview);
-        return value switch
+        if (value == SeasonalEvent.None) return null;
+        var style = SeasonalAppearance.Effective(settings, value);
+        decorHost.Margin = new Thickness(0, style.OffsetY, -style.OffsetX, 0);
+        return SeasonalImage(value switch
         {
-            SeasonalEvent.Birthday => SeasonalImage("birthday-cake.png", 26),
-            SeasonalEvent.NewYear => SeasonalImage("new-year-hat.png", 24),
-            SeasonalEvent.Christmas => SeasonalImage("santa-hat.png", 22),
-            SeasonalEvent.Valentines => SeasonalImage("valentines-heart.png", 23),
-            SeasonalEvent.Easter => SeasonalImage("easter-ears.png", 22),
-            _ => null
-        };
+            SeasonalEvent.Birthday => "birthday-cake.png",
+            SeasonalEvent.NewYear => "new-year-hat.png",
+            SeasonalEvent.Christmas => "santa-hat.png",
+            SeasonalEvent.Valentines => "valentines-heart.png",
+            _ => "easter-ears.png"
+        }, style);
     }
     /// <summary>High-resolution seasonal artwork, decoded once and scaled with high quality.</summary>
-    private static FrameworkElement SeasonalImage(string fileName, double height)
+    private static FrameworkElement SeasonalImage(string fileName, SeasonalIconStyle style)
     {
-        var image = new System.Windows.Controls.Image { Height = height, Stretch = Stretch.Uniform };
+        var image = new System.Windows.Controls.Image
+        {
+            Width = style.Size,
+            Height = style.Size,
+            Stretch = Stretch.Uniform,
+            RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
+            RenderTransform = new RotateTransform(style.Rotation)
+        };
         try
         {
             var bitmap = new BitmapImage();
@@ -519,7 +528,9 @@ public sealed class RecordingOverlay : ThemedWindow
     internal void RefreshSeasonalDecor()
     {
         var today = DateTime.Now;
-        var key = $"{today:yyyy-MM-dd}|{controller.Settings.BirthdayMonth}|{controller.Settings.BirthdayDay}|{controller.Settings.SeasonalPreview}";
+        var value = SeasonalCalendar.EventFor(today, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
+        var style = SeasonalAppearance.Effective(controller.Settings, value);
+        var key = $"{today:yyyy-MM-dd}|{controller.Settings.BirthdayMonth}|{controller.Settings.BirthdayDay}|{controller.Settings.SeasonalPreview}|{style.Size}|{style.OffsetX}|{style.OffsetY}";
         if (key == decorKey) return;
         decorKey = key;
         decorHost.Content = CreateSeasonalDecor(controller);
