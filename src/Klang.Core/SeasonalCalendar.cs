@@ -93,7 +93,7 @@ public static class SeasonalAppearance
     {
         SeasonalEvent.Christmas => new(42, 8, -22, -8),
         SeasonalEvent.NewYear => new(46, 8, -26, 6),
-        SeasonalEvent.Valentines => new(38, 9, -21),
+        SeasonalEvent.Valentines => new(40, 8, -16),
         SeasonalEvent.Easter => new(44, 8, -23, 4),
         SeasonalEvent.Birthday => new(42, 8, -21),
         _ => new(0, 0, 0)
