@@ -1,6 +1,6 @@
 # Insights V3 — 27 November 2026
 
-Continues `3c6901c` on `sonabar-v2`. This increment changes statistics and Insights only; speech engines, model selection, native inference and insertion strategy remain unchanged. Personal statistics are not reset or deleted.
+Continues `3c6901c` on `klang-v2`. This increment changes statistics and Insights only; speech engines, model selection, native inference and insertion strategy remain unchanged. Personal statistics are not reset or deleted.
 
 ## Backend audit and definitions
 
@@ -53,6 +53,6 @@ Evidence: `artifacts/v2/insights-controlled-qa/full-insights-v3-{Light,Dark}.png
 
 ## Build and remaining limits
 
-Updated executable: `dist/SonaBar-2-Timing/SonaBar.App.exe` (0.1.3 development identity). Existing Start menu/desktop shortcut targets remain valid. No installer/ZIP or native inference rebuild is required for this UI milestone; older packages do not contain Insights V3.
+Updated executable: `dist/Klang-2-Timing/Klang.App.exe` (0.1.3 development identity). Existing Start menu/desktop shortcut targets remain valid. No installer/ZIP or native inference rebuild is required for this UI milestone; older packages do not contain Insights V3.
 
 Historical word/latency/correction details cannot be reconstructed without retained evidence. Native icons depend on installed/running app availability and permissions. Physical multi-monitor/high-DPI behavior and fresh real microphone/cancellation/insertion tests were not performed; the core delivery/statistics contract was tested with controlled outcomes. No new speech quality, active-inference resource or installation claim follows from this checkpoint.

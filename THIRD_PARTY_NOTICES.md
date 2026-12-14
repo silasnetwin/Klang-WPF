@@ -1,8 +1,8 @@
-# SonaBar third-party notices
+# Klang third-party notices
 
-SonaBar is an independent Windows application by SilasNet and is not affiliated with any third-party dictation product. The SonaBar name, icon and interface are original assets. No third-party source code, application package or asset files are redistributed; the interface follows the compact dictation-bar category.
+Klang is an independent Windows application by SilasNet and is not affiliated with any third-party dictation product. The Klang name, icon and interface are original assets. No third-party source code, application package or asset files are redistributed; the interface follows the compact dictation-bar category.
 
-The `licenses` directory in the distribution contains upstream license texts. Native libraries remain separate and replaceable. SonaBar imposes no restriction on reverse engineering or replacing LGPL components for debugging modifications to those components.
+The `licenses` directory in the distribution contains upstream license texts. Native libraries remain separate and replaceable. Klang imposes no restriction on reverse engineering or replacing LGPL components for debugging modifications to those components.
 
 | Component | Purpose | License / source |
 |---|---|---|
@@ -34,17 +34,17 @@ The `licenses` directory in the distribution contains upstream license texts. Na
 
 ## FFmpeg source and replacement
 
-SonaBar invokes FFmpeg as a separate process. The `native` directory contains the LGPL shared build, not a GPL/nonfree build. Its DLLs can be replaced by compatible builds. The exact binary hash is pinned in `scripts/dependencies.json`. The full upstream build recipe and dependency source locations are available at https://github.com/BtbN/FFmpeg-Builds and https://github.com/BtbN/FFmpeg-Builds/tree/master/scripts.d. FFmpeg source revision: https://github.com/FFmpeg/FFmpeg/tree/330caae0c1. FFmpeg licensing documentation: https://ffmpeg.org/legal.html.
+Klang invokes FFmpeg as a separate process. The `native` directory contains the LGPL shared build, not a GPL/nonfree build. Its DLLs can be replaced by compatible builds. The exact binary hash is pinned in `scripts/dependencies.json`. The full upstream build recipe and dependency source locations are available at https://github.com/BtbN/FFmpeg-Builds and https://github.com/BtbN/FFmpeg-Builds/tree/master/scripts.d. FFmpeg source revision: https://github.com/FFmpeg/FFmpeg/tree/330caae0c1. FFmpeg licensing documentation: https://ffmpeg.org/legal.html.
 
 Before public distribution, retain the corresponding source and build recipes for this exact FFmpeg build alongside the release download, including enabled external library sources. This repository's development artifacts are unsigned; no public hosting or release publication is performed by the build script.
 
 ## Models
 
-Models are not embedded in the standard installer. Downloads use HTTPS and must match the byte size and SHA-256 digest in `src/SonaBar.Models/catalog.json`. The model manager retains no Hugging Face account credentials. Model license texts are included even when model weights are downloaded later. The Qwen3-ASR bundle includes its embedded Python runtime, but its model weights are downloaded separately and are never committed to this repository.
+Models are not embedded in the standard installer. Downloads use HTTPS and must match the byte size and SHA-256 digest in `src/Klang.Models/catalog.json`. The model manager retains no Hugging Face account credentials. Model license texts are included even when model weights are downloaded later. The Qwen3-ASR bundle includes its embedded Python runtime, but its model weights are downloaded separately and are never committed to this repository.
 
 ## Build-only dependencies
 
-xUnit.net (Apache-2.0), Microsoft.NET.Test.Sdk (MIT), and the .NET SDK are used for building/testing and are not requirements for end users. Exact restored dependencies can be audited with `dotnet list SonaBar.slnx package --include-transitive`.
+xUnit.net (Apache-2.0), Microsoft.NET.Test.Sdk (MIT), and the .NET SDK are used for building/testing and are not requirements for end users. Exact restored dependencies can be audited with `dotnet list Klang.slnx package --include-transitive`.
 
 ## Milestone E managed dependencies
 

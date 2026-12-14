@@ -1,12 +1,12 @@
 name: Feature request
-description: Suggest a capability or an improvement for SonaBar.
+description: Suggest a capability or an improvement for Klang.
 title: "[Feature] "
 labels: ["enhancement"]
 body:
   - type: markdown
     attributes:
       value: |
-        SonaBar stays local, private and quiet. Please describe the problem before the solution.
+        Klang stays local, private and quiet. Please describe the problem before the solution.
   - type: textarea
     id: problem
     attributes:
@@ -17,7 +17,7 @@ body:
   - type: textarea
     id: idea
     attributes:
-      label: What would you like SonaBar to do?
+      label: What would you like Klang to do?
     validations:
       required: true
   - type: dropdown

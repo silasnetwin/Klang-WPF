@@ -2,11 +2,11 @@
 
 ## Result and bounded scope
 
-Implemented the first desktop expansion checkpoint on `sonabar-v2`, continued from clean `7d12444`. FEATURE_PARITY.md is the full audit. **A is not declared fully complete**: physical foreground replay, tray keyboard dispatch, pointer interaction, mixed-DPI/fullscreen and sustained-use gates remain. B–E were not started. Existing Parakeet selection, deterministic self-correction, fast ordinary dictation, native speech DLLs, dictionary/settings/history and earlier statistics were preserved. No new models, account/cloud dependency, web runtime, MCP, calendar connection, public listener or remote deployment.
+Implemented the first desktop expansion checkpoint on `klang-v2`, continued from clean `7d12444`. FEATURE_PARITY.md is the full audit. **A is not declared fully complete**: physical foreground replay, tray keyboard dispatch, pointer interaction, mixed-DPI/fullscreen and sustained-use gates remain. B–E were not started. Existing Parakeet selection, deterministic self-correction, fast ordinary dictation, native speech DLLs, dictionary/settings/history and earlier statistics were preserved. No new models, account/cloud dependency, web runtime, MCP, calendar connection, public listener or remote deployment.
 
 Delivered code:
 
-- **SonaBar Mini:** existing 76×29 black capsule; optional static idle visibility and eight-second auto-hide; compact 212×40 non-activating hover toolbar; actual configured shortcut tooltips; microphone/Notetaker/dictation entry points; explicit interactive 320×300 panel above the capsule with honest no-calendar state. On-demand windows, monitor/DPI-aware clamping, no idle waveform rendering. Position reset and existing drag placement are retained.
+- **Klang Mini:** existing 76×29 black capsule; optional static idle visibility and eight-second auto-hide; compact 212×40 non-activating hover toolbar; actual configured shortcut tooltips; microphone/Notetaker/dictation entry points; explicit interactive 320×300 panel above the capsule with honest no-calendar state. On-demand windows, monitor/DPI-aware clamping, no idle waveform rendering. Position reset and existing drag placement are retained.
 - **Tray:** shared WPF light/dark menu over retained NotifyIcon dispatch, logical groups, live keyboard hints, actual microphone choices, honest language capability, processing profiles, pause/resume, settings/diagnostics/update entry points and explicit current-session replay. Separator/check/submenu styles share tokens. No placeholder connector/update implementation was added.
 - **Replay safety:** preserves clipboard, forces PressEnter=false, checks remembered HWND/PID and editable/password protections, refuses terminals/unknown multiline/control sequences, and never replays statistics. It does not load history when history is disabled. Unknown embedded input contexts still require careful real-world testing; do not claim universal integration.
 - **Home:** centered responsive two columns, greeting/keycap/today counts, real word/WPM/streak/savings/voice summaries, private history-off state, retained date grouping/search/copy/edit/export/delete/context actions and one session undo. Original ASR text and usage aggregates are preserved on edits/restore. Latest 100 matches are rendered; broader pagination remains open. Privacy clear/disable invalidates the undo buffer. Start disables while paused and status changes immediately.
@@ -53,20 +53,20 @@ REA's shipped-bundle scan derived .NET metadata with explicitly partial coverage
 
 ## Build and launch
 
-`dotnet test SonaBar.slnx -c Release`
+`dotnet test Klang.slnx -c Release`
 
-`dotnet publish src/SonaBar.App -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:DefineConstants=SONABAR_DEVELOPMENT -o <isolated-output>`
+`dotnet publish src/Klang.App -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:DefineConstants=KLANG_DEVELOPMENT -o <isolated-output>`
 
-Reuse the existing paired native runtime files and notices; copy verified managed outputs only while the development app is stopped/idle. No native source/model change was made here. The updated self-contained development directory is **dist/SonaBar-2-Timing**, with executable **SonaBar.App.exe** (existing desktop/Start menu shortcut target). `BUILDINFO.txt` identifies the tested source and assembly hashes. Existing stable installation and older ZIP/installer are not replaced. No new installer/ZIP is claimed for this checkpoint.
+Reuse the existing paired native runtime files and notices; copy verified managed outputs only while the development app is stopped/idle. No native source/model change was made here. The updated self-contained development directory is **dist/Klang-2-Timing**, with executable **Klang.App.exe** (existing desktop/Start menu shortcut target). `BUILDINFO.txt` identifies the tested source and assembly hashes. Existing stable installation and older ZIP/installer are not replaced. No new installer/ZIP is claimed for this checkpoint.
 
-`--show-mini` displays Mini once without altering idle visibility preferences. For persistent visibility: Settings → SonaBar Mini → Show Mini while idle. Auto-hide and position reset are optional. Eco/Balanced/Maximum in the tray changes resources only; current speech engine stays selected. No preference is silently enabled on the user's installation.
+`--show-mini` displays Mini once without altering idle visibility preferences. For persistent visibility: Settings → Klang Mini → Show Mini while idle. Auto-hide and position reset are optional. Eco/Balanced/Maximum in the tray changes resources only; current speech engine stays selected. No preference is silently enabled on the user's installation.
 
-QA flags operate on a **fresh isolated SONABAR_DATA_ROOT**, never the personal data directory. Smoke runs do not register disposable tray icons. `--desktop-only` runs targeted desktop checks; `--smoke-home-data` explicitly seeds public scripted events; `SONABAR_OWNED_TARGET` optionally points to the test helper. Do not pass `--smoke-microphone` without fresh scoped permission. No QA server or network port exists.
+QA flags operate on a **fresh isolated KLANG_DATA_ROOT**, never the personal data directory. Smoke runs do not register disposable tray icons. `--desktop-only` runs targeted desktop checks; `--smoke-home-data` explicitly seeds public scripted events; `KLANG_OWNED_TARGET` optionally points to the test helper. Do not pass `--smoke-microphone` without fresh scoped permission. No QA server or network port exists.
 
 ## Remaining manual steps before completing all of A
 
 1. Focus a **new blank Notepad** document. Use the configured dictation shortcut and confirm one insertion, no submission and retained focus. Cancel another short recording with Escape.
-2. With a current-session result, put the caret in a fresh blank test field, open SonaBar's tray menu and choose Paste last transcript. Confirm one copy, unchanged clipboard and no automatic Enter. Inspect usage before/after: replay must not add a dictation. Repeat in Chrome/ChatGPT; keep password/terminal fields excluded.
+2. With a current-session result, put the caret in a fresh blank test field, open Klang's tray menu and choose Paste last transcript. Confirm one copy, unchanged clipboard and no automatic Enter. Inspect usage before/after: replay must not add a dictation. Repeat in Chrome/ChatGPT; keep password/terminal fields excluded.
 3. Hover Mini, use keyboard access to the interactive panel/tray, test auto-hide, then verify monitor edges, fullscreen games and mixed DPI. No new microphone test is necessary for these navigation checks.
 4. Verify history edit/export/delete/undo on opt-in test text, with a restart. Backend persistence/statistics invariants already pass; physical dialogs/file picker actions remain to be checked.
 

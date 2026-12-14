@@ -1,6 +1,6 @@
 # Time Saved checkpoint — 27 November 2026
 
-Continues `f3fb1b2` on `sonabar-v2`. Existing silent successful-insertion behavior, recording pill, Parakeet selection, guarded local correction, vocabulary pack and Quiet Mode were preserved. No speech model, microphone permission, native inference implementation or text-insertion strategy was changed.
+Continues `f3fb1b2` on `klang-v2`. Existing silent successful-insertion behavior, recording pill, Parakeet selection, guarded local correction, vocabulary pack and Quiet Mode were preserved. No speech model, microphone permission, native inference implementation or text-insertion strategy was changed.
 
 ## Implemented
 
@@ -29,13 +29,13 @@ These are actual empty-state screenshots, not real-user savings or seeded demons
 
 ## Build and packages
 
-- Executable: `dist/SonaBar-2-Timing/SonaBar.App.exe` (0.1.3 development identity).
-- Portable: `dist/SonaBar-2-Timing-Portable-x64.zip`.
-- Installer: `dist/SonaBar-2-Timing-Setup-x64.exe`.
+- Executable: `dist/Klang-2-Timing/Klang.App.exe` (0.1.3 development identity).
+- Portable: `dist/Klang-2-Timing-Portable-x64.zip`.
+- Installer: `dist/Klang-2-Timing-Setup-x64.exe`.
 
-The ZIP reuses unchanged existing runtime/license entries and replaces every published root `SonaBar.*` file. It adds `Vocabulary/essential-v1.json` and `BUILDINFO.txt`. Updated entries are SHA-256 compared against the published folder; the installer is freshly built with that ZIP and its existing `--verify-payload` check is run without installation. Build identity and verification results are in `BUILDINFO.txt` and `artifacts/v2/timing-package-check.json`. Packages remain unsigned; no clean-machine installation/uninstallation test is claimed. The stable installation is untouched.
+The ZIP reuses unchanged existing runtime/license entries and replaces every published root `Klang.*` file. It adds `Vocabulary/essential-v1.json` and `BUILDINFO.txt`. Updated entries are SHA-256 compared against the published folder; the installer is freshly built with that ZIP and its existing `--verify-payload` check is run without installation. Build identity and verification results are in `BUILDINFO.txt` and `artifacts/v2/timing-package-check.json`. Packages remain unsigned; no clean-machine installation/uninstallation test is claimed. The stable installation is untouched.
 
-Rebuild the app with `dotnet publish src/SonaBar.App -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:DefineConstants=SONABAR_DEVELOPMENT -o dist/SonaBar-2-Timing`. Reuse the existing native runtime dependencies as described in the prior build reports; do not replace them with arbitrary DLLs. Run `dotnet test tests/SonaBar.Tests -c Release` before packaging. The standard `build.ps1` remains the full native-source packaging entry point.
+Rebuild the app with `dotnet publish src/Klang.App -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:DefineConstants=KLANG_DEVELOPMENT -o dist/Klang-2-Timing`. Reuse the existing native runtime dependencies as described in the prior build reports; do not replace them with arbitrary DLLs. Run `dotnet test tests/Klang.Tests -c Release` before packaging. The standard `build.ps1` remains the full native-source packaging entry point.
 
 ## Remaining Intelligence update
 

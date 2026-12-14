@@ -1,16 +1,16 @@
 # Quality checkpoint personal build
 
-Version resource: 0.1.3. Window identity: SonaBar 2.0 Development. This is a local quality checkpoint, not a public release.
+Version resource: 0.1.3. Window identity: Klang 2.0 Development. This is a local quality checkpoint, not a public release.
 
 ## Launch
 
-From the repository root, run `dist/SonaBar-2-Quality/SonaBar.App.exe`. The updated process is launched as part of verification. Quit any earlier development instance before launching another copy.
+From the repository root, run `dist/Klang-2-Quality/Klang.App.exe`. The updated process is launched as part of verification. Quit any earlier development instance before launching another copy.
 
-Portable package: `dist/SonaBar-2-Quality-Portable-x64.zip`. Extract the entire archive and launch `SonaBar.App.exe`. Keep its runtime subdirectories together. Models are excluded. On this computer the development data root already has the installed models. A new computer requires verified model installation before offline use.
+Portable package: `dist/Klang-2-Quality-Portable-x64.zip`. Extract the entire archive and launch `Klang.App.exe`. Keep its runtime subdirectories together. Models are excluded. On this computer the development data root already has the installed models. A new computer requires verified model installation before offline use.
 
-Installer: `dist/SonaBar-2-Quality-Setup-x64.exe`. It targets the separate development installation under `%LOCALAPPDATA%/Programs/SonaBar2Development`, not the original SonaBar installation. It was built and its embedded payload checked. Actual installation/uninstallation is a pending manual release gate. No installer was run automatically.
+Installer: `dist/Klang-2-Quality-Setup-x64.exe`. It targets the separate development installation under `%LOCALAPPDATA%/Programs/Klang2Development`, not the original Klang installation. It was built and its embedded payload checked. Actual installation/uninstallation is a pending manual release gate. No installer was run automatically.
 
-Development settings/data: `%LOCALAPPDATA%/SilasNet/SonaBar2Development`. Existing model selection, shortcuts and privacy settings are preserved. Recommended existing configuration remains Parakeet TDT 0.6B v3, CPU and automatic language, with Whisper available as an explicitly selected fallback. Transcript retention remains optional and off in the current personal configuration.
+Development settings/data: `%LOCALAPPDATA%/SilasNet/Klang2Development`. Existing model selection, shortcuts and privacy settings are preserved. Recommended existing configuration remains Parakeet TDT 0.6B v3, CPU and automatic language, with Whisper available as an explicitly selected fallback. Transcript retention remains optional and off in the current personal configuration.
 
 ## Manual checks still needed
 
@@ -22,7 +22,7 @@ Development settings/data: `%LOCALAPPDATA%/SilasNet/SonaBar2Development`. Existi
 
 ## Build and provenance
 
-`dotnet test SonaBar.slnx -c Release` passes 268/268 tests. Publish the WPF app self-contained for win-x64 with `PublishTrimmed=false` and `DefineConstants=SONABAR_DEVELOPMENT`. The quality package reuses native/runtime files and licenses from the previous development bundle, replacing managed outputs with this checkpoint's publish. No new models or dependencies were downloaded.
+`dotnet test Klang.slnx -c Release` passes 268/268 tests. Publish the WPF app self-contained for win-x64 with `PublishTrimmed=false` and `DefineConstants=KLANG_DEVELOPMENT`. The quality package reuses native/runtime files and licenses from the previous development bundle, replacing managed outputs with this checkpoint's publish. No new models or dependencies were downloaded.
 
 The portable archive has a flat root. SHA-256 checks compare its app executable/DLL with the launched folder. Installer `--verify-payload <report-path>` validates required entries and path containment without installing. Artifact reports and package hashes are under `artifacts/v2/quality-*`. This verifies the local package's provenance, not clean-machine compatibility.
 

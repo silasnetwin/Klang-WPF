@@ -66,9 +66,9 @@ The ordinary short path remains approximately 0.01 ms. The richer long-correctio
 - `artifacts/v2/self-correction-before.log`, `self-correction-focused.log`, `self-correction-regression.log`.
 - `artifacts/v2/self-correction-results-final.json`: reported outputs/explicit fixture inputs, deployed-baseline versus updated processed output, cold call and performance rows. These strings are supplied/public test content, not newly recorded raw ASR.
 - `artifacts/v2/self-correction-app-final/smoke-test.json`: isolated published-app smoke; no real user store.
-- `dotnet test SonaBar.slnx -c Release`.
-- `dotnet run --no-build --project tests/SonaBar.NativeSmoke -c Release -- --self-correction-check <report.json> <baseline-SonaBar.Core.dll>`: pure-text comparison, no model/capture/network invocation.
-- Incremental self-contained development publish with existing native dependencies, no new ZIP/installer or native rebuild. Development shortcut target remains `dist/SonaBar-2-Timing/SonaBar.App.exe`.
+- `dotnet test Klang.slnx -c Release`.
+- `dotnet run --no-build --project tests/Klang.NativeSmoke -c Release -- --self-correction-check <report.json> <baseline-Klang.Core.dll>`: pure-text comparison, no model/capture/network invocation.
+- Incremental self-contained development publish with existing native dependencies, no new ZIP/installer or native rebuild. Development shortcut target remains `dist/Klang-2-Timing/Klang.App.exe`.
 
 Remaining gates: original paired raw-ASR/audio diagnosis for lost markers/fused digits; natural corrections beyond the narrow tested forms; fresh physical microphone/insertion validation. Do not imply the untouched `1011` case is fixed or reinterpret ambiguous lists/names based only on an expected example.
 

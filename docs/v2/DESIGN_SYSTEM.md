@@ -1,4 +1,4 @@
-# SonaBar 2.0 design direction
+# Klang 2.0 design direction
 
 Living specification. Implemented checkpoints and outstanding visual coverage are recorded below and in QUALITY_AUDIT.md.
 

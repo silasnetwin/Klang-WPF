@@ -1,7 +1,7 @@
 You are the lead engineer responsible for building a production-ready Windows desktop application.
 
 PROJECT NAME
-SonaBar
+Klang
 
 PUBLISHER
 SilasNet
@@ -16,13 +16,13 @@ Build a COMPLETE, polished Windows-native speech-to-text application.
 
 The reference category is a private/offline speech-to-text utility that lives in the macOS menu bar.
 
-SonaBar must provide essentially the same FUNCTIONAL EXPERIENCE on Windows, adapted correctly to Windows APIs and Windows UX.
+Klang must provide essentially the same FUNCTIONAL EXPERIENCE on Windows, adapted correctly to Windows APIs and Windows UX.
 
 Do NOT copy any third-party proprietary source code, logo, trademark, icons, paid assets, bundled proprietary files, or application package.
 
-Do NOT use a third-party product name for SonaBar.
+Do NOT use a third-party product name for Klang.
 
-We are implementing equivalent functionality independently under the SonaBar / SilasNet brand.
+We are implementing equivalent functionality independently under the Klang / SilasNet brand.
 
 The final result must feel like a finished commercial application, not a prototype.
 
@@ -64,7 +64,7 @@ Only stop if something genuinely requires information only I can provide, such a
 1. PRODUCT EXPERIENCE
 ==================================================
 
-SonaBar should normally stay out of the user's way.
+Klang should normally stay out of the user's way.
 
 It is primarily:
 
@@ -75,7 +75,7 @@ It is primarily:
 - a file transcription tool
 - a meeting transcription tool
 
-The user should be able to install SonaBar, launch it, configure it once and then use it in:
+The user should be able to install Klang, launch it, configure it once and then use it in:
 
 - Discord
 - Slack
@@ -108,13 +108,13 @@ The user must NOT need to separately install:
 - llama.cpp
 - another AI program
 
-Anything required by SonaBar must either:
+Anything required by Klang must either:
 
-A. be bundled with SonaBar
+A. be bundled with Klang
 
 or
 
-B. be automatically downloaded/configured from within SonaBar.
+B. be automatically downloaded/configured from within Klang.
 
 There must never be a "go install this dependency manually" step for a normal user.
 
@@ -154,23 +154,23 @@ Create a maintainable solution similar to:
 
 src/
 
-SonaBar.App
-SonaBar.Core
-SonaBar.Audio
-SonaBar.Transcription
-SonaBar.Enhancement
-SonaBar.WindowsIntegration
-SonaBar.Storage
-SonaBar.Meetings
-SonaBar.Models
-SonaBar.Updater
+Klang.App
+Klang.Core
+Klang.Audio
+Klang.Transcription
+Klang.Enhancement
+Klang.WindowsIntegration
+Klang.Storage
+Klang.Meetings
+Klang.Models
+Klang.Updater
 
 tests/
 
-SonaBar.Core.Tests
-SonaBar.Transcription.Tests
-SonaBar.Storage.Tests
-SonaBar.Integration.Tests
+Klang.Core.Tests
+Klang.Transcription.Tests
+Klang.Storage.Tests
+Klang.Integration.Tests
 
 scripts/
 
@@ -212,11 +212,11 @@ ISpeakerDiarizationService
 4. SYSTEM TRAY APPLICATION
 ==================================================
 
-SonaBar should start as a tray application.
+Klang should start as a tray application.
 
 Tray menu:
 
-SonaBar
+Klang
 
 Start Dictation
 Enhanced Dictation
@@ -227,13 +227,13 @@ Meeting Mode
 History
 Settings
 
-Pause SonaBar
+Pause Klang
 
 Quit
 
 Left click:
 
-open the main SonaBar interface.
+open the main Klang interface.
 
 Right click:
 
@@ -254,7 +254,7 @@ Core workflow:
 
 1. user places cursor inside ANY editable text field
 2. user presses global shortcut
-3. SonaBar starts recording
+3. Klang starts recording
 4. small floating recording overlay appears
 5. user speaks
 6. user presses shortcut again
@@ -291,7 +291,7 @@ release shortcut
 
 This is EXTREMELY IMPORTANT.
 
-SonaBar must reliably insert text into applications across Windows.
+Klang must reliably insert text into applications across Windows.
 
 Create a robust multi-strategy insertion pipeline.
 
@@ -568,7 +568,7 @@ Create a beautiful onboarding flow.
 
 PAGE 1
 
-Welcome to SonaBar
+Welcome to Klang
 
 "Your voice. Your words. Your computer."
 
@@ -610,7 +610,7 @@ PAGE 6
 
 Finished.
 
-SonaBar minimizes to tray.
+Klang minimizes to tray.
 
 ==================================================
 15. AUTOMATIC LANGUAGE DETECTION
@@ -657,7 +657,7 @@ abbreviations
 
 Examples:
 
-SonaBar
+Klang
 SilasNet
 Minecraft
 Fabric
@@ -733,7 +733,7 @@ Use a local lightweight model.
 
 Prefer llama.cpp-compatible inference when practical.
 
-Model downloads are managed automatically inside SonaBar.
+Model downloads are managed automatically inside Klang.
 
 ==================================================
 19. TWO DICTATION MODES
@@ -789,10 +789,10 @@ Workflow:
 
 1. user selects text inside another application
 2. presses context-menu shortcut
-3. SonaBar safely reads selected text
+3. Klang safely reads selected text
 4. a floating menu appears
 5. user chooses an action
-6. SonaBar locally processes the text
+6. Klang locally processes the text
 7. original selected text is replaced
 
 Actions:
@@ -963,7 +963,7 @@ Deleting history should NOT accidentally destroy lifetime statistics unless user
 
 Allow:
 
-dragging an audio/video file onto SonaBar
+dragging an audio/video file onto Klang
 
 or:
 
@@ -1240,7 +1240,7 @@ calm
 professional
 very little visual clutter
 
-But use SonaBar's own identity.
+But use Klang's own identity.
 
 Brand palette:
 
@@ -1280,12 +1280,12 @@ Dark mode must also be supported.
 Follow Windows system theme by default.
 
 ==================================================
-36. SONABAR BRAND
+36. KLANG BRAND
 ==================================================
 
 Use:
 
-SonaBar
+Klang
 
 by SilasNet
 
@@ -1317,7 +1317,7 @@ Keep branding values centralized so I can rename the project later easily.
 
 Setting:
 
-Launch SonaBar when Windows starts.
+Launch Klang when Windows starts.
 
 Implement using an appropriate Windows startup mechanism.
 
@@ -1327,7 +1327,7 @@ Do not require administrator privileges.
 38. SINGLE INSTANCE
 ==================================================
 
-Only one SonaBar instance should normally run.
+Only one Klang instance should normally run.
 
 If a second instance starts:
 
@@ -1381,7 +1381,7 @@ Copy diagnostics
 
 Diagnostics can include:
 
-SonaBar version
+Klang version
 Windows version
 CPU
 GPU
@@ -1516,17 +1516,17 @@ Build a proper installer.
 
 Installer name:
 
-SonaBar-Setup-x64.exe
+Klang-Setup-x64.exe
 
 Installer should:
 
-install SonaBar
+install Klang
 create Start Menu shortcut
 optionally create Desktop shortcut
 register uninstall entry
 install required native libraries
 install the self-contained .NET runtime
-launch SonaBar
+launch Klang
 
 No admin rights unless genuinely required.
 
@@ -1542,11 +1542,11 @@ The important rule is:
 
 THE USER MUST NOT MANUALLY INSTALL THEM.
 
-SonaBar itself downloads and manages them.
+Klang itself downloads and manages them.
 
 Example:
 
-"Preparing SonaBar"
+"Preparing Klang"
 
 Downloading Balanced Speech Model
 
@@ -1564,7 +1564,7 @@ After this, dictation works offline.
 
 If model redistribution licenses permit it, also provide:
 
-SonaBar-Full-Offline-x64.exe
+Klang-Full-Offline-x64.exe
 
 containing the default speech model.
 
@@ -1726,9 +1726,9 @@ Output:
 
 dist/
 
-SonaBar/
-SonaBar-Portable-x64.zip
-SonaBar-Setup-x64.exe
+Klang/
+Klang-Portable-x64.zip
+Klang-Setup-x64.exe
 SHA256SUMS.txt
 
 Do not require me to manually copy files around.
@@ -1757,7 +1757,7 @@ Do not require private credentials for ordinary unsigned builds.
 
 Create a useful README containing:
 
-What SonaBar is
+What Klang is
 
 Features
 
@@ -2014,13 +2014,13 @@ Treat this list as a feature-parity checklist.
 
 Ask yourself:
 
-"Would I be comfortable sending SonaBar-Setup-x64.exe to someone who has never used a developer tool?"
+"Would I be comfortable sending Klang-Setup-x64.exe to someone who has never used a developer tool?"
 
 If not, keep improving it.
 
 The user should only have to:
 
-1. download SonaBar-Setup-x64.exe
+1. download Klang-Setup-x64.exe
 2. install
 3. launch
 4. finish onboarding
@@ -2090,4 +2090,4 @@ START NOW.
 
 First inspect the entire repository, current git status and existing architecture.
 
-Then begin implementing SonaBar systematically and continue until a releasable Windows build exists.
+Then begin implementing Klang systematically and continue until a releasable Windows build exists.

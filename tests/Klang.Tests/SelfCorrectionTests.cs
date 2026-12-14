@@ -1,0 +1,107 @@
+using Klang.Core;
+using Xunit;
+
+namespace Klang.Tests;
+public class SelfCorrectionTests
+{
+    [Theory]
+    [InlineData("Ich komme am Montag., nein, am Dienstag.","Ich komme am Dienstag.")]
+    [InlineData("Ich komme am Dienstag neinen Mittwoch.","Ich komme am Mittwoch.")]
+    [InlineData("Ich komme am Montag, ach nein, am Dienstag.","Ich komme am Dienstag.")]
+    [InlineData("Ich komme am Montag, ich meine am Dienstag.","Ich komme am Dienstag.")]
+    [InlineData("Ich komme am Montag, sorry, Dienstag.","Ich komme am Dienstag.")]
+    [InlineData("Ich komme am Montag, stattdessen am Dienstag.","Ich komme am Dienstag.")]
+    [InlineData("I will come on Monday, actually on Tuesday.","I will come on Tuesday.")]
+    [InlineData("I will come on Monday, I mean Tuesday.","I will come on Tuesday.")]
+    [InlineData("We meet at 10 am, no I mean at 11 am.","We meet at 11 am.")]
+    [InlineData("Hallo, ich möchte mich morgen um 10 Uhr, nein, um 11 Uhr treffen.","Hallo, ich möchte mich morgen um 11 Uhr treffen.")]
+    [InlineData("Hallo,ich komme um 10Uhr,nein,um 11Uhr.","Hallo, ich komme um 11 Uhr.")]
+    [InlineData("Ich komme am 12. Mai, nein am 13. Mai.","Ich komme am 13. Mai.")]
+    [InlineData("We meet on June 12, I mean June 13.","We meet on June 13.")]
+    [InlineData("Ich komme am 12.05.2026, stattdessen am 13.05.2026.","Ich komme am 13.05.2026.")]
+    [InlineData("Ich brauche fünf, sorry sechs Stück.","Ich brauche sechs Stück.")]
+    [InlineData("I need five, actually six pieces.","I need six pieces.")]
+    [InlineData("Mein Name ist Simon, ich meine Mara.","Mein Name ist Mara.")]
+    [InlineData("My name is Simon, no, I mean Mara.","My name is Mara.")]
+    [InlineData("Ich fahre nach Berlin, nein Hamburg.","Ich fahre nach Hamburg.")]
+    [InlineData("I travel to London, I mean New York.","I travel to New York.")]
+    [InlineData("Ich nutze Visual Studio, ich meine Visual Studio Code.","Ich nutze Visual Studio Code.")]
+    [InlineData("I use Python, actually Rust.","I use Rust.")]
+    [InlineData("Ich nutze C++, nein C#.","Ich nutze C#.")]
+    [InlineData("My name is Simon no I mean Mara.","My name is Mara.")]
+    [InlineData("Ich nutze Visual Studio ich meine Visual Studio Code.","Ich nutze Visual Studio Code.")]
+    [InlineData("Ich fahre nach Berlin ach nein Hamburg.","Ich fahre nach Hamburg.")]
+    public void ExplicitTypedCorrectionsReplaceOnlyTheSupersededValue(string input,string expected)
+    {
+        Assert.Equal(expected,OutputPipeline.Prepare(input,new AppSettings{RemoveFillers=false,AutomaticPunctuation=false}));
+    }
+
+    [Theory]
+    [InlineData("Hallo, ich möchte mich morgen um 1011 Uhr treffen.")]
+    [InlineData("Wir treffen uns um 10 11 Uhr.")]
+    [InlineData("Ich komme am Montag und Dienstag.")]
+    [InlineData("Ja, ja, ja, ich teste es.")]
+    [InlineData("Nein, nein, bitte nicht löschen.")]
+    [InlineData("Ich komme am Montag, nein, ich habe keine Zeit.")]
+    [InlineData("Ich komme am Montag, nein Dienstag und Mittwoch.")]
+    [InlineData("I work on Monday. Actually, Tuesday is a holiday.")]
+    [InlineData("Actually, I mean what I said.")]
+    [InlineData("Ich meine, morgen wird es schön.")]
+    [InlineData("I need 5, no more than 6 pieces.")]
+    [InlineData("Ich brauche 5 Euro, nein 6 Meter.")]
+    [InlineData("We meet at 10 am or 11 am.")]
+    [InlineData("Wir treffen uns um 25 Uhr, nein um 11 Uhr.")]
+    [InlineData("We meet at 10:75, I mean at 11:00.")]
+    [InlineData("We meet at 10 am, actually at 20.")]
+    [InlineData("We meet at 0 am, actually at 11 am.")]
+    [InlineData("Wir treffen uns um zehn am, ich meine um zwanzig.")]
+    [InlineData("Ich komme am 32. Mai, nein am 13. Mai.")]
+    [InlineData("Ich komme am Montag, nein, vielleicht am Dienstag.")]
+    [InlineData("Ich brauche fünf, sechs und sieben Stück.")]
+    [InlineData("Mein Name ist Simon, sorry Anna.")]
+    [InlineData("Ich nutze Python, nein, ich meine es ernst.")]
+    [InlineData("Ich nutze Python und C#, nein Rust.")]
+    [InlineData("Ich bin nicht in Berlin, nein Hamburg.")]
+    [InlineData("Er sagte: Ich komme am Montag, nein Dienstag.")]
+    [InlineData("Sie sagte, ich komme am Montag, nein Dienstag.")]
+    [InlineData("Beispiel: um 10 Uhr, nein um 11 Uhr.")]
+    [InlineData("Das Wort nein bezeichnet eine Ablehnung.")]
+    [InlineData("Er sagte: \"Ich komme am Montag, nein Dienstag.\"")]
+    [InlineData("`um 10 Uhr, ich meine um 11 Uhr`")]
+    [InlineData("https://example.org/um10,nein11")]
+    [InlineData("var time = 10; // nein 11")]
+    [InlineData("Datei Program.cs bleibt unverändert.")]
+    [InlineData("Die Werte sind 3,14 und 10.11.")]
+    [InlineData("Wir kommen 1011 an.")]
+    public void AmbiguousStatementsAndLiteralExamplesRemainUnchanged(string input)
+    {
+        Assert.Equal(input,OutputPipeline.Prepare(input,new AppSettings{RemoveFillers=false,AutomaticPunctuation=false}));
+    }
+
+    [Theory]
+    [InlineData("Hallo,ich komme am Montag.,nein,am Dienstag.","Hallo, ich komme am Dienstag.")]
+    [InlineData("We meet at 10:30, actually at 11:45.","We meet at 11:45.")]
+    [InlineData("Ich komme am Montag, nein Dienstag um 11 Uhr.","Ich komme am Dienstag um 11 Uhr.")]
+    [InlineData("Ich nutze node.js, ich meine Docker.","Ich nutze Docker.")]
+    [InlineData("Ich brauche 5 Euro, nein 6 Euro.","Ich brauche 6 Euro.")]
+    [InlineData("Ich brauche 5 Euro, nein 6 Meter.","Ich brauche 5 Euro, nein 6 Meter.")]
+    [InlineData("Ich nutze Python, sorry Anna.","Ich nutze Python, sorry Anna.")]
+    [InlineData("Wir treffen uns um 1011 Uhr, ich meine um 11 Uhr.","Wir treffen uns um 1011 Uhr, ich meine um 11 Uhr.")]
+    [InlineData("Ich komme am Montag, neinen Monat später.","Ich komme am Montag, neinen Monat später.")]
+    public void SlotBoundariesAndUnitsAreConservativeAndCleanupIsIdempotent(string source,string expected)
+    {
+        Assert.Equal(expected,SpeechCleanup.Correct(source));Assert.Equal(expected,SpeechCleanup.Correct(expected));
+    }
+    [Fact] public void ExcessivelyLongInputIsNotPartiallyRewritten()
+    {
+        var text=string.Join(" ",Enumerable.Repeat("Ich komme am Montag, nein Dienstag.",2500));
+        Assert.Equal(text,SpeechCleanup.Correct(text));
+    }
+
+    [Fact] public void CleanupCanBeDisabledAndCodeTargetsStayLiteral()
+    {
+        const string text="Ich komme am Montag., nein, am Dienstag.";
+        Assert.Equal(text,OutputPipeline.Prepare(text,new AppSettings{CorrectObviousMistakes=false,AutomaticPunctuation=false,RemoveFillers=false}));
+        Assert.Equal(text,OutputPipeline.Prepare(text,new AppSettings(),false));
+    }
+}

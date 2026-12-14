@@ -6,12 +6,12 @@ The existing controller, model manager, repositories and sanitized timing diagno
 
 | Proposed tool | Default response |
 | --- | --- |
-| sonabar_get_status | Application version, operation state, model readiness and selected engine |
-| sonabar_get_metrics | Aggregate latency summaries and measured process resource samples with scope and timestamps |
-| sonabar_get_statistics | Aggregate counts, duration and daily activity, without transcript text or application titles |
-| sonabar_list_models | Catalog identifiers, installed status, license and verified local availability |
-| sonabar_get_settings | Explicit allowlist of theme, processing profile, language and retention policy |
-| sonabar_run_diagnostics | Read-only configuration/storage/model checks, with per-check results |
+| klang_get_status | Application version, operation state, model readiness and selected engine |
+| klang_get_metrics | Aggregate latency summaries and measured process resource samples with scope and timestamps |
+| klang_get_statistics | Aggregate counts, duration and daily activity, without transcript text or application titles |
+| klang_list_models | Catalog identifiers, installed status, license and verified local availability |
+| klang_get_settings | Explicit allowlist of theme, processing profile, language and retention policy |
+| klang_run_diagnostics | Read-only configuration/storage/model checks, with per-check results |
 
 Transport should be opt-in local stdio or an authenticated Windows named pipe restricted to the current user. No TCP listener. Every request needs cancellation and a bounded deadline. Database snapshots should run off the UI thread. Report unavailable and unmeasured fields explicitly.
 
@@ -21,6 +21,6 @@ Before implementation, test response schemas, allowlist enforcement, concurrency
 
 ## Implemented Milestone D — 29 November 2026
 
-The earlier text above is a historical proposal. D now implements optional official-SDK2.4.0 local stdio with current-user pipe to the running desktop. Actual tools: get_status, get_version, get_statistics, get_performance, list_models, get_settings_summary, get_diagnostics, get_workspace_status (all prefixed sonabar_); approved notes: list_notes/search_notes/get_note/get_summary/get_action_items. Proposed old get_metrics/get_settings/run_diagnostics names were superseded, not advertised as working tools.
+The earlier text above is a historical proposal. D now implements optional official-SDK2.4.0 local stdio with current-user pipe to the running desktop. Actual tools: get_status, get_version, get_statistics, get_performance, list_models, get_settings_summary, get_diagnostics, get_workspace_status (all prefixed klang_); approved notes: list_notes/search_notes/get_note/get_summary/get_action_items. Proposed old get_metrics/get_settings/run_diagnostics names were superseded, not advertised as working tools.
 
 Master off by default; note permissions off by default and per-note revision approval mandatory. No raw dictation/audio/clipboard/dictionary/credentials or arbitrary filesystem/command/recording tools. Revocation closes future desktop access and clears note approvals. Local transport does not prevent external AI-provider processing by a client. Actual Codex discovery, all13 protocol calls and access denial passed. See NOTETAKER_MCP_MILESTONE.md for setup, limits and evidence. Remote gateways, connectors and homeserver remain future milestones; no public listener was added.

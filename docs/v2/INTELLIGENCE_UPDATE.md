@@ -53,7 +53,7 @@ Obtain paired natural German/English recordings and intended text with permissio
 
 284/284 regression tests pass, including all prior tests. Published-app smoke checks pass and both native formatting comparisons assert restored formatting with unchanged recognized words. Full-window screenshots include Home, Insights, General and the new Dictation preferences in light and dark. A resource sample overlapping short recording attempts is not labeled idle. See BENCHMARKS.md for measured scopes and unresolved measurements.
 
-The app is running from dist/SonaBar-2-Intelligence/SonaBar.App.exe. Portable ZIP: dist/SonaBar-2-Intelligence-Portable-x64.zip. Installer: dist/SonaBar-2-Intelligence-Setup-x64.exe. Version resource remains 0.1.3 with the separate SonaBar 2.0 Development identity. The installer is unsigned and was not installed. Its payload check passed for 15,701 entries. App/Core/Transcription hashes in the archive match the launched folder.
+The app is running from dist/Klang-2-Intelligence/Klang.App.exe. Portable ZIP: dist/Klang-2-Intelligence-Portable-x64.zip. Installer: dist/Klang-2-Intelligence-Setup-x64.exe. Version resource remains 0.1.3 with the separate Klang 2.0 Development identity. The installer is unsigned and was not installed. Its payload check passed for 15,701 entries. App/Core/Transcription hashes in the archive match the launched folder.
 
 Optional spoken punctuation is under Settings → Dictation → Spoken German punctuation. It remains off until chosen and saved. Pill confirmation is in the same page under Recording & insertion and is off by default. The existing personal model, language, history and cleanup choices were preserved.
 

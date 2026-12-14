@@ -1,1 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>SonaBar.WindowsIntegration</AssemblyName><UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms></PropertyGroup><ItemGroup><InternalsVisibleTo Include="SonaBar.Tests" /></ItemGroup><ItemGroup><ProjectReference Include="../SonaBar.Core/SonaBar.Core.csproj" /></ItemGroup><ItemGroup></ItemGroup></Project>

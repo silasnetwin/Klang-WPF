@@ -1,6 +1,6 @@
 {
-  "id": "sonabar-essential-v1",
-  "name": "SonaBar Essential Vocabulary",
+  "id": "klang-essential-v1",
+  "name": "Klang Essential Vocabulary",
   "version": 1,
   "categories": [
     {
@@ -111,7 +111,7 @@
       "name": "Technology and product names",
       "kind": "spelling",
       "words": [
-        "SonaBar",
+        "Klang",
         "SilasNet",
         "Wispr Flow",
         "ChatGPT",

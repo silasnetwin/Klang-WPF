@@ -1,12 +1,12 @@
-# SonaBar UI and reliability pass — 3 October 2026
+# Klang UI and reliability pass — 3 October 2026
 
 ## Reference and design
 
-The compact dictation-bar category informed the visual direction: generous whitespace, strong headings, quiet green accents, clear primary actions and short explanations. SonaBar keeps its own identity, copy, icon and native Windows layout. No third-party assets or source code were copied.
+The compact dictation-bar category informed the visual direction: generous whitespace, strong headings, quiet green accents, clear primary actions and short explanations. Klang keeps its own identity, copy, icon and native Windows layout. No third-party assets or source code were copied.
 
 The WPF window now has a task-first sidebar, a clear page header, a focused home screen, consistent panels and controls, a visible status area and a persistent save action on settings pages. Rarely used pages sit under More. Light and dark themes use the same hierarchy. The selection editor has a scrollable, resizable layout; the separate writing assistant now has a clear input, instruction and result flow.
 
-The title bar and installer now use the SonaBar waveform mark. `resources/SonaBar.svg` is the vector master; `resources/SonaBar-mark.svg` is the transparent variant. `scripts/update-sonabar-logo.ps1` renders the seven PNG sizes and the multi-size ICO from that vector, so the app, taskbar and installer icons stay in sync. The earlier raster `SonaBar-Original.png` is no longer part of the source tree.
+The title bar and installer now use the Klang waveform mark. `resources/Klang.svg` is the vector master; `resources/Klang-mark.svg` is the transparent variant. `scripts/update-klang-logo.ps1` renders the seven PNG sizes and the multi-size ICO from that vector, so the app, taskbar and installer icons stay in sync. The earlier raster `Klang-Original.png` is no longer part of the source tree.
 
 ## Bugs found and fixed
 

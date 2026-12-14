@@ -19,9 +19,9 @@ jobs:
         run: ./build.ps1 -Configuration Release
       - uses: actions/upload-artifact@v4
         with:
-          name: SonaBar-Windows-x64
+          name: Klang-Windows-x64
           path: |
-            dist/SonaBar-Setup-x64.exe
-            dist/SonaBar-Portable-x64.zip
+            dist/Klang-Setup-x64.exe
+            dist/Klang-Portable-x64.zip
             dist/SHA256SUMS.txt
             artifacts/tests.trx

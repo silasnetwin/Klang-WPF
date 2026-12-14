@@ -1,10 +1,10 @@
-# SonaBar desktop redesign
+# Klang desktop redesign
 
 ## Design plan
 
 ### Archetype and feeling
 
-SonaBar is a Windows desktop workspace with a persistent tray entry point and a compact, non-activating recording overlay. The workspace should feel calm, capable, and private: one clear action at a time, quiet surfaces, useful status, and no dashboard decoration without a real decision behind it.
+Klang is a Windows desktop workspace with a persistent tray entry point and a compact, non-activating recording overlay. The workspace should feel calm, capable, and private: one clear action at a time, quiet surfaces, useful status, and no dashboard decoration without a real decision behind it.
 
 ### Current UI audit
 
@@ -54,7 +54,7 @@ Settings remains a separate, nested workspace. The Meeting page key, tray comman
 - Empty Insights says when no aggregate dictations are available; it never creates sample values.
 - Missing timing coverage is reported as missing, not estimated from recording duration.
 - Errors stay visible with a useful next action. No fake controls or progress states.
-- Reuse the SonaBar mascot, current restrained cyan/blue brand, native WPF controls, and `DynamicResource` theme brushes. No WinUI dependency, copied assets, or third-party visual implementation.
+- Reuse the Klang mascot, current restrained cyan/blue brand, native WPF controls, and `DynamicResource` theme brushes. No WinUI dependency, copied assets, or third-party visual implementation.
 - Establish shared type, spacing, corner, and surface roles in the existing WPF theme/UI helpers. Cards stay quiet; one primary action is used only when a page has a clear completing action.
 - Respect Light and Dark themes. Motion is brief and only communicates show/hide or state changes.
 
@@ -113,4 +113,4 @@ Only applicable commands should be shown or enabled. The existing overlay button
 - [win-dev-skills](https://github.com/microsoft/win-dev-skills): explicit design, accessibility, and validation checklists.
 - [bawa](https://github.com/daveebbelaar/bawa): plan and verify the native Windows user experience before implementation.
 
-These are design and architecture references only. SonaBar remains WPF/.NET, and no reference assets or proprietary implementation are copied.
+These are design and architecture references only. Klang remains WPF/.NET, and no reference assets or proprietary implementation are copied.

@@ -1,6 +1,6 @@
 # Milestone B — Advanced Insights, Voice Profile and Highlights
 
-28 November 2026. Continued `15813c0`, branch `sonabar-v2`. User explicitly authorized B despite outstanding physical A checks. Those checks remain open; C–E were not started.
+28 November 2026. Continued `15813c0`, branch `klang-v2`. User explicitly authorized B despite outstanding physical A checks. Those checks remain open; C–E were not started.
 
 ## Implemented
 
@@ -23,7 +23,7 @@ Time saved remains an estimate: delivered measured words ÷ chosen typing baseli
 
 ## Verification
 
-- `dotnet test SonaBar.slnx -c Release`: **500/500 passed**, zero skipped. Existing 483 assertions retained; 17 new cases cover aggregate persistence without retained transcripts, receipt/outcome/workflow exclusions, weighted means/sample gating, invalid/missing stage timing, local calendar day, additive upgrade preserving legacy totals, public-only export names, exact calibration validation and explicit reset semantics. No user statistics were reset.
+- `dotnet test Klang.slnx -c Release`: **500/500 passed**, zero skipped. Existing 483 assertions retained; 17 new cases cover aggregate persistence without retained transcripts, receipt/outcome/workflow exclusions, weighted means/sample gating, invalid/missing stage timing, local calendar day, additive upgrade preserving legacy totals, public-only export names, exact calibration validation and explicit reset semantics. No user statistics were reset.
 - Focused Insights/Voice run passed; final full regression and publish logs under `artifacts/v2/milestone-b-*`.
 - Actual native WPF application launched on isolated stores. **47/47 checks** pass with populated scripted data and **47/47** with empty data. Both usage and voice pages fit at **1060×770** at the available 100% display scale without page scrolling; 760px-wide captures retain usable scrolling. All five standard periods match controlled word totals. All 15 artwork palette/format combinations decode at expected PNG dimensions with bounded content; all additional card emphases fit all formats. Calibration cannot silently save an unmeasured result.
 - Repeated the populated isolated app process against the same store and receipt IDs: 60 dictations / 720 words / 20 changed outputs survive restart without inflation. Reopen checks pass. No public demo events were added to personal data.
@@ -36,9 +36,9 @@ Time saved remains an estimate: delivered measured words ÷ chosen typing baseli
 - `artifacts/v2/milestone-b-regression.log`, `milestone-b-targeted.log`, `milestone-b-publish.log`.
 - `artifacts/v2/milestone-b-ui-final/milestone-b-checks.json` and `milestone-b-empty-final/milestone-b-checks.json`.
 - Curated screenshots: `artifacts/v2/screenshots/milestone-b/INDEX.md`.
-- Updated self-contained development executable: `dist/SonaBar-2-Timing/SonaBar.App.exe`; BUILDINFO.txt records source checkpoint and hashes. Existing desktop/Start shortcuts keep that path. No installer/ZIP rebuild, native inference rebuild, new models or stable installation replacement.
+- Updated self-contained development executable: `dist/Klang-2-Timing/Klang.App.exe`; BUILDINFO.txt records source checkpoint and hashes. Existing desktop/Start shortcuts keep that path. No installer/ZIP rebuild, native inference rebuild, new models or stable installation replacement.
 
-BAWA Windows design/test/build and layout guidance plus Microsoft native UI/testing guidance applied to the retained WPF implementation. Astryx dashboard/CardWithInnerLayout/Dialog guidance supplied shared filter hierarchy, compact cards, footer actions and consistent spacing; no web runtime installed. REA instructions correctly exclude ordinary source-repository analysis: reused saved authorized Wispr/SonaBar reference findings; no new proprietary/runtime access or redundant REA scan.
+BAWA Windows design/test/build and layout guidance plus Microsoft native UI/testing guidance applied to the retained WPF implementation. Astryx dashboard/CardWithInnerLayout/Dialog guidance supplied shared filter hierarchy, compact cards, footer actions and consistent spacing; no web runtime installed. REA instructions correctly exclude ordinary source-repository analysis: reused saved authorized Wispr/Klang reference findings; no new proprietary/runtime access or redundant REA scan.
 
 ## Remaining limits
 

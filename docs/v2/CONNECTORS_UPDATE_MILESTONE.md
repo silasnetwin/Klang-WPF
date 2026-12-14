@@ -1,6 +1,6 @@
 # Milestone E — optional connectors and secure Update Center
 
-29 November 2026. Continued `e3c3937`, branch `sonabar-v2`. Implemented bounded local-calendar/public-repository/update-discovery scope. External OAuth providers and signed installation remain explicitly unconfigured; no homeserver deployment or release publication.
+29 November 2026. Continued `e3c3937`, branch `klang-v2`. Implemented bounded local-calendar/public-repository/update-discovery scope. External OAuth providers and signed installation remain explicitly unconfigured; no homeserver deployment or release publication.
 
 ## Implemented
 
@@ -16,7 +16,7 @@ Upcoming meetings appear in Home, Mini, Notetaker and the themed tray. Notetaker
 
 **Updates:** manual official-repository GitHub Releases discovery, separate stable/prerelease channels, version/build ID, last checked result and release notes. Optional startup check is a new explicit opt-in, limited to once per 24 hours after a successful check, with no repeating worker. Legacy `AutomaticUpdates` is preserved in serialized settings but no longer authorizes the old feed/downloading/installation path. No default network access or mandatory update service.
 
-Package downloads require an explicit confirmation. Only bounded, expected SonaBar EXE/ZIP assets from the official release path are offered; HTTPS/redirect hosts, safe filename, expected size and SHA-256 are checked, progress/cancellation supported, partial files removed on failure and existing completed files preserved. Windows Mark of the Web is retained on verified downloads. API metadata is bounded to 2 MB/30 releases. Missing digest or unsupported assets are reported and not downloaded.
+Package downloads require an explicit confirmation. Only bounded, expected Klang EXE/ZIP assets from the official release path are offered; HTTPS/redirect hosts, safe filename, expected size and SHA-256 are checked, progress/cancellation supported, partial files removed on failure and existing completed files preserved. Windows Mark of the Web is retained on verified downloads. API metadata is bounded to 2 MB/30 releases. Missing digest or unsupported assets are reported and not downloaded.
 
 **Security fix:** removed the old download-and-execute-on-quit path. A GitHub digest is integrity against the release metadata, **not independent publisher authenticity**. No trusted signing identity/key is configured, so in-app installation is unavailable. No downloaded package is executed, even on quit; unsigned historical releases are not silently trusted. Future installation requires a shipped trust anchor, signature/authenticity validation and a separate explicit installation confirmation. No checksum file is used as a substitute for authenticity.
 
@@ -50,7 +50,7 @@ The on-demand MCP helper measured **49,123,328 bytes (46.8 MiB)** resident; medi
 
 ## Build and remaining gates
 
-Managed self-contained desktop/helper publication uses the existing development executable target `dist/SonaBar-2-Timing/SonaBar.App.exe`, with `SonaBar.Mcp.exe` beside it. Existing shortcuts and stable installation remain separate. New third-party licenses are included; native inference binaries are preserved. No installer/ZIP or model rebuild is necessary for this milestone.
+Managed self-contained desktop/helper publication uses the existing development executable target `dist/Klang-2-Timing/Klang.App.exe`, with `Klang.Mcp.exe` beside it. Existing shortcuts and stable installation remain separate. New third-party licenses are included; native inference binaries are preserved. No installer/ZIP or model rebuild is necessary for this milestone.
 
 External calendar OAuth, private GitHub, CalDAV sync, Gmail/Notion/Slack and authenticated installer execution remain unconfigured/deferred rather than advertised as functional. A real user ICS export, physical reminders/picker walkthrough, long-session sampling, mixed-monitor/DPI and physical insertion remain manual gates. Cache disconnect is logical deletion, not a guarantee of forensic removal from filesystem backups/SSD storage. Stop after E; no homeserver, network listener, remote publishing or repository changes were performed.
 

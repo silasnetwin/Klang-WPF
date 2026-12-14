@@ -1,6 +1,6 @@
 # Authorized development queue
 
-Updated 26 November 2026. All work stays on sonabar-v2. No remote publication or deployment is authorized.
+Updated 26 November 2026. All work stays on klang-v2. No remote publication or deployment is authorized.
 
 ## Active: Intelligence, Performance & Polish update
 
@@ -20,9 +20,9 @@ INTELLIGENCE_UPDATE.md records the current implemented scope and gaps. No full g
 
 ## Queued: Full Feature Expansion & Ecosystem
 
-User explicitly requested this task start only after previous SonaBar tasks finish. Do not start the expansion or create fake integration controls while the active update remains unfinished. When it starts, first create docs/v2/FEATURE_PARITY.md from the then-current application, supplied references and permitted visible Wispr behavior.
+User explicitly requested this task start only after previous Klang tasks finish. Do not start the expansion or create fake integration controls while the active update remains unfinished. When it starts, first create docs/v2/FEATURE_PARITY.md from the then-current application, supplied references and permitted visible Wispr behavior.
 
-- Milestone A: SonaBar Mini hover/expanded interactions, themed compact tray menu, Home and dedicated Settings workspace. Preserve target identity and non-activating recording. Calendar panels show only real explicitly connected data.
+- Milestone A: Klang Mini hover/expanded interactions, themed compact tray menu, Home and dedicated Settings workspace. Preserve target identity and non-activating recording. Calendar panels show only real explicitly connected data.
 - Milestone B: Advanced Insights, private Voice Profile and original local Highlights image export. Real counts, explicit application/category mappings, defined percentage denominators, accurate timed savings and minimum-sample requirements.
 - Milestone C: High-priority optional Vibe Coding, beginning with approved local VS Code workspace vocabulary through supported extension APIs. Bounded incremental indexing, exclusions and no invented symbols, paths, tagging or command execution.
 - Milestone D: Explicitly started Notetaker improvements and an actual optional local stdio MCP server. Disabled by default, allowlisted read-only tools and per-tool permissions. Notes/transcripts need explicit approval. No ordinary history, clipboard, audio, credentials or private dictionary exposure.

@@ -1,6 +1,6 @@
 # Milestone D — Notetaker and local MCP
 
-29 November 2026. Continued `6677b88` on `sonabar-v2`. This is a bounded implemented and tested checkpoint; hardware and client limits below remain open. E/connectors/updates/homeserver were not started.
+29 November 2026. Continued `6677b88` on `klang-v2`. This is a bounded implemented and tested checkpoint; hardware and client limits below remain open. E/connectors/updates/homeserver were not started.
 
 ## Implemented behavior
 
@@ -15,9 +15,9 @@
 
 ## Read-only tools
 
-Diagnostics: `sonabar_get_status`, `sonabar_get_version`, `sonabar_get_statistics`, `sonabar_get_performance`, `sonabar_list_models`, `sonabar_get_settings_summary`, `sonabar_get_diagnostics`, `sonabar_get_workspace_status`.
+Diagnostics: `klang_get_status`, `klang_get_version`, `klang_get_statistics`, `klang_get_performance`, `klang_list_models`, `klang_get_settings_summary`, `klang_get_diagnostics`, `klang_get_workspace_status`.
 
-Approved notes: `sonabar_list_notes`, `sonabar_search_notes`, `sonabar_get_note`, `sonabar_get_summary`, `sonabar_get_action_items`.
+Approved notes: `klang_list_notes`, `klang_search_notes`, `klang_get_note`, `klang_get_summary`, `klang_get_action_items`.
 
 Schemas declare read-only and return structured results. Note content is explicitly untrusted data. Transcript responses are capped at 8,000 characters; summary/points/decisions/actions are bounded. Unapproved and unknown note IDs return the same unavailable error. Diagnostics exclude dictation text, clipboard/audio, dictionary, credentials, workspace paths and unfiltered settings. Performance reports scope cumulative CPU and instantaneous desktop RAM honestly; it is not a VRAM or inference benchmark.
 
@@ -40,22 +40,22 @@ The installed Codex app-server discovered all 13 tools through actual stdio in a
 
 ## Development build and setup
 
-Existing shortcut target: `dist/SonaBar-2-Timing/SonaBar.App.exe`. Adjacent helper: `SonaBar.Mcp.exe`. Stable installation is not replaced. Models, dictionary, settings and history remain in their existing external data directory. Managed self-contained publish reuses existing native inference binaries; no native engine rebuild or model download.
+Existing shortcut target: `dist/Klang-2-Timing/Klang.App.exe`. Adjacent helper: `Klang.Mcp.exe`. Stable installation is not replaced. Models, dictionary, settings and history remain in their existing external data directory. Managed self-contained publish reuses existing native inference binaries; no native engine rebuild or model download.
 
-Open Settings → MCP, enable the master switch and only the required tools. Keep SonaBar running. Use **Copy configuration** for the exact installed executable/profile. The equivalent Codex CLI command is:
+Open Settings → MCP, enable the master switch and only the required tools. Keep Klang running. Use **Copy configuration** for the exact installed executable/profile. The equivalent Codex CLI command is:
 
 ```powershell
-codex mcp add sonabar -- "C:\Users\silas\Documents\ChatGPT\SonaBar 2.0\SonaBar\dist\SonaBar-2-Timing\SonaBar.Mcp.exe" --data-root "C:\Users\silas\AppData\Local\SilasNet\SonaBar2Development"
+codex mcp add klang -- "C:\Users\silas\Documents\ChatGPT\Klang 2.0\Klang\dist\Klang-2-Timing\Klang.Mcp.exe" --data-root "C:\Users\silas\AppData\Local\SilasNet\Klang2Development"
 ```
 
-Restart/reload Codex after adding the entry. For notes, enable the desired note tools **and** approve each reviewed note. Disable/revoke from SonaBar to remove future access. If unavailable, verify that this desktop/profile is running, MCP is enabled and the adjacent helper exists. Other MCP clients are not certified by this milestone.
+Restart/reload Codex after adding the entry. For notes, enable the desired note tools **and** approve each reviewed note. Disable/revoke from Klang to remove future access. If unavailable, verify that this desktop/profile is running, MCP is enabled and the adjacent helper exists. Other MCP clients are not certified by this milestone.
 
 Managed publish commands:
 
 ```powershell
-dotnet publish src/SonaBar.App -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:DefineConstants=SONABAR_DEVELOPMENT -o artifacts/v2/milestone-d-publish
-dotnet publish src/SonaBar.Mcp -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:DefineConstants=SONABAR_DEVELOPMENT -o artifacts/v2/milestone-d-publish
-dotnet test tests/SonaBar.Tests -c Release
+dotnet publish src/Klang.App -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:DefineConstants=KLANG_DEVELOPMENT -o artifacts/v2/milestone-d-publish
+dotnet publish src/Klang.Mcp -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:DefineConstants=KLANG_DEVELOPMENT -o artifacts/v2/milestone-d-publish
+dotnet test tests/Klang.Tests -c Release
 ```
 
 The projects publish together to share the self-contained runtime. Full distribution packaging remains the existing build script's responsibility; no new installer/ZIP was requested here.

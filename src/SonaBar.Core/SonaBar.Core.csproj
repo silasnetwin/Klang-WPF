@@ -1,1 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>SonaBar.Core</AssemblyName></PropertyGroup><ItemGroup><EmbeddedResource Include="../../resources/vocabulary/essential-v1.json" LogicalName="SonaBar.Vocabulary.Essential" /></ItemGroup></Project>

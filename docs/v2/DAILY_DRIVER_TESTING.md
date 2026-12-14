@@ -1,9 +1,9 @@
-# SonaBar 2.0 personal development build
+# Klang 2.0 personal development build
 
-Launch SonaBar.App.exe from this folder. Keep all accompanying files together.
+Launch Klang.App.exe from this folder. Keep all accompanying files together.
 This is a self-contained Windows x64 development build. It uses a separate
-instance identity and %LOCALAPPDATA%/SilasNet/SonaBar2Development for settings,
-history, models and logs. The existing SonaBar installation is preserved.
+instance identity and %LOCALAPPDATA%/SilasNet/Klang2Development for settings,
+history, models and logs. The existing Klang installation is preserved.
 Development mode does not change the existing launch-at-login registry entry.
 
 ## Prepared configuration on Silas's PC
@@ -22,12 +22,12 @@ screenshots were fresh smoke-test profiles.
 
 ## Manual acceptance check
 
-1. Quit Wispr Flow and the original SonaBar from their trays to avoid hook
+1. Quit Wispr Flow and the original Klang from their trays to avoid hook
    conflicts. Launch this executable. Confirm Parakeet in the footer.
 2. Open a new blank Notepad document. Hold Caps Lock, speak and release it.
    Expected result is one insertion at the caret, with Notepad keeping focus.
 3. Say in German
-   Morgen um zehn Uhr besprechen wir SonaBar, Visual Studio und die nächsten
+   Morgen um zehn Uhr besprechen wir Klang, Visual Studio und die nächsten
    drei Schritte.
 4. Say mixed German-English
    Bitte öffne Visual Studio Code und ändere die Funktion BuildReport,
@@ -36,11 +36,11 @@ screenshots were fresh smoke-test profiles.
 5. Hold Caps Lock again, speak briefly, press Escape, then release Caps Lock.
    Expected result is cancellation with no inserted text.
 6. Repeat short dictations in a blank Chrome textarea and a new ChatGPT
-   composer. Inspect the text before sending anything. SonaBar should never
+   composer. Inspect the text before sending anything. Klang should never
    submit it automatically. Do not use a password field.
 7. Copy plain text before dictation, then verify paste still returns that text.
    Repeat with bold/italic text copied from Word or another rich editor.
-8. While recording, switch to a different window. Verify SonaBar refuses an
+8. While recording, switch to a different window. Verify Klang refuses an
    unrelated destination or offers recovery. Check no duplicate insertion.
 9. Quit the development app. Caps Lock must work normally again.
 

@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>Klang.Core</AssemblyName></PropertyGroup><ItemGroup><EmbeddedResource Include="../../resources/vocabulary/essential-v1.json" LogicalName="Klang.Vocabulary.Essential" /></ItemGroup></Project>

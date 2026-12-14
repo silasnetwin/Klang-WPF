@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>Klang.WindowsIntegration</AssemblyName><UseWPF>true</UseWPF><UseWindowsForms>true</UseWindowsForms></PropertyGroup><ItemGroup><InternalsVisibleTo Include="Klang.Tests" /></ItemGroup><ItemGroup><ProjectReference Include="../Klang.Core/Klang.Core.csproj" /></ItemGroup><ItemGroup></ItemGroup></Project>

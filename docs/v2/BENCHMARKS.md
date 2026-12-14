@@ -11,15 +11,15 @@ Measured 26 November 2026 on this Windows machine. Each model ran three file tra
 
 All transcripts reproduced the reference words with ten represented as 10. Formal WER, proper-name accuracy and human speech accuracy have not been evaluated. Native adapter duration describes output segments differently, so compare the shared input hashes and elapsed recognition times. Recognition times exclude recording, cleanup and insertion. Initialization is a first load in a fresh process with uncontrolled OS caching. Three repetitions cannot establish a meaningful P95. Whisper exceeds the one-second recognition budget on these samples. End-to-end targets remain unmeasured.
 
-Raw evidence resides in artifacts/v2/benchmarks, including WAVs, reference text, JSON transcripts, CPU time and working set samples. These artifacts are ignored by Git. Native DLLs came from the existing installed SonaBar build. Current source wrappers were compiled locally. Full native source provenance remains pending.
+Raw evidence resides in artifacts/v2/benchmarks, including WAVs, reference text, JSON transcripts, CPU time and working set samples. These artifacts are ignored by Git. Native DLLs came from the existing installed Klang build. Current source wrappers were compiled locally. Full native source provenance remains pending.
 
 ## Reproduction
 
-Build tests/SonaBar.NativeSmoke in Release and make its corresponding native DLLs available beside the executable. Install and verify the chosen model through SonaBar first. Run from the repository root using an existing 16 kHz mono PCM16 WAV.
+Build tests/Klang.NativeSmoke in Release and make its corresponding native DLLs available beside the executable. Install and verify the chosen model through Klang first. Run from the repository root using an existing 16 kHz mono PCM16 WAV.
 
 ```powershell
-dotnet build tests/SonaBar.NativeSmoke -c Release
-dotnet tests/SonaBar.NativeSmoke/bin/Release/net10.0-windows/SonaBar.NativeSmoke.dll --benchmark input.wav report.json small de
+dotnet build tests/Klang.NativeSmoke -c Release
+dotnet tests/Klang.NativeSmoke/bin/Release/net10.0-windows/Klang.NativeSmoke.dll --benchmark input.wav report.json small de
 ```
 
 Supported benchmark engine selection follows the existing catalog. The benchmark refuses missing models and performs no model download. Qwen needs the existing sidecar runtime configuration. CPU and memory measurements exclude child processes, so Qwen requires additional process-tree profiling.
@@ -30,7 +30,7 @@ Nemotron 3.5 ASR Streaming 0.6B includes German and English in its transcription
 
 Parakeet v3 supports 25 European languages. The current catalog uses a 713,975,456-byte GGUF under CC-BY-4.0. Its existing adapter is offline. Streaming requires a verified compatible model/runtime path. [Official model card](https://huggingface.co/nvidia/parakeet-tdt-0.6b-v3)
 
-Qwen3-ASR provides 0.6B and 1.7B candidates. The current catalog integrates 1.7B with approximately 4.09 GB of model files and a bundled Python runtime. Investigate its streaming API and native alternatives before extending packaging. Existing SonaBar capabilities advertise offline recognition. [Official repository](https://github.com/QwenLM/Qwen3-ASR)
+Qwen3-ASR provides 0.6B and 1.7B candidates. The current catalog integrates 1.7B with approximately 4.09 GB of model files and a bundled Python runtime. Investigate its streaming API and native alternatives before extending packaging. Existing Klang capabilities advertise offline recognition. [Official repository](https://github.com/QwenLM/Qwen3-ASR)
 
 Whisper Small currently uses 487,601,967 bytes and direct whisper.cpp. Quantization, CPU worker limits and compatible acceleration should be compared on the expanded corpus. [Official runtime](https://github.com/ggml-org/whisper.cpp)
 
@@ -40,11 +40,11 @@ Default engine selection remains open. Required next measurements include human 
 
 Natural English reference audio third_party/whisper.cpp/samples/jfk.wav, SHA-256 59DFB9A4ACB36FE2A2AFFC14BACBEE2920FF435CB13CC314A08C13F66BA7860E, duration 11 seconds. Existing Parakeet adapter produced the expected JFK sentence on all three runs. Recognition times were 1134, 804 and 782 ms. Initialization took 47 ms. Maximum sampled working set was 821 MiB. Raw report is artifacts/v2/benchmarks/parakeet-natural-en.json. This clip does not cover representative mixed-language or technical dictation.
 
-Isolated smoke process after overlay dismissal, no model loaded, measured 0.163% total CPU over 2.00 seconds and 174112768 bytes working set (166 MiB). This short sample does not establish sustained idle performance. nvidia-smi reported 567 MiB total GPU memory in use across the machine. Per-process SonaBar VRAM was not measured. The total cannot be attributed to SonaBar.
+Isolated smoke process after overlay dismissal, no model loaded, measured 0.163% total CPU over 2.00 seconds and 174112768 bytes working set (166 MiB). This short sample does not establish sustained idle performance. nvidia-smi reported 567 MiB total GPU memory in use across the machine. Per-process Klang VRAM was not measured. The total cannot be attributed to Klang.
 
 Provisional engine candidate is Parakeet TDT v3, based on synthetic German/English measurements and the natural English reference. Representative natural German and complete insertion latency still gate a production default change.
 
-Nemotron's official card describes native NeMo-Speech.cpp integration and OpenMDW-1.1 licensing. The pinned NeMo-Speech.cpp README lists Nemotron 3.5 ASR Streaming support alongside Parakeet. This is a plausible path through the existing native runtime. SonaBar's current adapter uses whole-file recognition, so it needs streaming C ABI lifecycle integration and verified model catalog entries before a fair local comparison. Nemotron has not been downloaded or benchmarked. No comparative speed or accuracy conclusion is established. [Official card](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b)
+Nemotron's official card describes native NeMo-Speech.cpp integration and OpenMDW-1.1 licensing. The pinned NeMo-Speech.cpp README lists Nemotron 3.5 ASR Streaming support alongside Parakeet. This is a plausible path through the existing native runtime. Klang's current adapter uses whole-file recognition, so it needs streaming C ABI lifecycle integration and verified model catalog entries before a fair local comparison. Nemotron has not been downloaded or benchmarked. No comparative speed or accuracy conclusion is established. [Official card](https://huggingface.co/nvidia/nemotron-3.5-asr-streaming-0.6b)
 
 ## Quality checkpoint resource sample — 26 November 2026
 

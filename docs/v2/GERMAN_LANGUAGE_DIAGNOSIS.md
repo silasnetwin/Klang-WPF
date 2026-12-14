@@ -45,4 +45,4 @@ Actual published-app smoke and full-window light/dark screenshots passed, includ
 
 After a normal intentional dictation, open Style → Compare last recognition. If “Yeah”/“it” already appear in Raw recognition, cleanup did not introduce them. If only Processed output differs, inspect that stage. This can be done with history disabled and no audio retention. Pairing the same approved real recording across engines remains necessary to choose a better acoustic model. No fresh microphone test was performed in this pass.
 
-The updated executable uses `dist/SonaBar-2-Timing/SonaBar.App.exe`. This diagnostic hotfix does not rebuild ZIP/installer packages; those still represent `0a796a1`.
+The updated executable uses `dist/Klang-2-Timing/Klang.App.exe`. This diagnostic hotfix does not rebuild ZIP/installer packages; those still represent `0a796a1`.

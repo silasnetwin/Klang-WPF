@@ -1,20 +1,20 @@
-# SonaBar recording mascot asset specification
+# Klang recording mascot asset specification
 
 ## Missing asset
 
-The repository currently contains only `resources/SonaBar-Mascot.png` and its app icon.
+The repository currently contains only `resources/Klang-Mascot.png` and its app icon.
 That PNG has the closed-mouth smile. The open-mouth character shown in the supplied reference
 is part of a dark comparison image and already contains a static waveform; it is not a clean,
 transparent recording-state asset that can be animated safely.
 
 ## Required recording-state image
 
-- **File:** `resources/SonaBar-Mascot-Recording.png`
+- **File:** `resources/Klang-Mascot-Recording.png`
 - **Format:** RGBA PNG with transparency outside the character.
 - **Canvas:** Match the existing mascot's 1254 × 1254 canvas and character alignment so the two
   states can cross-fade without the body jumping or changing scale.
 - **Character:** The same glossy turquoise/blue character, silhouette, proportions, highlights,
-  eyes, smile details, arms and lighting as `SonaBar-Mascot.png`.
+  eyes, smile details, arms and lighting as `Klang-Mascot.png`.
 - **Only intended change:** Replace the closed smile with a visibly open, softly rounded mouth.
   Keep the dark interior and subtle rim consistent with the supplied reference. Do not include
   waveform bars in the PNG; those must be drawn live by WPF.

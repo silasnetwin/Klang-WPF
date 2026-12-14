@@ -1,6 +1,6 @@
 param([string]$Output = (Join-Path $PSScriptRoot '../resources/sounds'))
 
-# Original SonaBar feedback tones. They are generated from sine waves here so
+# Original Klang feedback tones. They are generated from sine waves here so
 # the repository contains no third-party samples and every release can be
 # reproduced from source.
 $ErrorActionPreference = 'Stop'

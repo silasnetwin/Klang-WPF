@@ -1,8 +1,8 @@
-# SonaBar 2.0 progress
+# Klang 2.0 progress
 
 ## Foundation checkpoint — 26 November 2026
 
-Phase A is partially complete. Branch sonabar-v2 starts from public main at 1aab875. The parent workspace was an empty Git repository. Recursive clone completed at the pinned submodule revisions. No local source checkout existed in this workspace. The installed SonaBar build was found separately and supplied native DLLs for baseline measurements.
+Phase A is partially complete. Branch klang-v2 starts from public main at 1aab875. The parent workspace was an empty Git repository. Recursive clone completed at the pinned submodule revisions. No local source checkout existed in this workspace. The installed Klang build was found separately and supplied native DLLs for baseline measurements.
 
 Verified Release solution build with zero warnings and errors. All 247 xUnit tests passed. Existing isolated app smoke exited 0, created its test database under artifacts/v2/app-smoke and rendered all 19 pages with no page failures. Reviewed the real WPF-rendered compact screenshot. Its narrow dropdown navigation, blue readiness panel and large green recording button differ substantially from the requested v2 direction.
 
@@ -77,9 +77,9 @@ Chrome, Edge, Firefox and ChatGPT use clipboard preference. Existing read-back v
 
 The red notice now exposes its full text via automation name, tooltip and a wrapped details menu opened with the ellipsis. The menu supports explicitly copying the error. The visual design and speech engine were preserved.
 
-The corrected independently launchable build is dist/SonaBar-2-Development/SonaBar.App.exe. It was published self-contained, launched as SonaBar 2.0 Development and startup reached ready. Latest suite passes 252/252, including strengthened opaque-result expectations and browser clipboard preference checks. Actual corrected Chrome/ChatGPT insertion awaits the requested manual retest. This checkpoint does not claim successful real-world delivery.
+The corrected independently launchable build is dist/Klang-2-Development/Klang.App.exe. It was published self-contained, launched as Klang 2.0 Development and startup reached ready. Latest suite passes 252/252, including strengthened opaque-result expectations and browser clipboard preference checks. Actual corrected Chrome/ChatGPT insertion awaits the requested manual retest. This checkpoint does not claim successful real-world delivery.
 
-The earlier personal build preparation is included in this checkpoint. It isolates settings/models under LocalAppData/SilasNet/SonaBar2Development and uses an independent instance identity, without touching the installed launch-at-login entry. The installed profile already selected Parakeet. Earlier Whisper screenshots used isolated default smoke settings. Parakeet remains unchanged in the development profile.
+The earlier personal build preparation is included in this checkpoint. It isolates settings/models under LocalAppData/SilasNet/Klang2Development and uses an independent instance identity, without touching the installed launch-at-login entry. The installed profile already selected Parakeet. Earlier Whisper screenshots used isolated default smoke settings. Parakeet remains unchanged in the development profile.
 
 Clipboard investigation reproduced correct native RTF/HTML bytes while .NET 10 GetData returned empty or zero-filled strings. Native reader evidence was captured in artifacts/v2/clipboard-native.trx. Native common-format publication, raw rich-format capture, snapshot sequence guards and exact native assertions avoid the affected managed read path. File-drop paths and bitmap pixels are also checked. Tests retain exact text/format expectations and add 20 repeated roundtrips plus separate-service preservation. Unknown clipboard formats retain the existing OLE path. A runtime-specific issue remains the observed boundary, without a claim that a particular upstream patch causes it.
 
@@ -101,31 +101,31 @@ Remaining pages share warm, borderless cards with consistent 20/16-pixel padding
 
 A .NET 10 managed clipboard read again produced an empty plain-text result during repeated preservation tests. The clipboard service now uses the same native Unicode read approach as the existing raw rich-text path. Exact plain-text test assertions also read native clipboard contents. They retain the same expected string. No test was disabled. Final full suite passes 266/266, including all earlier 252 cases and 14 new cleanup cases. Release build reports zero warnings and errors. Native ASR smoke exits 0. Final overlay probe reports retained=true. An earlier desktop probe reported false while the desktop was active, so this is one successful controlled sample, not a universal focus guarantee.
 
-Built a flat-root portable ZIP and a self-contained development installer. Installer payload path is configurable for reproducibility. Development setup has an independent install folder, shortcuts, uninstall registration and startup key, preserving the existing installation. Native runtime and optional Qwen runtime are reused from the installed SonaBar package, with existing licenses. Model weights are excluded.
+Built a flat-root portable ZIP and a self-contained development installer. Installer payload path is configurable for reproducibility. Development setup has an independent install folder, shortcuts, uninstall registration and startup key, preserving the existing installation. Native runtime and optional Qwen runtime are reused from the installed Klang package, with existing licenses. Model weights are excluded.
 
-Installer --verify-payload checks mandatory files and path containment without installing. Verification exited 0 for 15701 entries. The installer is unsigned and an actual install/uninstall cycle has not been executed. The final launched SonaBar.App.dll hash matches the portable ZIP entry. Both packages include the final settings Save action.
+Installer --verify-payload checks mandatory files and path containment without installing. Verification exited 0 for 15701 entries. The installer is unsigned and an actual install/uninstall cycle has not been executed. The final launched Klang.App.dll hash matches the portable ZIP entry. Both packages include the final settings Save action.
 
 The updated development app was restarted after the user confirmed it was ready. Full-window screenshots under artifacts/v2/screenshots/polish-development include Home, Insights and the remaining utility/settings destinations in light and dark. Capsule captures are under artifacts/v2/screenshots/full-pill-idle.png and full-pill-processing.png.
 
 Outputs
-- dist/SonaBar-2-Development/SonaBar.App.exe
-- dist/SonaBar-2-Polish-Portable-x64.zip
-- dist/SonaBar-2-Polish-Setup-x64.exe
+- dist/Klang-2-Development/Klang.App.exe
+- dist/Klang-2-Polish-Portable-x64.zip
+- dist/Klang-2-Polish-Setup-x64.exe
 
 Build commands
-- dotnet test SonaBar.slnx -c Release
-- dotnet publish src/SonaBar.App -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:DefineConstants=SONABAR_DEVELOPMENT -o dist/SonaBar-2-Development
+- dotnet test Klang.slnx -c Release
+- dotnet publish src/Klang.App -c Release -r win-x64 --self-contained true -p:PublishTrimmed=false -p:DefineConstants=KLANG_DEVELOPMENT -o dist/Klang-2-Development
 - Create a flat-root ZIP from that folder with the existing runtime dependencies and license files.
-- dotnet publish installer/SonaBar.Setup -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DefineConstants=SONABAR_DEVELOPMENT -p:SonaBarPayloadPath=<absolute-ZIP-path>
+- dotnet publish installer/Klang.Setup -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DefineConstants=KLANG_DEVELOPMENT -p:KlangPayloadPath=<absolute-ZIP-path>
 - Run the resulting installer with --verify-payload <report-path> for read-only payload verification.
 
 Package SHA-256
-SonaBar-2-Polish-Portable-x64.zip 7FDDD035369DC6A70ACFC34D575CF60EADD97C686F08D0CD03A812F170A15969
-SonaBar-2-Polish-Setup-x64.exe 8EC7DCF1990D31A026E095155FB4F0F05BF1B66398D2BBEFF8A95EE8480BAFD2
+Klang-2-Polish-Portable-x64.zip 7FDDD035369DC6A70ACFC34D575CF60EADD97C686F08D0CD03A812F170A15969
+Klang-2-Polish-Setup-x64.exe 8EC7DCF1990D31A026E095155FB4F0F05BF1B66398D2BBEFF8A95EE8480BAFD2
 
 ## Quality checkpoint — 26 November 2026
 
-Continued from 0e9f081 on sonabar-v2. Preserved WPF, the working insertion backend, Parakeet selection and existing model files. Read and applied BAWA, Microsoft Windows design guidance, Astryx semantic design guidance and REA's authorized-analysis boundary. Existing Wispr observations were reused.
+Continued from 0e9f081 on klang-v2. Preserved WPF, the working insertion backend, Parakeet selection and existing model files. Read and applied BAWA, Microsoft Windows design guidance, Astryx semantic design guidance and REA's authorized-analysis boundary. Existing Wispr observations were reused.
 
 Implemented a compact Settings workspace in place of the duplicate oversized overflow popup and giant General navigation cards. File transcription, saved history and other technical destinations remain reachable. The former on-top action is now a session-only setting in General. Home has history and metric columns, a shortcut keycap, real aggregate values and a retention-disabled empty state with an explicit confirmation before enabling future transcript storage. New graphite tokens remove green/blue-gray large surfaces while retaining the light theme and native frame behavior.
 
@@ -137,7 +137,7 @@ The approved two-second local microphone test produced 39 callbacks and a peak l
 
 A quiet 30.10-second sample of the packaged application recorded no recording starts, 0.316% total-capacity CPU and 904–912 MiB Windows working set after Parakeet had loaded. Idle CPU met the initial <1% target in this sample. Working set remains a model-lifecycle concern. A prior sample overlapped recording attempts and is not classified as idle. A two-second post-capture smoke sample measured 1.66% CPU, which also misses the target for that brief interval. Active inference CPU/RAM/VRAM, fresh natural-speech WER and end-to-end insertion latency were not remeasured. No invented performance claims or new model benchmarks.
 
-Quality outputs are dist/SonaBar-2-Quality/SonaBar.App.exe, dist/SonaBar-2-Quality-Portable-x64.zip and dist/SonaBar-2-Quality-Setup-x64.exe. Packaging reuses existing native/runtime dependencies and licenses without including model weights. The original installation is preserved. The separate development build was launched. Executable and managed app hashes are compared against ZIP entries. The installer is unsigned. Payload validation does not establish clean-machine install/uninstall success.
+Quality outputs are dist/Klang-2-Quality/Klang.App.exe, dist/Klang-2-Quality-Portable-x64.zip and dist/Klang-2-Quality-Setup-x64.exe. Packaging reuses existing native/runtime dependencies and licenses without including model weights. The original installation is preserved. The separate development build was launched. Executable and managed app hashes are compared against ZIP entries. The installer is unsigned. Payload validation does not establish clean-machine install/uninstall success.
 
 This is a coherent tested checkpoint, not completion of the full ultimate-quality request. QUALITY_AUDIT.md prioritizes remaining functionality, UI coverage, lifecycle and physical tests. QUALITY_BUILD.md gives launch/testing instructions. MCP_ROADMAP.md documents future sanitized read-only tools without adding a server, listener or unused abstraction. Full Settings categorization, Scratchpad/Transforms, complete dictionary/snippet UX, installed-app icons, popup/dialog themes, long-session memory and mixed-DPI testing remain open.
 
@@ -167,7 +167,7 @@ The new packaged app was launched after the previous development app visibly rep
 
 A 30-second application sample overlapped three short recording starts and is explicitly not an idle result. It recorded 0.240% total CPU capacity and 225.6–250.9 MiB working set in that mixed interval. The targeted ASR calls with formatting enabled measured 869 ms for 7.41 seconds of synthetic German and 1134 ms for 11 seconds of public English, including fresh recognizer loading. Process CPU totals were 2828 ms and 3875 ms. Post-call working sets were 785.9 and 809.6 MiB. One observation per mode/language, same-process sequential calls and OS cache effects prevent a speed or memory improvement conclusion. These are not insertion latency, long-dictation, quiet-mode or VRAM measurements.
 
-Built dist/SonaBar-2-Intelligence/SonaBar.App.exe, dist/SonaBar-2-Intelligence-Portable-x64.zip and dist/SonaBar-2-Intelligence-Setup-x64.exe. Native/optional runtime dependencies and licenses are reused. Models are not bundled. Updated 21 managed archive entries and verified executable/App/Core/Transcription hashes against the launched folder. Installer payload verification exited 0 for 15,701 entries without installation. The original installation and previous quality packages are preserved. Installer remains unsigned and clean-machine installation is unverified.
+Built dist/Klang-2-Intelligence/Klang.App.exe, dist/Klang-2-Intelligence-Portable-x64.zip and dist/Klang-2-Intelligence-Setup-x64.exe. Native/optional runtime dependencies and licenses are reused. Models are not bundled. Updated 21 managed archive entries and verified executable/App/Core/Transcription hashes against the launched folder. Installer payload verification exited 0 for 15,701 entries without installation. The original installation and previous quality packages are preserved. Installer remains unsigned and clean-machine installation is unverified.
 
 Package SHA-256
 - Portable: 2405335ED0ABE27C00BD6B4CAD4B53018D4F3DB6F00BC32F0509DAE27A09CD8E
@@ -183,7 +183,7 @@ Created ROADMAP.md to consolidate all remaining requirements from the Intelligen
 
 Reproduced a small German cleanup defect with three new tests. The optional filler remover treated comma-delimited um as an English hesitation and could erase the German preposition. All three tests failed before the fix. Removed ambiguous um from that deletion rule, preserving clear hesitation removal such as ähm. Deliberate tradeoff: without reliable language/context, ambiguous English um may remain rather than deleting meaningful German text. No general spelling/grammar improvement or missing-word recovery is claimed.
 
-Focused verification: dotnet test tests/SonaBar.Tests -c Release --filter 'FullyQualifiedName~DictationPolishTests|FullyQualifiedName~TextPipelineTests'. Passed 95/95 with no skipped tests. Reports: artifacts/v2/limited-um-before.trx and artifacts/v2/limited-cleanup.trx. Existing assertions were not weakened. The full suite was not rerun in this limited pass; 284/284 is the prior checkpoint result, not a new full-suite claim.
+Focused verification: dotnet test tests/Klang.Tests -c Release --filter 'FullyQualifiedName~DictationPolishTests|FullyQualifiedName~TextPipelineTests'. Passed 95/95 with no skipped tests. Reports: artifacts/v2/limited-um-before.trx and artifacts/v2/limited-cleanup.trx. Existing assertions were not weakened. The full suite was not rerun in this limited pass; 284/284 is the prior checkpoint result, not a new full-suite claim.
 
 Scope: one production regex change, three regression cases and roadmap/progress documentation. No new model downloads, extensive benchmarks, subagents, UI changes, architecture changes, MCP, packaging, personal-data writes or remote operations. The running application and existing packages remain the previous b1ed915 build. This small cleanup fix is verified source code for a later build. Stop here at a local checkpoint.
 
@@ -203,7 +203,7 @@ Inspected the clean `f3fb1b2` checkpoint and reused completed notification, corr
 
 Full regression passed **320/320**, zero skipped, retaining all 307 prior tests. New tests cover calculation, period boundaries, negative values, coverage, persistence, deduplication and additive database migration. Actual app smoke verifies date validation and baseline save/reload/restore against an isolated store. Full-window light/dark and smaller-window screenshots inspected; fixed spacing and compact-field clipping, with rendered-character bounds checked. An initial smoke control walk preceded layout; corrected the wait and made smoke exceptions terminate with failure instead of hanging. Details and artifacts: TIME_SAVED.md.
 
-Published `dist/SonaBar-2-Timing/SonaBar.App.exe` and updated portable ZIP/development installer. Updated managed ZIP entries are compared by hash and the installer embedded payload is checked without installation. No new inference benchmark, model download, hidden microphone use, personal dictionary import, cloud service, subagent or remote operation. Natural-speech quality, broad automatic grammar/profiles, Parakeet CPU/peak-memory limits and a fresh live timing-to-UI/insertion check remain open. This is an incremental checkpoint, not completion of the entire Intelligence request.
+Published `dist/Klang-2-Timing/Klang.App.exe` and updated portable ZIP/development installer. Updated managed ZIP entries are compared by hash and the installer embedded payload is checked without installation. No new inference benchmark, model download, hidden microphone use, personal dictionary import, cloud service, subagent or remote operation. Natural-speech quality, broad automatic grammar/profiles, Parakeet CPU/peak-memory limits and a fresh live timing-to-UI/insertion check remain open. This is an incremental checkpoint, not completion of the entire Intelligence request.
 
 ## German substitutions and Qwen latency — 27 November 2026
 

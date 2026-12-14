@@ -1,0 +1,19 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/Klang.App/Klang.App.csproj" />
+    <Project Path="src/Klang.Audio/Klang.Audio.csproj" />
+    <Project Path="src/Klang.Core/Klang.Core.csproj" />
+    <Project Path="src/Klang.Enhancement/Klang.Enhancement.csproj" />
+    <Project Path="src/Klang.Meetings/Klang.Meetings.csproj" />
+    <Project Path="src/Klang.Models/Klang.Models.csproj" />
+    <Project Path="src/Klang.Storage/Klang.Storage.csproj" />
+    <Project Path="src/Klang.Transcription/Klang.Transcription.csproj" />
+    <Project Path="src/Klang.Updater/Klang.Updater.csproj" />
+    <Project Path="src/Klang.WindowsIntegration/Klang.WindowsIntegration.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/Klang.Tests/Klang.Tests.csproj">
+      <Platform Project="x64" />
+    </Project>
+  </Folder>
+</Solution>

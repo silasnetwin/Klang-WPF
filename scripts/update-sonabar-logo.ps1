@@ -1,7 +1,7 @@
 #requires -Version 7.0
 <#
 .SYNOPSIS
-    Builds the SonaBar icon set from the vector master in resources\SonaBar.svg.
+    Builds the Klang icon set from the vector master in resources\Klang.svg.
 
 .DESCRIPTION
     The SVG is the single source of truth for the brand. This script renders it with a
@@ -10,10 +10,10 @@
     without a browser can still build and ship the application.
 
 .EXAMPLE
-    pwsh ./scripts/update-sonabar-logo.ps1
+    pwsh ./scripts/update-klang-logo.ps1
 #>
 param(
-    [string]$Source = (Join-Path $PSScriptRoot '..\resources\SonaBar.svg'),
+    [string]$Source = (Join-Path $PSScriptRoot '..\resources\Klang.svg'),
     [int]$RenderSize = 1024
 )
 
@@ -48,7 +48,7 @@ if ($null -eq $renderer) {
     throw 'No Chromium based browser was found. Install Chrome or Edge to rebuild the icons from the SVG.'
 }
 
-$workRoot = Join-Path ([IO.Path]::GetTempPath()) ('SonaBar-logo-' + [Guid]::NewGuid().ToString('N'))
+$workRoot = Join-Path ([IO.Path]::GetTempPath()) ('Klang-logo-' + [Guid]::NewGuid().ToString('N'))
 New-Item -ItemType Directory -Path $workRoot -Force | Out-Null
 try {
     $page = Join-Path $workRoot 'page.html'
@@ -75,7 +75,7 @@ using System.Drawing.Drawing2D;
 using System.Drawing.Imaging;
 using System.IO;
 
-public static class SonaBarIconWriter
+public static class KlangIconWriter
 {
     public static void Write(string master, string destination, int[] sizes)
     {
@@ -100,9 +100,9 @@ public static class SonaBarIconWriter
                 canvas.PixelOffsetMode = PixelOffsetMode.HighQuality;
                 canvas.DrawImage(square, 0, 0, size, size);
             }
-            icon.Save(System.IO.Path.Combine(destination, $"SonaBar-{size}.png"), ImageFormat.Png);
+            icon.Save(System.IO.Path.Combine(destination, $"Klang-{size}.png"), ImageFormat.Png);
         }
-        square.Save(System.IO.Path.Combine(destination, "SonaBar-Source.png"), ImageFormat.Png);
+        square.Save(System.IO.Path.Combine(destination, "Klang-Source.png"), ImageFormat.Png);
     }
 
     public static void WriteMark(string master, string destination)
@@ -124,8 +124,8 @@ public static class SonaBarIconWriter
     {
         var frames = new byte[sizes.Length][];
         for (var i = 0; i < sizes.Length; i++)
-            frames[i] = System.IO.File.ReadAllBytes(System.IO.Path.Combine(destination, $"SonaBar-{sizes[i]}.png"));
-        using var output = new BinaryWriter(System.IO.File.Create(System.IO.Path.Combine(destination, "SonaBar.ico")));
+            frames[i] = System.IO.File.ReadAllBytes(System.IO.Path.Combine(destination, $"Klang-{sizes[i]}.png"));
+        using var output = new BinaryWriter(System.IO.File.Create(System.IO.Path.Combine(destination, "Klang.ico")));
         output.Write((ushort)0);
         output.Write((ushort)1);
         output.Write((ushort)frames.Length);
@@ -148,12 +148,12 @@ public static class SonaBarIconWriter
 '@
 
     $sizes = @(16, 24, 32, 48, 64, 128, 256)
-    [SonaBarIconWriter]::Write($master, $resourceRoot, $sizes)
-    [SonaBarIconWriter]::WriteIcon($resourceRoot, $sizes)
+    [KlangIconWriter]::Write($master, $resourceRoot, $sizes)
+    [KlangIconWriter]::WriteIcon($resourceRoot, $sizes)
 
     # The transparent mark is used inside the application, where a bright tile would break
     # the dark surface. It is rendered from the vector as well.
-    $markSource = Join-Path $resourceRoot 'SonaBar-mark.svg'
+    $markSource = Join-Path $resourceRoot 'Klang-mark.svg'
     if (Test-Path -LiteralPath $markSource) {
         $markPage = Join-Path $workRoot 'mark.html'
         $markUrl = 'file:///' + ($markSource -replace '\\', '/')
@@ -171,10 +171,10 @@ img{display:block;width:100vw;height:100vh}
             --screenshot="$markMaster" ("file:///" + ($markPage -replace '\\', '/')) 2>$null | Out-Null
         $ErrorActionPreference = $previous
         if (Test-Path -LiteralPath $markMaster) {
-            [SonaBarIconWriter]::WriteMark($markMaster, (Join-Path $resourceRoot 'SonaBar-Mark.png'))
+            [KlangIconWriter]::WriteMark($markMaster, (Join-Path $resourceRoot 'Klang-Mark.png'))
         }
     }
-    Write-Host "SonaBar icons rebuilt from $sourcePath"
+    Write-Host "Klang icons rebuilt from $sourcePath"
 }
 finally {
     Remove-Item -LiteralPath $workRoot -Recurse -Force -ErrorAction SilentlyContinue

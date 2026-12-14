@@ -1,10 +1,10 @@
-# SonaBar 2.0
+# Klang 2.0
 
-**Private, local-first voice dictation for Windows.** SonaBar turns speech into text in the application you are using, with a compact recording pill, a native desktop workspace and optional tools for notes and development.
+**Private, local-first voice dictation for Windows.** Klang turns speech into text in the application you are using, with a compact recording pill, a native desktop workspace and optional tools for notes and development.
 
-![SonaBar Home in the light theme](docs/assets/readme/home-light.png)
+![Klang Home in the light theme](docs/assets/readme/home-light.png)
 
-SonaBar is an actively developed Windows application. Core speech recognition runs locally after you install a model. Some optional features can contact external services when you explicitly configure or use them; see [Privacy and connections](#privacy-and-connections).
+Klang is an actively developed Windows application. Core speech recognition runs locally after you install a model. Some optional features can contact external services when you explicitly configure or use them; see [Privacy and connections](#privacy-and-connections).
 
 ## Features
 
@@ -53,7 +53,7 @@ These are screenshots of the running native application captured during verifica
 
 ## Speech pipeline
 
-SonaBar captures audio only after the user starts dictation or a Notetaker session. Speech recognition runs through local native runtimes: NeMo-Speech.cpp for Parakeet TDT 0.6B v3 and whisper.cpp for Whisper. Runtime components are packaged with the application; model weights are installed separately and remain on the device. Parakeet remains provisional: broad natural-speech accuracy and sustained resource behavior have not been established for every accent, language mix or environment.
+Klang captures audio only after the user starts dictation or a Notetaker session. Speech recognition runs through local native runtimes: NeMo-Speech.cpp for Parakeet TDT 0.6B v3 and whisper.cpp for Whisper. Runtime components are packaged with the application; model weights are installed separately and remain on the device. Parakeet remains provisional: broad natural-speech accuracy and sustained resource behavior have not been established for every accent, language mix or environment.
 
 After recognition, deterministic formatting, approved dictionary rules and optional coding vocabulary may adjust text. Ordinary dictation does not require a writing model. Optional grammar review and Notetaker summaries use an already installed local Ollama model when explicitly requested; model quality and latency need user review. If local correction fails, the original transcript is retained.
 
@@ -71,14 +71,14 @@ See [Notetaker and MCP details](docs/v2/NOTETAKER_MCP_MILESTONE.md), [connector 
 
 ## Installation
 
-Download current published files from [GitHub Releases](https://github.com/silasnetwin/SonaBar/releases):
+Download current published files from [GitHub Releases](https://github.com/silasnetwin/Klang/releases):
 
-- **Installer:** `SonaBar-Setup-x64.exe` installs per user and does not require administrator rights.
-- **Portable:** `SonaBar-Portable-x64.zip`; extract it and launch `SonaBar.App.exe`.
+- **Installer:** `Klang-Setup-x64.exe` installs per user and does not require administrator rights.
+- **Portable:** `Klang-Portable-x64.zip`; extract it and launch `Klang.App.exe`.
 
 The installer and portable package are currently unsigned. A checksum can detect accidental file changes, but does not prove who published a file. Review the release and Windows security prompts before running downloaded software. Do not use these links as a promise that a newer release exists; check the Releases page for available assets.
 
-Speech models are separate downloads. Install one from SonaBar's Models settings before dictating. Models carry their own terms and licenses. Development builds use a separate data directory from stable installs; do not copy or delete local data directories when switching builds.
+Speech models are separate downloads. Install one from Klang's Models settings before dictating. Models carry their own terms and licenses. Development builds use a separate data directory from stable installs; do not copy or delete local data directories when switching builds.
 
 ## Developer build
 
@@ -87,25 +87,25 @@ The application is a native C# WPF desktop app targeting Windows, with local C# 
 Requirements: Windows x64, Git with submodules, .NET 10 SDK, Visual Studio 2022 C++ desktop workload, CMake and vcpkg. From a PowerShell prompt:
 
 ```powershell
-git clone --recurse-submodules https://github.com/silasnetwin/SonaBar.git
-cd SonaBar
+git clone --recurse-submodules https://github.com/silasnetwin/Klang.git
+cd Klang
 ./build.ps1 -Configuration Release
 ```
 
 The build script restores dependencies, compiles native runtimes, runs tests and produces the portable ZIP and per-user installer under `dist/`. It may download build dependencies, but does not download speech-model weights. For managed-only iteration after restore:
 
 ```powershell
-dotnet build SonaBar.slnx -c Release
-dotnet test SonaBar.slnx -c Release
+dotnet build Klang.slnx -c Release
+dotnet test Klang.slnx -c Release
 ```
 
-See [VS Code adapter setup](extensions/sonabar-vscode/README.md), [architecture](docs/v2/ARCHITECTURE.md), [roadmap](docs/v2/ROADMAP.md), [known limitations](docs/v2/KNOWN_LIMITATIONS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
+See [VS Code adapter setup](extensions/klang-vscode/README.md), [architecture](docs/v2/ARCHITECTURE.md), [roadmap](docs/v2/ROADMAP.md), [known limitations](docs/v2/KNOWN_LIMITATIONS.md) and [third-party notices](THIRD_PARTY_NOTICES.md).
 
 ## Known limitations
 
 - Parakeet and Whisper have not been validated across a broad, representative set of natural German, English and mixed-language speech. Parakeet's current decoder does not expose acoustic language prompting or language identification.
 - German/English grammar correction is conservative. General grammar quality, accents, slang, self-corrections, numbers and technical terminology can vary; review important text before use.
-- UI Automation varies between applications. SonaBar refuses password fields, browser address bars, terminals under restrictive policies, and targets Windows cannot verify. Focus the intended editable field first. Automatic Enter/submission is disabled by default.
+- UI Automation varies between applications. Klang refuses password fields, browser address bars, terminals under restrictive policies, and targets Windows cannot verify. Focus the intended editable field first. Automatic Enter/submission is disabled by default.
 - Notetaker live transcription is batched rather than token-streaming; speaker separation is unavailable. System-audio capture depends on Windows audio devices and has not been verified across all hardware.
 - The VS Code adapter is an explicit snapshot handoff. Codex, Visual Studio and Cursor do not have direct workspace adapters here. The workspace index is bounded and is not a full compiler/parser.
 - MCP compatibility was verified with Codex discovery/protocol checks; invocation selected by a signed-in model inside a chat is not guaranteed. Only approved notes are shared, and external clients may send their content to their provider.
@@ -116,6 +116,6 @@ Progress and test scope are recorded in [docs/v2/PROGRESS.md](docs/v2/PROGRESS.m
 
 ## License and acknowledgements
 
-SonaBar application code is proprietary; all rights reserved. See [LICENSE](LICENSE). Third-party runtimes and libraries remain under their own licenses. Read [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the accompanying license files before redistribution.
+Klang application code is proprietary; all rights reserved. See [LICENSE](LICENSE). Third-party runtimes and libraries remain under their own licenses. Read [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) and the accompanying license files before redistribution.
 
-SonaBar is developed by [SilasNet](https://github.com/silasnetwin).
+Klang is developed by [SilasNet](https://github.com/silasnetwin).

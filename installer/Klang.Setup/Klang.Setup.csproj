@@ -1,0 +1,5 @@
+<Project Sdk="Microsoft.NET.Sdk">
+ <PropertyGroup><OutputType>WinExe</OutputType><UseWPF>true</UseWPF><AssemblyName>Klang-Setup-x64</AssemblyName><!-- Previous installer icon retained as a reference: ../../resources/Klang.ico --><ApplicationIcon>../../resources/Klang-Mascot.ico</ApplicationIcon><ApplicationManifest>../../src/Klang.App/app.manifest</ApplicationManifest></PropertyGroup>
+ <PropertyGroup><KlangPayloadPath Condition="'$(KlangPayloadPath)'==''">../../dist/Klang-Portable-x64.zip</KlangPayloadPath></PropertyGroup>
+ <ItemGroup Condition="Exists('$(KlangPayloadPath)')"><EmbeddedResource Include="$(KlangPayloadPath)" LogicalName="Klang.Payload.zip"/></ItemGroup>
+</Project>

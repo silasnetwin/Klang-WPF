@@ -1,18 +1,18 @@
 # Changelog
 
-All notable changes to SonaBar are documented here. Versions follow
+All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
 ## [Unreleased]
 
 ### Added
 
-- **One compact everyday window.** SonaBar now opens in a 430 x 660
+- **One compact everyday window.** Klang now opens in a 430 x 660
   `MainWindow` with the current state, mode, shortcut, model, effective
   processing path, the last transcription, copy and a single start/stop action.
   The old 1080 x 780 workspace no longer exists. All 20 pages are reached from
   the **Go to** selector, and the header gear opens compact settings. Closing the
-  window keeps SonaBar in the tray; **Tray > Tools** provides Home, History,
+  window keeps Klang in the tray; **Tray > Tools** provides Home, History,
   Transcribe File, Meeting Mode and All settings shortcuts.
 - **Compact settings.** Mode, shortcut capture, minimum push-to-talk hold,
   installed model or automatic profile, language, processing device and Whisper
@@ -26,14 +26,14 @@ All notable changes to SonaBar are documented here. Versions follow
   icon highlight, so keyboard focus stays visible without the broken-looking
   dashed box.
 - **Custom compact chrome.** The native caption buttons are replaced by vector
-  pin, settings, minimize and close controls beside a circular SonaBar mark, a
+  pin, settings, minimize and close controls beside a circular Klang mark, a
   privacy pill and a manual title-bar drag surface. The pin toggles always-on-top
   for the current session only. Windows 11 supplies rounded DWM corners; Windows
   10 may show square corners.
 - **Selected-text editing stays on the original passage.** The captured passage
   is carried through focus changes and Chromium accessibility-node replacement,
   restored immediately before input, and verified again. If it cannot be
-  restored unambiguously, SonaBar refuses the edit instead of appending at a
+  restored unambiguously, Klang refuses the edit instead of appending at a
   lost caret or duplicating text.
 - **Translation retries with a preservation contract.** A response that loses
   protected names or numbers, or that mostly repeats the source wording, is
@@ -50,7 +50,7 @@ All notable changes to SonaBar are documented here. Versions follow
 - **Parakeet speech-context plumbing.** Installed custom words are passed to
   NeMo-Speech.cpp as one native speech-context request, capped at 64
   deduplicated phrases. The current TDT head logs that it ignores speech
-  contexts without a Flashlight decoder, so SonaBar does not claim a Parakeet
+  contexts without a Flashlight decoder, so Klang does not claim a Parakeet
   accuracy gain; Whisper and local writing still use the words.
 - **Settings schema 5.** Existing `Backend` values migrate to `ProcessingDevice`;
   `CpuThreads` and `MinHoldMs` are clamped when a settings file is hand-edited.
@@ -73,7 +73,7 @@ All notable changes to SonaBar are documented here. Versions follow
   and punctuation, so `be right back` and `e.g.` work. Matching is
   case-insensitive, requires a word boundary and prefers the longest
   alternative. The setting is off by default, ignores injected input, skips
-  SonaBar's own window and password fields, clears the typed buffer on a mouse
+  Klang's own window and password fields, clears the typed buffer on a mouse
   click or line break, and warns that games or elevated apps may reject injected
   text.
 - **Parakeet TDT 0.6B v3 now runs from the release package.** The NeMo-Speech.cpp
@@ -85,7 +85,7 @@ All notable changes to SonaBar are documented here. Versions follow
   downloads a pinned seven-file model bundle, verifies every file, and runs it in
   an isolated Python sidecar over a random per-launch Windows named pipe with
   mutual HMAC authentication. It supports 30 languages plus automatic detection,
-  uses no network listener, and maps SonaBar's `tl` code to the model's `fil`
+  uses no network listener, and maps Klang's `tl` code to the model's `fil`
   code. Native smoke and lifecycle probes now pass on CPU with the packaged
   runtime, including automatic detection, cancellation and sidecar restart.
 - **The Qwen runtime ships with the app.** `build.ps1` packages a pinned
@@ -104,7 +104,7 @@ All notable changes to SonaBar are documented here. Versions follow
 
 ### Fixed
 
-- **Starting SonaBar again returns the compact window.** A second launch now
+- **Starting Klang again returns the compact window.** A second launch now
   signals the running instance and exits silently instead of showing a blocking
   "already running" message box. The warning remains only when the existing
   process is a different build path, and the decision is covered by focused
@@ -114,7 +114,7 @@ All notable changes to SonaBar are documented here. Versions follow
   into a valid hold. The compact button also stops and inserts while recording
   instead of cancelling the dictation.
 - **Onboarding now returns to the compact window.** Finishing the Welcome flow
-  shows the everyday `MainWindow` instead of leaving SonaBar tray-only until the
+  shows the everyday `MainWindow` instead of leaving Klang tray-only until the
   next launch.
 - **GPU fallback reaches the user.** The router now forwards Whisper's CPU
   fallback notice, and the effective processing summary changes to
@@ -128,16 +128,16 @@ All notable changes to SonaBar are documented here. Versions follow
   pastes into the verified foreground window for games such as Roblox that
   expose no text provider, instead of stopping with "Windows could not inspect
   this field safely." Selection editing still requires an inspectable field.
-- **The Start button now targets the app behind SonaBar.** SonaBar remembers the
+- **The Start button now targets the app behind Klang.** Klang remembers the
   last external foreground window and restores it before capture when dictation
   or selection editing starts from its own window. Starting a dictation from the
   app no longer targets its own button and reports a false insertion failure.
 - **Chromium keeps its caret after the Start button.** Reactivating a browser
   contenteditable can leave UI Automation focus on the editor while the DOM
-  focus falls back to the page body. When dictation starts from SonaBar, the
+  focus falls back to the page body. When dictation starts from Klang, the
   insertion service now clicks the stored caret (or the middle of an empty
   field) and verifies foreground and keyboard focus again immediately before
-  SendInput, so Chrome and Claude receive the text instead of a SonaBar field.
+  SendInput, so Chrome and Claude receive the text instead of a Klang field.
 - **Rich Chromium/Electron composers receive one atomic paste.** Discord/Slate,
   Slack, Teams, VS Code/Cursor/OpenCode, ChatGPT, Notion, Obsidian, Element,
   Signal, Telegram, WhatsApp and contenteditable/CodeMirror/Monaco/ProseMirror
@@ -149,7 +149,7 @@ All notable changes to SonaBar are documented here. Versions follow
   `slateTextArea` probe verified the full paste and the normalized
   `changed_assumed` path.
 - **Browser page selections are not field selections.** Chromium can expose the
-  page-level selection through a contenteditable's TextPattern. SonaBar now
+  page-level selection through a contenteditable's TextPattern. Klang now
   requires the selected text to occur inside the field's own content, so
   selecting page text no longer opens the selection editor instead of starting
   dictation.
@@ -158,28 +158,28 @@ All notable changes to SonaBar are documented here. Versions follow
   `Document` instead of trusting a stale global focus element. Claude and other
   Chromium contenteditables are found reliably, and a delayed UI Automation value
   update no longer causes a duplicate SendInput insertion.
-- **Focus restore survives Windows' foreground lock.** Before delivery SonaBar
+- **Focus restore survives Windows' foreground lock.** Before delivery Klang
   attaches to both the current foreground thread and the target thread, retries
   activation, and keeps a window-switch fallback. It no longer unmaximizes a
   target that was intentionally maximized. A browser, editor or game behind
-  SonaBar or its overlay no longer fails with "Windows prevented restoring focus."
+  Klang or its overlay no longer fails with "Windows prevented restoring focus."
 - **Slow transcriptions keep a usable insertion target.** A UI Automation
   selection captured before a long transcription can expire while the target
-  field is still healthy. SonaBar now logs the stale selection, reacquires the
+  field is still healthy. Klang now logs the stale selection, reacquires the
   focused editable node, retries `SetFocus` and foreground activation, and
   continues at the current caret instead of failing the whole dictation.
   Replacement paths still validate the original passage and refuse an unsafe
   edit. New diagnostics distinguish `selection_restore_failed`,
   `selection_reacquired` and `final_after_restore;attempt=...`.
 - **Tray status updates no longer throw.** The tooltip now measures the full
-  `SonaBar · ` prefix before applying the 63-character Windows limit. The old
+  `Klang · ` prefix before applying the 63-character Windows limit. The old
   hard-coded prefix length was one character too long, so changing the status
   could raise `ArgumentOutOfRangeException` and show a spurious error notice.
 - **Autostart is registered on first launch.** The per-user `Run` value is now
   written during initialization as well as when settings are saved, so a fresh
   install starts with the tray entry when "Launch at login" is enabled. Registry
   errors are logged without preventing the app from starting.
-- **SonaBar now exits cleanly after the application smoke test.** The service
+- **Klang now exits cleanly after the application smoke test.** The service
   container and the speech router both disposed the Qwen engine; the second
   disposal waited on an already disposed semaphore and could leave a hidden
   process behind. Engine disposal is now idempotent, the smoke test no longer
@@ -195,7 +195,7 @@ All notable changes to SonaBar are documented here. Versions follow
 - **Compact dictation-bar interface.** The shell now uses a light palette by
   default, native Windows chrome with minimize and close, the **Go to** page
   selector, white cards, green positive actions and a blue record control.
-  SonaBar is an independent SilasNet application. The window is fixed at a
+  Klang is an independent SilasNet application. The window is fixed at a
   compact size and keeps per-monitor DPI.
 - **Dictation delivery is verified end to end.** Native edit, UI Automation,
   Unicode and clipboard paths now confirm the text in the target; browser
@@ -219,7 +219,7 @@ All notable changes to SonaBar are documented here. Versions follow
 ### Fixed
 
 - **The window no longer freezes while a dictation starts.** Inspecting the focused field
-  inside SonaBar itself made the automation thread and the interface thread wait for each
+  inside Klang itself made the automation thread and the interface thread wait for each
   other. A field that belongs to the program is now inspected on the interface thread;
   every other application is inspected on the dedicated automation thread with a hard
   timeout.
@@ -237,7 +237,7 @@ All notable changes to SonaBar are documented here. Versions follow
 
 - Native Windows title bar with a themed caption, border and window corner preference;
   the custom traffic-light controls were removed.
-- One palette for the whole program in `src/SonaBar.App/Palette.cs`; dark is the default for
+- One palette for the whole program in `src/Klang.App/Palette.cs`; dark is the default for
   new installations, and an existing choice is preserved.
 - Blue brand mark instead of the previous green gradients.
 - Overview, Models and Settings pages compacted: no duplicate headline, equal-width entry
@@ -269,5 +269,5 @@ All notable changes to SonaBar are documented here. Versions follow
 
 ## [0.1.0] – 2026-09-28
 
-- First internal build of the SonaBar shell: dictation, history, models, meeting capture,
+- First internal build of the Klang shell: dictation, history, models, meeting capture,
   local rewriting, updater scaffolding.

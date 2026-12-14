@@ -1,2 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>SonaBar.Models</AssemblyName></PropertyGroup><ItemGroup><ProjectReference Include="../SonaBar.Core/SonaBar.Core.csproj" /></ItemGroup><ItemGroup></ItemGroup><ItemGroup><EmbeddedResource Include="catalog.json" LogicalName="SonaBar.Models.catalog.json" /></ItemGroup></Project>
-

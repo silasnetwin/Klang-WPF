@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><AssemblyName>Klang.Audio</AssemblyName></PropertyGroup><ItemGroup><ProjectReference Include="../Klang.Core/Klang.Core.csproj" /></ItemGroup><ItemGroup><PackageReference Include="NAudio" Version="2.2.1" /></ItemGroup></Project>

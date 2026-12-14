@@ -43,7 +43,7 @@ Stop after B. C–E remain deferred.
 
 Stop at C checkpoint. D/E and homeserver deferred.
 
-## D1 — A clearer SonaBar workspace and restored Insights
+## D1 — A clearer Klang workspace and restored Insights
 
 - [x] Keep Dictation, Files, History, and Settings as the visible main destinations; restore Insights and keep Meeting reversibly hidden from primary navigation.
 - [x] Keep the mascot and live waveform in a compact, readable recording overlay with clear recording/processing states and an unobtrusive live preview.

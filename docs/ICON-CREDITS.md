@@ -1,8 +1,8 @@
 # Icon credits
 
-SonaBar uses the **Lucide Line Icons** collection distributed by SVG Repo. Each SVG below is included locally from its individual SVG Repo asset page; those pages identify Lucide Contributors as the author and list the asset license as MIT. The app bundles the SVG Repo MIT notice and the applicable Lucide upstream notices in `src/SonaBar.App/Assets/Icons/LICENSE.txt`.
+Klang uses the **Lucide Line Icons** collection distributed by SVG Repo. Each SVG below is included locally from its individual SVG Repo asset page; those pages identify Lucide Contributors as the author and list the asset license as MIT. The app bundles the SVG Repo MIT notice and the applicable Lucide upstream notices in `src/Klang.App/Assets/Icons/LICENSE.txt`.
 
-The SVG files are rendered by the WPF icon helper. Their vector geometry is retained, while the original fixed stroke color is supplied by the containing control so icons follow SonaBar's active theme.
+The SVG files are rendered by the WPF icon helper. Their vector geometry is retained, while the original fixed stroke color is supplied by the containing control so icons follow Klang's active theme.
 
 | Local asset | SVG Repo source | License and author |
 | --- | --- | --- |

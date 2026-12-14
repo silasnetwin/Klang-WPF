@@ -1,6 +1,6 @@
 # Milestone C — Vibe Coding checkpoint
 
-Completed bounded implementation/verification on 28–29 November 2026, continuing `2241d04` on `sonabar-v2`. This report distinguishes tested code from remaining physical/interactive gates. No Milestone D/E work, new speech model, mandatory LLM, remote deployment, subagent or web runtime.
+Completed bounded implementation/verification on 28–29 November 2026, continuing `2241d04` on `klang-v2`. This report distinguishes tested code from remaining physical/interactive gates. No Milestone D/E work, new speech model, mandatory LLM, remote deployment, subagent or web runtime.
 
 ## Implemented
 
@@ -13,11 +13,11 @@ Completed bounded implementation/verification on 28–29 November 2026, continui
 
 ## Optional VS Code adapter
 
-`extensions/sonabar-vscode` is a real, small command-based extension using documented Workspace Trust and document-symbol APIs. Connect/disconnect, active approved workspace checks, explicit vocabulary export and status are implemented. SonaBar creates a 256-bit pairing file restricted to the current Windows user. The adapter exports an HMAC-signed local snapshot; explicit import verifies signature, exact approved root/files, one-hour age, term/type/link/size limits. Revoke rotates/removes access. There is **no listener, port, watcher or automatic import**; this is an authenticated snapshot handoff, not a live IDE connection. No source text or pairing key is included in vocabulary packets.
+`extensions/klang-vscode` is a real, small command-based extension using documented Workspace Trust and document-symbol APIs. Connect/disconnect, active approved workspace checks, explicit vocabulary export and status are implemented. Klang creates a 256-bit pairing file restricted to the current Windows user. The adapter exports an HMAC-signed local snapshot; explicit import verifies signature, exact approved root/files, one-hour age, term/type/link/size limits. Revoke rotates/removes access. There is **no listener, port, watcher or automatic import**; this is an authenticated snapshot handoff, not a live IDE connection. No source text or pairing key is included in vocabulary packets.
 
-Provider calls are limited to up to 200 approved paths, 100 symbols/source and a 30-second session, with a 1.5-second per-provider wait. Timed-out providers may finish within the IDE; SonaBar never polls or starts idle indexing. Pair again after approving newly added paths.
+Provider calls are limited to up to 200 approved paths, 100 symbols/source and a 30-second session, with a 1.5-second per-provider wait. Timed-out providers may finish within the IDE; Klang never polls or starts idle indexing. Pair again after approving newly added paths.
 
-Codex public CLI help was inspected. No unverified external vocabulary API, private app-server surface, authentication data or proprietary code was used. Codex/Visual Studio/Cursor/Terminal use the functional manual workspace snapshot. No native file tagging or direct protocol integration is claimed. Setup and exact commands: ../../extensions/sonabar-vscode/README.md.
+Codex public CLI help was inspected. No unverified external vocabulary API, private app-server surface, authentication data or proprietary code was used. Codex/Visual Studio/Cursor/Terminal use the functional manual workspace snapshot. No native file tagging or direct protocol integration is claimed. Setup and exact commands: ../../extensions/klang-vscode/README.md.
 
 Official references used: [VS Code symbol commands](https://code.visualstudio.com/api/references/commands), [Workspace Trust](https://code.visualstudio.com/api/extension-guides/workspace-trust), [extension API](https://code.visualstudio.com/api/references/vscode-api), [extension testing](https://code.visualstudio.com/api/working-with-extensions/testing-extension). BAWA native Windows design/build/testing guidance and Microsoft Windows UI guidance were applied to existing WPF. Astryx form-layout guidance informed label/control consistency without installing React. REA instructions exclude ordinary source-repository analysis; existing authorized reference findings were reused without redundant binary scans or private API inspection.
 
@@ -35,7 +35,7 @@ Highlights preview uses high-quality bitmap resampling, pixel snapping/layout ro
 
 ## Measured additional processing
 
-Isolated test store, explicitly approved SonaBar source checkout, no personal app connection or ASR model loaded:
+Isolated test store, explicitly approved Klang source checkout, no personal app connection or ASR model loaded:
 
 | Measurement | Result |
 |---|---|
@@ -57,7 +57,7 @@ Isolated test store, explicitly approved SonaBar source checkout, no personal ap
 - `artifacts/v2/milestone-c-verified/{coding-checks.json,milestone-b-checks.json,coding-real-repository-performance.json}`.
 - `artifacts/v2/milestone-c-extension-tests.log`, `milestone-c-vscode-host.json`.
 - Actual native screenshots and exported artwork: `artifacts/v2/screenshots/milestone-c/INDEX.md`.
-- Development executable remains `dist/SonaBar-2-Timing/SonaBar.App.exe`; BUILDINFO.txt/deployment evidence identify the checkpoint. No stable-installation replacement or unnecessary installer/ZIP rebuild.
+- Development executable remains `dist/Klang-2-Timing/Klang.App.exe`; BUILDINFO.txt/deployment evidence identify the checkpoint. No stable-installation replacement or unnecessary installer/ZIP rebuild.
 
 Remaining gates: physical spoken German/English/mixed coding dictation and insertion; a complete interactive IDE pairing/export/import walkthrough with real installed language providers; high contrast/mixed DPI; broad language-parser coverage. Manual selection currently requires Git and supports one workspace at a time. Files with identical size/timestamp need explicit metadata change to invalidate cache; no continuous change detection is promised. Source/term budgets may omit entries. Optional live IDE synchronization, direct Codex/Cursor/Visual Studio adapters and native file tagging are unimplemented; the provided adapter is an explicit snapshot workflow.
 

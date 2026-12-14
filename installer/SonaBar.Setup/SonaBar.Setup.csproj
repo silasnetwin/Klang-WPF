@@ -1,5 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
- <PropertyGroup><OutputType>WinExe</OutputType><UseWPF>true</UseWPF><AssemblyName>SonaBar-Setup-x64</AssemblyName><!-- Previous installer icon retained as a reference: ../../resources/SonaBar.ico --><ApplicationIcon>../../resources/SonaBar-Mascot.ico</ApplicationIcon><ApplicationManifest>../../src/SonaBar.App/app.manifest</ApplicationManifest></PropertyGroup>
- <PropertyGroup><SonaBarPayloadPath Condition="'$(SonaBarPayloadPath)'==''">../../dist/SonaBar-Portable-x64.zip</SonaBarPayloadPath></PropertyGroup>
- <ItemGroup Condition="Exists('$(SonaBarPayloadPath)')"><EmbeddedResource Include="$(SonaBarPayloadPath)" LogicalName="SonaBar.Payload.zip"/></ItemGroup>
-</Project>

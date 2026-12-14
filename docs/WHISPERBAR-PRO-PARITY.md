@@ -1,7 +1,7 @@
 # WhisperBar Pro parity audit
 
 Audit date: 2026-12-05  
-Branch inspected: `sonabar-v2`, HEAD `3c53bb8`  
+Branch inspected: `klang-v2`, HEAD `3c53bb8`  
 Scope: user's requested feature list, verified against WhisperBar's official product page and its latest published changelog (2.0.0, 2026-12-02). This is a source/code inventory, not a claim that every implemented workflow has been manually verified.
 
 ## Reference sources
@@ -17,9 +17,9 @@ Latest-changelog additions relevant to this audit include recoverable unfinished
 
 Each row has exactly one status. “Present” is based on current source and repository verification notes; it does not imply a fresh end-to-end manual test.
 
-| Area | Reference capability | Status | Current SonaBar evidence / gap |
+| Area | Reference capability | Status | Current Klang evidence / gap |
 |---|---|---|---|
-| Dictation | Global shortcut | Vorhanden und funktionsfähig | Windows global hotkey service; configurable in `src/SonaBar.App/SettingsDialog.cs` and Shortcuts page. |
+| Dictation | Global shortcut | Vorhanden und funktionsfähig | Windows global hotkey service; configurable in `src/Klang.App/SettingsDialog.cs` and Shortcuts page. |
 | Dictation | Start and stop recording | Vorhanden und funktionsfähig | `AppController.ToggleDictation`; Windows microphone capture. |
 | Dictation | Push-to-talk | Vorhanden und funktionsfähig | Separate configured hold shortcut and minimum-hold policy. |
 | Dictation | Microphone-driven live waveform | Vorhanden und funktionsfähig | Existing capture-level route drives `RecordingOverlay`; no second capture path. |
@@ -45,7 +45,7 @@ Each row has exactly one status. “Present” is based on current source and re
 | Edit selection | Translate | Vorhanden und funktionsfähig | Local translation path with protected-detail validation exists. |
 | Edit selection | Type custom instructions | Vorhanden und funktionsfähig | “Describe a change” field. |
 | Edit selection | Speak custom instructions | Vorhanden, aber unvollständig | Separate temporary microphone instruction capture exists; it needs the local speech runtime and has not been included in every live-editor verification. |
-| Meetings | Capture microphone | Vorhanden und funktionsfähig | WASAPI capture in `src/SonaBar.Meetings/LiveMeeting.cs`; consent gate in UI. |
+| Meetings | Capture microphone | Vorhanden und funktionsfähig | WASAPI capture in `src/Klang.Meetings/LiveMeeting.cs`; consent gate in UI. |
 | Meetings | Capture system audio | Vorhanden und funktionsfähig | Windows WASAPI loopback capture. Availability is device/session dependent. |
 | Meetings | Capture microphone and system audio together | Vorhanden und funktionsfähig | `CaptureMode.Both` creates both tracks. |
 | Meetings | Live transcript | Vorhanden, aber unvollständig | Transcript is appended in about five-second chunks; not streaming/token-level. |
@@ -58,7 +58,7 @@ Each row has exactly one status. “Present” is based on current source and re
 | Meetings | Meeting tasks/action items | Vorhanden, aber unvollständig | Local on-request summary can generate action items; no live timestamp/source-linked task workflow. |
 | Meetings | PDF export | Vorhanden und funktionsfähig | Meeting PDF export exists. |
 | Meetings | Recover unfinished meeting/dictation audio after crash | Nicht vorhanden | No durable pending-recording/recovery queue found; temporary meeting chunks are deleted after processing. |
-| Dictation | Retain recoverable audio when paste/delivery fails or target changes | Nicht vorhanden | Temporary dictation recording is deleted in final cleanup even when insertion fails; text remains in the SonaBar window for Copy. |
+| Dictation | Retain recoverable audio when paste/delivery fails or target changes | Nicht vorhanden | Temporary dictation recording is deleted in final cleanup even when insertion fails; text remains in the Klang window for Copy. |
 | Meetings | Import audio/video directly as a meeting transcript with speakers, timestamps, playback, or plain-transcript choice | Vorhanden, aber unvollständig | The meeting page imports TXT/MD notes; the Files page separately transcribes audio/video. They are not integrated as a meeting import workflow. |
 | Meetings | Detect supported call apps/browsers and offer call-aware recording from the floating control | Nicht vorhanden | No conferencing-app/call detection workflow or call-aware capture prompt was found. |
 | Meetings | Follow call mute state and keep call-specific recording state | Nicht vorhanden | No target-app mute synchronization or persistent selected-call association found. |
@@ -105,7 +105,7 @@ Each row has exactly one status. “Present” is based on current source and re
 2. Core dictation, local enhancement, selection editing, file queue, history, and many settings already exist. The most material product gaps are live dictation preview, durable recording recovery, and meeting speaker/timestamp/audio playback/markers.
 3. Meeting capture is Windows-capable using WASAPI, including loopback and combined capture. System audio can still be unavailable or incomplete for protected/exclusive sessions; this must be presented as a platform/device limitation, not faked.
 4. Phase 2 must preserve meeting-scoped notes/tasks, dictation/history data, custom settings and local model files. Removing a feature must not silently delete existing data or settings.
-5. No product code was changed while producing this audit. The pre-existing working-tree changes (`ThemedWindow.cs`, `TextInsertion.cs`, `InsertionVerificationTests.cs`, and untracked `docs/SONABAR-RECORDING-MASCOT-ASSET.md`) were left untouched.
+5. No product code was changed while producing this audit. The pre-existing working-tree changes (`ThemedWindow.cs`, `TextInsertion.cs`, `InsertionVerificationTests.cs`, and untracked `docs/KLANG-RECORDING-MASCOT-ASSET.md`) were left untouched.
 
 ## Proposed implementation order after Phase 1
 

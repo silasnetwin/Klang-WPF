@@ -1,8 +1,8 @@
-# SonaBar License
+# Klang License
 
 Copyright © 2026 SilasNet. All rights reserved.
 
-SonaBar is proprietary software. No license, express or implied, is granted to copy,
+Klang is proprietary software. No license, express or implied, is granted to copy,
 modify, merge, publish, distribute, sublicense, sell, host, or create derivative works
 from this repository or the compiled application, except with prior written permission
 from SilasNet.
@@ -12,14 +12,14 @@ This includes, without limitation:
 - re-distributing the installer, the portable package or any part of the binaries;
 - publishing modified builds, forks or rebranded versions;
 - using the application or its assets in a commercial product or service;
-- using the SonaBar name, logo or icon in a way that suggests endorsement.
+- using the Klang name, logo or icon in a way that suggests endorsement.
 
 Evaluation, security review and contribution to this repository by authorized
 collaborators are permitted.
 
 ## Third-party components
 
-SonaBar includes third-party software under its own licenses, including whisper.cpp,
+Klang includes third-party software under its own licenses, including whisper.cpp,
 llama.cpp, .NET, NAudio, SQLitePCLRaw, PDFsharp, sherpa-onnx, WeSpeaker and others.
 Those components remain under their respective licenses. The complete attribution and
 the license texts are listed in `THIRD_PARTY_NOTICES.md` and `resources/licenses/`.

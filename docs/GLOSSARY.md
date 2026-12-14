@@ -2,7 +2,7 @@
 
 | Term | Meaning |
 |---|---|
-| SonaBar Mini | The small recording capsule, hover controls and explicitly opened compact panel. |
+| Klang Mini | The small recording capsule, hover controls and explicitly opened compact panel. |
 | Notetaker | The existing manually started meeting/file workspace; it never starts from a calendar event. |
 | Meeting note | A locally saved meeting transcript, summary, and related details. |
 | Processing profile | Eco, Balanced or Maximum resource settings; not a speech model or subscription tier. |

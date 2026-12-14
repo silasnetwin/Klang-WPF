@@ -1,8 +1,8 @@
 blank_issues_enabled: false
 contact_links:
   - name: Security report
-    url: https://github.com/silasnetwin/SonaBar/security/advisories/new
+    url: https://github.com/silasnetwin/Klang/security/advisories/new
     about: Please report vulnerabilities privately, never in a public issue.
   - name: Manual test checklist
-    url: https://github.com/silasnetwin/SonaBar/blob/main/docs/MANUAL_TEST_CHECKLIST.md
+    url: https://github.com/silasnetwin/Klang/blob/main/docs/MANUAL_TEST_CHECKLIST.md
     about: Check the device and application matrix before filing a platform bug.

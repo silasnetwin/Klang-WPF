@@ -57,7 +57,7 @@ Native system title-bar layout is retained. The heatmap currently shows approxim
 
 ## Insertion correction retest
 
-252/252 automated tests pass. The corrected development executable is running. Chrome/ChatGPT target capture changes and strict read-back acceptance await manual verification. The exact failed provider was not recorded in the older log. The diagnosed outer-document selection hazard was fixed and new capture diagnostics identify future rejected controls. Unknown clipboard formats still use OLE. Previous ZIP contains the pre-correction executable. Use the current dist/SonaBar-2-Development/SonaBar.App.exe for retesting.
+252/252 automated tests pass. The corrected development executable is running. Chrome/ChatGPT target capture changes and strict read-back acceptance await manual verification. The exact failed provider was not recorded in the older log. The diagnosed outer-document selection hazard was fixed and new capture diagnostics identify future rejected controls. Unknown clipboard formats still use OLE. Previous ZIP contains the pre-correction executable. Use the current dist/Klang-2-Development/Klang.App.exe for retesting.
 
 ## Daily-driver polish status
 
@@ -65,7 +65,7 @@ Manual ChatGPT success was reported by the user. Final suite passes 266/266 and 
 
 Punctuation is deliberately limited to conservative sentence capitalization and final periods. It does not infer complete grammar, commas or sentence splitting. Filler removal is optional. Existing Parakeet CPU decoder settings are unchanged, with reduced managed audio-buffer allocation. No new end-to-end speed claim is made from this code change.
 
-ZIP and installer are current. The installer is unsigned. Embedded payload and path checks passed, but an actual install/uninstall cycle remains unverified. Models are excluded. The setup installs side by side as SonaBar 2.0 Development. Runtime DLLs are reused from the existing installation. Cross-machine installation, mixed-DPI/fullscreen pill appearance and sustained resource measurement remain open.
+ZIP and installer are current. The installer is unsigned. Embedded payload and path checks passed, but an actual install/uninstall cycle remains unverified. Models are excluded. The setup installs side by side as Klang 2.0 Development. Runtime DLLs are reused from the existing installation. Cross-machine installation, mixed-DPI/fullscreen pill appearance and sustained resource measurement remain open.
 # Speech checkpoint additions — 27 November 2026
 
 - Natural German/English/mixed recognition improvement and missing initial slang remain unverified. The user skipped the repeat guided test; no fresh physical Caps Lock/Escape or live insertion timing result. Test-only audio/results/arming files removed.
