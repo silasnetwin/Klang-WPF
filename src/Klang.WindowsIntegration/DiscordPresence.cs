@@ -105,7 +105,8 @@ public sealed class DiscordPresence : IDisposable
 
     /// <summary>Discord application ids are numeric snowflakes; the placeholder never connects.</summary>
     internal static bool IsUsableApplicationId(string? value) =>
-        !string.IsNullOrWhiteSpace(value) && value.Length is >= 17 and <= 21 && value.All(char.IsAsciiDigit);
+        !string.IsNullOrWhiteSpace(value) && value.Length is >= 17 and <= 20
+        && ulong.TryParse(value, out var id) && id > 0;
 
     /// <summary>The activity object sent to Discord, or null to clear the presence.</summary>
     internal static Dictionary<string, object?>? ActivityPayload(DiscordActivity? activity, long sessionStartUnix)
@@ -233,12 +234,12 @@ public sealed class DiscordPresence : IDisposable
                 if (frame.Value.Opcode == 3) { WriteFrame(connection, 4, frame.Value.Json); continue; }
                 if (frame.Value.Opcode == 2)
                 {
-                    SetStatus(frame.Value.Json.Contains("Invalid Client ID", StringComparison.OrdinalIgnoreCase) ? "Application ID ungültig" : "Discord getrennt");
+                    SetStatus(frame.Value.Json.Contains("Invalid Client ID", StringComparison.OrdinalIgnoreCase) ? "Application ID ungültig – Discord kennt diese ID nicht" : "Discord getrennt");
                     return false;
                 }
                 if (frame.Value.Opcode == 1)
                 {
-                    if (IsErrorFrame(frame.Value.Json)) { SetStatus("Application ID ungültig"); return false; }
+                    if (IsErrorFrame(frame.Value.Json)) { SetStatus("Application ID ungültig – Discord kennt diese ID nicht"); return false; }
                     if (frame.Value.Json.Contains("\"evt\":\"READY\"", StringComparison.Ordinal)) return true;
                 }
             }
