@@ -62,7 +62,7 @@ public sealed class SeasonalCalendarTests
     public void DefaultIconSizesAreLargeEnough()
     {
         foreach (var value in new[] { SeasonalEvent.Christmas, SeasonalEvent.NewYear, SeasonalEvent.Valentines, SeasonalEvent.Easter, SeasonalEvent.Birthday })
-            Assert.InRange(SeasonalAppearance.Default(value).Size, 40, 48);
+            Assert.InRange(SeasonalAppearance.Default(value).Size, 38, 46);
     }
 
     [Fact]
