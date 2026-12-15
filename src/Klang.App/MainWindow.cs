@@ -1140,7 +1140,7 @@ public sealed partial class MainWindow : ThemedWindow
     {
         var source = Ui.Button("Source code on GitHub", () => Process.Start(new ProcessStartInfo(Brand.SourceCode){UseShellExecute=true}));
         System.Windows.Automation.AutomationProperties.SetHelpText(source, Brand.SourceCode);
-        var hero=Ui.Hero(Ui.Text("Klang",36),Ui.Text("Speech to Text. Private. Offline.",20),Ui.Text("Created by SilasNet · klang.silasnet.win",14,true));
+        var hero=Ui.Hero(Ui.BrandLogo(300),Ui.Text("Speech to Text. Private. Offline.",20),Ui.Text("Created by SilasNet · klang.silasnet.win",14,true));
         var version=Ui.Text("Version "+Brand.Version+" · Windows x64 · unsigned",13,true);
         // Unobtrusive entry point: five clicks within two seconds on the header or version.
         var secretClicks=new List<DateTime>();

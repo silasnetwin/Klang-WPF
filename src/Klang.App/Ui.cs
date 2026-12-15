@@ -80,6 +80,25 @@ internal static class Ui
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size * .24), ClipToBounds = true, Child = image };
     }
+    /// <summary>The wide liquid-glass brand lockup, decoded sharply for the requested display width.</summary>
+    internal static FrameworkElement BrandLogo(double width = 340)
+    {
+        var image = new System.Windows.Controls.Image { Width = width, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.DecodePixelWidth = Math.Max(1, (int)Math.Round(width * 2));
+            bitmap.UriSource = new Uri("pack://application:,,,/Klang.App;component/Assets/Branding/klang-logo-full.png", UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+            image.Source = bitmap;
+        }
+        catch { }
+        return image;
+    }
     /// <summary>The liquid-glass wave mark used only in the navigation rail.</summary>
     internal static Border SidebarLogo(double size = 30)
     {

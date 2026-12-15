@@ -65,7 +65,7 @@ public sealed partial class MainWindow
 
         UIElement Step1()
         {
-            var logo = Ui.Logo(72);
+            var logo = Ui.BrandLogo(280);
             logo.HorizontalAlignment = HorizontalAlignment.Left;
             logo.Margin = new Thickness(0,0,0,10);
             var title = Ui.Text("Willkommen bei Klang", 32);
