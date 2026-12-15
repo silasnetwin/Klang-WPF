@@ -459,7 +459,8 @@ public sealed partial class MainWindow : ThemedWindow
         }
         lastPageKey = cacheKey;
         lastPageName = name;
-        pageScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
+        // The dictation page owns its scrolling (history list only); every other page scrolls as a whole.
+        pageScroll.VerticalScrollBarVisibility=name=="DictationHome"?ScrollBarVisibility.Disabled:ScrollBarVisibility.Auto;
         page.Content=destination;
         // A short, shallow fade keeps navigation calm without delaying interaction.
         if(SystemParameters.ClientAreaAnimation)
@@ -525,7 +526,11 @@ public sealed partial class MainWindow : ThemedWindow
         homeMicIsRecording = false;
         homeRenderedLastText = null;
         homeRenderedHistoryVersion = -1;
-        var root = new StackPanel { Margin = new Thickness(24, 2, 24, 20) };
+        // Three rows: compact hero, the only scrolling area (history), and an always-visible control bar.
+        var root = new Grid { Margin = new Thickness(24, 2, 24, 0) };
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        root.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        root.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
 
         var mic = new Button
         {
@@ -608,7 +613,10 @@ public sealed partial class MainWindow : ThemedWindow
         hero.Children.Add(wave);
         hero.Children.Add(status);
         hero.Children.Add(hint);
-        root.Children.Add(hero);
+        var heroRow = new StackPanel();
+        heroRow.Children.Add(hero);
+        Grid.SetRow(heroRow, 0);
+        root.Children.Add(heroRow);
 
         var errorText = new TextBlock { FontSize = 12, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center };
         errorText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
@@ -639,15 +647,18 @@ public sealed partial class MainWindow : ThemedWindow
             Visibility = Visibility.Collapsed
         };
         homeErrorBanner = banner;
-        root.Children.Add(banner);
+        heroRow.Children.Add(banner);
 
         var historyHeader = new Grid { MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(2, 0, 2, 8) };
-        var historyLabel = new TextBlock { Text = "LETZTE DIKTATE", FontSize = 11, FontWeight = FontWeights.SemiBold };
+        historyHeader.ColumnDefinitions.Add(new ColumnDefinition());
+        historyHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var historyLabel = new TextBlock { Text = "LETZTE DIKTATE", FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Left };
         historyLabel.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
         var showAll = new Button
         {
             Content = "Alle anzeigen →",
             HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Center,
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
@@ -660,14 +671,15 @@ public sealed partial class MainWindow : ThemedWindow
         showAll.SetResourceReference(Control.ForegroundProperty, "TextSecondary");
         AutomationProperties.SetName(showAll, "Alle anzeigen");
         showAll.Click += (_, _) => Navigate("History");
+        Grid.SetColumn(showAll, 1);
         historyHeader.Children.Add(historyLabel);
         historyHeader.Children.Add(showAll);
-        root.Children.Add(historyHeader);
         var list = new StackPanel();
         homeRecentList = list;
         var historySurface = new Border
         {
-            Child = list,
+            // Only this list scrolls; the hero and the control bar stay in place.
+            Child = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
             CornerRadius = new CornerRadius(12),
             BorderThickness = new Thickness(1),
             BorderBrush = new SolidColorBrush(Color.FromRgb(0x2F, 0x2F, 0x34)),
@@ -675,11 +687,23 @@ public sealed partial class MainWindow : ThemedWindow
             Padding = new Thickness(8, 4, 8, 4),
             MaxWidth = 720,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 0, 0, 16)
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 0, 0, 10)
         };
-        root.Children.Add(historySurface);
+        var historyArea = new Grid { MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(0) };
+        historyArea.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        historyArea.RowDefinitions.Add(new RowDefinition { Height = new GridLength(1, GridUnitType.Star) });
+        Grid.SetRow(historyHeader, 0);
+        historyArea.Children.Add(historyHeader);
+        Grid.SetRow(historySurface, 1);
+        historyArea.Children.Add(historySurface);
+        Grid.SetRow(historyArea, 1);
+        root.Children.Add(historyArea);
 
-        root.Children.Add(BuildHomeSelectors());
+        var selectors = BuildHomeSelectors();
+        selectors.Margin = new Thickness(0, 8, 0, 16);
+        Grid.SetRow(selectors, 2);
+        root.Children.Add(selectors);
 
         UpdateHome();
         return root;
