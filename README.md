@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/assets/klang-logo-full.png" width="340" alt="Klang Logo">
+  <img src="docs/assets/klang-logo.png" width="340" alt="Klang Logo">
 </p>
 
 <p align="center"><em>Deine Worte. Fertig formuliert. — Native AI Voice-to-Text &amp; Smart-Dictation Suite für Windows.</em></p>
