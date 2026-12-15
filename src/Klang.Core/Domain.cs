@@ -216,6 +216,8 @@ public sealed class AppSettings
     public List<string> CustomWords { get; set; } = ["Klang", "SilasNet"];
     /// <summary>Built-in Vibe Coding and tech vocabulary for post-processing and the Whisper prompt.</summary>
     public bool TechVocabulary { get; set; } = true;
+    /// <summary>Curated German business and public-authority vocabulary (prompt and post-processing).</summary>
+    public bool BusinessVocabulary { get; set; } = true;
     public List<VocabularyImport> VocabularyImports {get;set;}=[];
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<string> PreferredSpellings=>CustomWords.Except(VocabularyImports.SelectMany(x=>x.HintWords),StringComparer.OrdinalIgnoreCase);

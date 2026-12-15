@@ -303,6 +303,7 @@ public static class OutputPipeline
             text = SpeechCleanup.ApplyCommonGermanFixes(text);
             text = KlangDictionary.ApplyDefaults(CorrectExplicitSelfCorrections(text));
             if (settings.TechVocabulary) text = TechVocabulary.Apply(text);
+            if (settings.BusinessVocabulary) text = BusinessVocabulary.Apply(text);
             text = ApplyVocabulary(text, settings.VocabularyCorrections);
             text = SpeechCleanup.UseDictionarySpelling(text,settings.PreferredSpellings);
         }

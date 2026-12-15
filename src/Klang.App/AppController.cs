@@ -736,7 +736,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                     var modelPath=Models.PathFor(model);
                     var language=Speech is TranscriptionEngineRouter router?router.LanguageFor(modelPath,Languages.SpeechCode(Settings.Language)):Languages.SpeechCode(Settings.Language);
                     using var priority=new InferencePriorityScope(Settings.QuietMode);
-                    var result=await Speech.TranscribeAsync(prepared, modelPath, language, VocabularyPrompt.Build(Settings.Language, KlangDictionary.PromptTerms(Settings.CustomWords, Settings.VocabularyCorrections, Settings.TechVocabulary)), Settings.KeepSpeechLoaded&&!Settings.QuietMode, token);
+                    var result=await Speech.TranscribeAsync(prepared, modelPath, language, VocabularyPrompt.Build(Settings.Language, KlangDictionary.PromptTerms(Settings.CustomWords, Settings.VocabularyCorrections, Settings.TechVocabulary, Settings.BusinessVocabulary)), Settings.KeepSpeechLoaded&&!Settings.QuietMode, token);
                     if(string.IsNullOrWhiteSpace(result.Text))
                     {
                         emptyResult=result;
@@ -971,7 +971,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                         var signal = await Task.Run(() => AudioFiles.Analyze(snapshot, cts.Token), cts.Token).ConfigureAwait(false);
                         if (signal.Duration.TotalMilliseconds < 800 || signal.Rms < .0005) continue;
                         var language = Speech is TranscriptionEngineRouter router ? router.LanguageFor(modelPath, Languages.SpeechCode(Settings.Language)) : Languages.SpeechCode(Settings.Language);
-                        var result = await Speech.TranscribeAsync(snapshot, modelPath, language, VocabularyPrompt.Build(Settings.Language, KlangDictionary.PromptTerms(Settings.CustomWords, Settings.VocabularyCorrections, Settings.TechVocabulary)), true, cts.Token).ConfigureAwait(false);
+                        var result = await Speech.TranscribeAsync(snapshot, modelPath, language, VocabularyPrompt.Build(Settings.Language, KlangDictionary.PromptTerms(Settings.CustomWords, Settings.VocabularyCorrections, Settings.TechVocabulary, Settings.BusinessVocabulary)), true, cts.Token).ConfigureAwait(false);
                         var text = (result.Text ?? "").Trim();
                         if (!string.IsNullOrWhiteSpace(text) && text != last)
                         {

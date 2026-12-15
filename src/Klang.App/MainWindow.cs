@@ -1269,6 +1269,7 @@ public sealed partial class MainWindow : ThemedWindow
     {
         var words=Ui.Input(string.Join(Environment.NewLine,c.Settings.CustomWords),true); words.MinHeight=200;
         var techVocabulary=Ui.Check("Vibe Coding & Tech-Vokabular aktivieren (ca. 320 Fachbegriffe)",c.Settings.TechVocabulary,x=>{c.Settings.TechVocabulary=x;c.SaveSettings();});
+        var businessVocabulary=Ui.Check("Business & Behörden (Deutsch) aktivieren (ca. 200 Fachbegriffe)",c.Settings.BusinessVocabulary,x=>{c.Settings.BusinessVocabulary=x;c.SaveSettings();});
         var mappings=new ListBox{Height=170};
         var heard=Ui.Input();var intended=Ui.Input();
         var status=Ui.Text("",12,true);
@@ -1358,6 +1359,7 @@ public sealed partial class MainWindow : ThemedWindow
             Ui.CompactCard(Ui.Text("Namen, die sitzen müssen",22),
                 Ui.Text("Eine eigene Wortliste: Namen, Marken, Gaming-Begriffe oder Abkürzungen, jeweils eine Zeile. Whisper nutzt sie als Kontext, die lokale Nachbearbeitung als Ersatzregeln. Parakeet TDT ignoriert Word-Boosting; keine Genauigkeitsversprechen.",14,true),
                 techVocabulary,
+                businessVocabulary,
                 words,
                 Ui.Row(
                     Ui.Button("Vocabulary packs…",()=>{if(!words.Text.Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).SequenceEqual(c.Settings.CustomWords))throw new InvalidOperationException("Save your personal word edits before opening packs.");new VocabularyPackWindow(c){Owner=this}.ShowDialog();Navigate("Custom Words");}),
