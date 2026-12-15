@@ -1296,6 +1296,64 @@ public sealed partial class MainWindow : ThemedWindow
                 status.Text="Eigene Regel ausgewählt.";
             }
         };
+        var snippetList=new StackPanel();
+        var snippetTrigger=Ui.Input();
+        var snippetReplacement=Ui.Input("",true); snippetReplacement.MinHeight=90;
+        var snippetCase=Ui.Check("Groß-/Kleinschreibung beachten",false,_=>{});
+        VoiceSnippet? editingSnippet=null;
+        void RefreshVoiceSnippets()
+        {
+            snippetList.Children.Clear();
+            if(c.Settings.VoiceSnippets.Count==0)
+            {
+                snippetList.Children.Add(Ui.Text("Noch keine Textbausteine. Lege unten den ersten an.",13,true));
+                return;
+            }
+            foreach(var snippet in c.Settings.VoiceSnippets.ToList())
+            {
+                var entry=snippet;
+                var row=new Grid{Margin=new Thickness(0,0,0,6)};
+                row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+                row.ColumnDefinitions.Add(new ColumnDefinition());
+                row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+                row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+                var enabled=Ui.Check("",entry.IsEnabled,value=>{entry.IsEnabled=value;c.SaveSettings();RefreshVoiceSnippets();});
+                enabled.VerticalAlignment=VerticalAlignment.Center;
+                AutomationProperties.SetName(enabled,"Aktiv: "+(string.IsNullOrWhiteSpace(entry.TriggerPhrase)?"Textbaustein":entry.TriggerPhrase));
+                var triggerText=Ui.Text(entry.TriggerPhrase,13); triggerText.FontWeight=FontWeights.SemiBold; triggerText.TextWrapping=TextWrapping.NoWrap; triggerText.TextTrimming=TextTrimming.CharacterEllipsis; triggerText.Margin=new Thickness(0);
+                var previewText=Ui.Text((entry.ReplacementText??"").Replace("\r\n"," ⏎ ").Replace("\n"," ⏎ ").Replace("\r"," ⏎ "),12,true); previewText.TextWrapping=TextWrapping.NoWrap; previewText.TextTrimming=TextTrimming.CharacterEllipsis; previewText.Margin=new Thickness(0); previewText.ToolTip=entry.ReplacementText;
+                var copy=new StackPanel{Margin=new Thickness(8,0,12,0),VerticalAlignment=VerticalAlignment.Center};
+                copy.Children.Add(triggerText); copy.Children.Add(previewText);
+                var edit=Ui.Button("Bearbeiten",()=>{editingSnippet=entry;snippetTrigger.Text=entry.TriggerPhrase;snippetReplacement.Text=entry.ReplacementText;snippetCase.IsChecked=entry.CaseSensitive;c.Inform("Baustein geladen – unten bearbeiten und speichern.");});
+                var remove=Ui.Button("Löschen",()=>{c.Settings.VoiceSnippets.Remove(entry);if(editingSnippet==entry){editingSnippet=null;snippetTrigger.Clear();snippetReplacement.Clear();snippetCase.IsChecked=false;}c.SaveSettings();RefreshVoiceSnippets();c.Inform("Textbaustein gelöscht.");});
+                edit.VerticalAlignment=VerticalAlignment.Center; remove.VerticalAlignment=VerticalAlignment.Center; edit.Margin=new Thickness(0,0,6,0);
+                Grid.SetColumn(enabled,0); Grid.SetColumn(copy,1); Grid.SetColumn(edit,2); Grid.SetColumn(remove,3);
+                row.Children.Add(enabled); row.Children.Add(copy); row.Children.Add(edit); row.Children.Add(remove);
+                snippetList.Children.Add(row);
+            }
+        }
+        RefreshVoiceSnippets();
+        var snippetSave=Ui.Button("Baustein speichern",()=>
+        {
+            var trigger=snippetTrigger.Text.Trim();
+            if(trigger.Length==0){c.Inform("Bitte eine gesprochene Phrase eingeben.");return;}
+            if(editingSnippet is null)
+            {
+                c.Settings.VoiceSnippets.Add(new VoiceSnippet{Id=Guid.NewGuid().ToString("N"),TriggerPhrase=trigger,ReplacementText=snippetReplacement.Text,IsEnabled=true,CaseSensitive=snippetCase.IsChecked==true});
+                c.Inform("Textbaustein hinzugefügt.");
+            }
+            else
+            {
+                editingSnippet.TriggerPhrase=trigger;
+                editingSnippet.ReplacementText=snippetReplacement.Text;
+                editingSnippet.CaseSensitive=snippetCase.IsChecked==true;
+                c.Inform("Textbaustein aktualisiert.");
+            }
+            editingSnippet=null; snippetTrigger.Clear(); snippetReplacement.Clear(); snippetCase.IsChecked=false;
+            c.SaveSettings();
+            RefreshVoiceSnippets();
+        },true);
+        var snippetNew=Ui.Button("Neu",()=>{editingSnippet=null;snippetTrigger.Clear();snippetReplacement.Clear();snippetCase.IsChecked=false;c.Inform("Formular geleert.");});
         return Ui.Stack(
             Ui.CompactCard(Ui.Text("Namen, die sitzen müssen",22),
                 Ui.Text("Eine eigene Wortliste: Namen, Marken, Gaming-Begriffe oder Abkürzungen, jeweils eine Zeile. Whisper nutzt sie als Kontext, die lokale Nachbearbeitung als Ersatzregeln. Parakeet TDT ignoriert Word-Boosting; keine Genauigkeitsversprechen.",14,true),
@@ -1315,7 +1373,8 @@ public sealed partial class MainWindow : ThemedWindow
                 Ui.Row(
                     Ui.Button("Regel hinzufügen/aktualisieren",()=>{if(string.IsNullOrWhiteSpace(heard.Text)||string.IsNullOrWhiteSpace(intended.Text))throw new InvalidOperationException("Bitte erkannten und gewünschten Text eingeben.");var rule=new VocabularyCorrection(heard.Text.Trim(),intended.Text.Trim());if(editIndex>=0&&editIndex<c.Settings.VocabularyCorrections.Count)c.Settings.VocabularyCorrections[editIndex]=rule;else c.Settings.VocabularyCorrections.Add(rule);c.SaveSettings();editIndex=-1;heard.Clear();intended.Clear();RefreshMappings();status.Text="Regel gespeichert.";},true),
                     Ui.Button("Regel löschen",()=>{if(editIndex<0||editIndex>=c.Settings.VocabularyCorrections.Count){status.Text="Standardregeln können nicht gelöscht werden – überschreibe sie mit einer eigenen Regel.";return;}c.Settings.VocabularyCorrections.RemoveAt(editIndex);c.SaveSettings();editIndex=-1;heard.Clear();intended.Clear();RefreshMappings();status.Text="Regel gelöscht.";}),
-                    Ui.Button("Auswahl leeren",()=>{mappings.SelectedItem=null;heard.Clear();intended.Clear();editIndex=-1;status.Text="";}))));
+                    Ui.Button("Auswahl leeren",()=>{mappings.SelectedItem=null;heard.Clear();intended.Clear();editIndex=-1;status.Text="";}))),
+            Ui.CompactCard(Ui.Text("Textbausteine (Voice Snippets)",18),Ui.Text("Gesprochene Phrasen werden nach der Transkription ersetzt. Der Ersatztext bleibt exakt erhalten; eingebettete Phrasen greifen nur an Wortgrenzen.",13,true),snippetList,Ui.Text("Gesprochene Phrase",12,true),snippetTrigger,Ui.Text("Ersatztext",12,true),snippetReplacement,snippetCase,Ui.Row(snippetSave,snippetNew)));
     }
     private UIElement Snippets()
     {

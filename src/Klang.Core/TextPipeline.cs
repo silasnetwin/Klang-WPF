@@ -310,7 +310,8 @@ public static class OutputPipeline
         if (settings.SpokenPunctuation)text=SpeechCleanup.ExpandSpokenPunctuation(text);
         if (prose && settings.AutomaticPunctuation) text = SpeechCleanup.AddSentencePunctuation(text);
         if (prose) text = MessageFormatting.Format(MessageFormatting.CapitalizeDayParts(text), surface);
-        return text;
+        // Snippets are expanded last so their exact text (addresses, signatures, links) survives.
+        return VoiceSnippetExpander.Expand(text, settings.VoiceSnippets);
     }
     public static string EditingInstruction(AppSettings settings, string appInstruction, SpokenRequest request)
     {

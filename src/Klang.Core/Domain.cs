@@ -220,6 +220,8 @@ public sealed class AppSettings
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<string> PreferredSpellings=>CustomWords.Except(VocabularyImports.SelectMany(x=>x.HintWords),StringComparer.OrdinalIgnoreCase);
     public List<Snippet> Snippets { get; set; } = [];
+    /// <summary>Spoken triggers expanded after transcription. Disabled templates ship by default.</summary>
+    public List<VoiceSnippet> VoiceSnippets { get; set; } = VoiceSnippet.Defaults();
     public List<ApplicationProfile> Profiles { get; set; } = [];
     public ApplicationProfile ProfileFor(string executable)
     {
@@ -258,6 +260,15 @@ public sealed class AppSettings
         VocabularyImports??=[];
         VocabularyImports=VocabularyImports.Where(x=>x is not null&&x.AddedWords is not null&&x.HintWords is not null&&!string.IsNullOrWhiteSpace(x.Id)&&!string.IsNullOrWhiteSpace(x.PackId)).ToList();
         if(PlainHotkey is null||PushToTalkHotkey is null||EditHotkey is null||CustomWords is null||VocabularyCorrections is null||Snippets is null||Profiles is null)throw new InvalidDataException("Settings contain missing values.");
+        VoiceSnippets ??= [];
+        foreach (var snippet in VoiceSnippets)
+        {
+            if (snippet is null) continue;
+            snippet.TriggerPhrase = (snippet.TriggerPhrase ?? "").Trim();
+            snippet.ReplacementText ??= "";
+            if (string.IsNullOrWhiteSpace(snippet.Id)) snippet.Id = Guid.NewGuid().ToString("N");
+        }
+        VoiceSnippets.RemoveAll(snippet => snippet is null || string.IsNullOrWhiteSpace(snippet.TriggerPhrase));
         if(!Enum.IsDefined(Clipboard)||!Enum.IsDefined(ProcessingDevice)||Theme is not ("System" or "Light" or "Dark"))throw new InvalidDataException("Invalid app preferences.");
         if(!Enum.IsDefined(ModelUnload))ModelUnload=ModelUnloadPolicy.AfterTwoMinutes;
         // Keep hand-edited files safe instead of rejecting them for a value the UI can clamp.
@@ -280,6 +291,23 @@ public sealed class AppSettings
 }
 public sealed record ApplicationProfile(string Executable, InsertionStrategy Strategy, bool PressEnter, string Instruction);
 public sealed record Snippet(string Name, string Trigger, string Content);
+
+/// <summary>A spoken trigger phrase and the exact text block it expands to.</summary>
+public sealed class VoiceSnippet
+{
+    public string Id { get; set; } = Guid.NewGuid().ToString("N");
+    public string TriggerPhrase { get; set; } = "";
+    public string ReplacementText { get; set; } = "";
+    public bool IsEnabled { get; set; }
+    public bool CaseSensitive { get; set; }
+    /// <summary>Disabled templates so the feature is discoverable on first start.</summary>
+    public static List<VoiceSnippet> Defaults() =>
+    [
+        new() { Id = "example-address", TriggerPhrase = "meine Adresse", ReplacementText = "Max Mustermann\nMusterstraße 1\n12345 Musterstadt" },
+        new() { Id = "example-appointment", TriggerPhrase = "Terminlink", ReplacementText = "https://example.com/termin" },
+        new() { Id = "example-signature", TriggerPhrase = "meine Signatur", ReplacementText = "Viele Grüße\nMax Mustermann" }
+    ];
+}
 public sealed record VocabularyCorrection(string Heard,string Intended);
 public sealed record TranscriptSegment(TimeSpan Start, TimeSpan End, string Text, string Speaker = "");
 public sealed record TranscriptionResult(string Text, string Language, TimeSpan Duration, IReadOnlyList<TranscriptSegment> Segments);
