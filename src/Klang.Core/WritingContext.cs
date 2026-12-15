@@ -7,17 +7,24 @@ public static class WritingContext
 {
     public static WritingSurface Detect(string executable, string windowTitle = "")
     {
-        var app = executable.ToLowerInvariant();
-        if (app is "outlook.exe" or "olk.exe" or "hxoutlook.exe" or "thunderbird.exe") return WritingSurface.Email;
-        if (app is "discord.exe" or "slack.exe" or "teams.exe" or "ms-teams.exe") return WritingSurface.Chat;
+        var app = (executable ?? "").ToLowerInvariant();
+        if (app is "outlook.exe" or "olk.exe" or "hxoutlook.exe" or "thunderbird.exe" or "mail.exe") return WritingSurface.Email;
+        if (app is "whatsapp.exe" or "discord.exe" or "slack.exe" or "teams.exe" or "ms-teams.exe" or "telegram.exe") return WritingSurface.Chat;
         if (app is "chatgpt.exe" or "codex.exe") return WritingSurface.Prompt;
-        if (app is "code.exe" or "idea64.exe" or "rider64.exe") return WritingSurface.Code;
-        if (app is "windowsterminal.exe" or "cmd.exe" or "powershell.exe" or "pwsh.exe") return WritingSurface.Terminal;
-        if (app is "chrome.exe" or "msedge.exe" or "firefox.exe")
+        if (app is "code.exe" or "cursor.exe" or "devenv.exe" or "idea64.exe" or "rider64.exe") return WritingSurface.Code;
+        if (app is "windowsterminal.exe" or "wt.exe" or "cmd.exe" or "powershell.exe" or "pwsh.exe" or "conhost.exe") return WritingSurface.Terminal;
+        // Notes and documents keep natural paragraphs instead of e-mail structure.
+        if (app is "winword.exe" or "notepad.exe" or "notion.exe" or "obsidian.exe" or "onenote.exe" or "onenotem.exe") return WritingSurface.Neutral;
+        if (app is "chrome.exe" or "msedge.exe" or "firefox.exe" or "brave.exe")
         {
             // Only an explicit service suffix, never arbitrary words in a page/document title.
-            var match = Regex.Match(windowTitle, @"(?:^|[-–—])\s*(?<service>Gmail|Outlook|ChatGPT|Discord)\s*[-–—]\s*(?:Google Chrome|Microsoft Edge|Mozilla Firefox)\s*$", RegexOptions.IgnoreCase);
-            if (match.Success) return match.Groups["service"].Value.ToLowerInvariant() switch { "gmail" or "outlook" => WritingSurface.Email, "chatgpt" => WritingSurface.Prompt, "discord" => WritingSurface.Chat, _ => WritingSurface.Neutral };
+            var match = Regex.Match(windowTitle ?? "", @"(?:^|[-–—])\s*(?<service>Gmail|Outlook|Web\.de|GMX|ChatGPT|Discord|WhatsApp|Slack|Teams|Telegram)\s*[-–—]\s*(?:Google Chrome|Microsoft Edge|Mozilla Firefox|Brave)\s*$", RegexOptions.IgnoreCase);
+            if (match.Success) return match.Groups["service"].Value.ToLowerInvariant() switch
+            {
+                "gmail" or "outlook" or "web.de" or "gmx" => WritingSurface.Email,
+                "chatgpt" => WritingSurface.Prompt,
+                _ => WritingSurface.Chat
+            };
         }
         return WritingSurface.Neutral;
     }

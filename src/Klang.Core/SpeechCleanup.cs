@@ -84,6 +84,42 @@ public static class SpeechCleanup
     }
     public static string Correct(string text)=>ExplicitSelfCorrections.Apply(text);
 
+    private static readonly HashSet<string> EmphasisWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "sehr","wirklich","gar","erst","nur","immer","noch","viel","recht","ziemlich","gerade"
+    };
+
+    // Single words that read as stutters. Interjections such as "ja", "nein" or "yeah"
+    // are deliberately repeated for emphasis and stay untouched.
+    private static readonly HashSet<string> StutterWords = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "ich","wir","du","er","sie","es","das","der","die","den","dem","und","oder","aber","dass","wenn",
+        "ist","war","habe","hatte","wollte","möchte","kann","the","and","i","we","you","it","is","was","to"
+    };
+
+    /// <summary>Smooths stutters and doubled word runs without removing deliberate emphasis.</summary>
+    public static string SmoothRepetitions(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text) || text.Contains('`')) return text;
+        try
+        {
+            return Regex.Replace(text,
+                @"(?<![\p{L}\p{N}_])(?<phrase>\p{L}+(?:[\s,]+\p{L}+){0,3})(?:[\s,]+\k<phrase>)+(?![\p{L}\p{N}_])",
+                match =>
+                {
+                    var phrase = match.Groups["phrase"].Value;
+                    var words = Regex.Matches(phrase, @"\p{L}+");
+                    var first = words[0].Value;
+                    if (EmphasisWords.Contains(first)) return match.Value;
+                    // A repeated single word is only a stutter for function words; "ja ja" or
+                    // "yeah yeah yeah" is emphasis and must survive.
+                    if (words.Count == 1 && !StutterWords.Contains(first)) return match.Value;
+                    return Regex.Replace(phrase, @"\s+", " ");
+                }, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(30));
+        }
+        catch (RegexMatchTimeoutException) { return text; }
+    }
+
     public static string RemoveUnambiguousFillers(string text)
     {
         if (Regex.IsMatch(text, @"\b(?:Wort|word|phrase|Ausdruck|Beispiel|filler)\b", RegexOptions.IgnoreCase)) return text;

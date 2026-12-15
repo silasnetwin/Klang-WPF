@@ -130,6 +130,17 @@ public class TextPipelineTests
     [InlineData("https://example.com/uh", "https://example.com/uh")]
     public void HesitationsAreRemovedWithoutChangingMeaningfulTokens(string input,string expected) => Assert.Equal(expected,SpeechCleanup.RemoveUnambiguousFillers(input));
     [Theory]
+    [InlineData("ich wollte ich wollte fragen", "ich wollte fragen")]
+    [InlineData("ich ich frage nach", "ich frage nach")]
+    [InlineData("ja ja das stimmt", "ja ja das stimmt")]
+    [InlineData("das ist das ist das ist gut", "das ist gut")]
+    [InlineData("Ich wollte ich Wollte fragen", "Ich wollte fragen")]
+    [InlineData("sehr sehr gut", "sehr sehr gut")]
+    [InlineData("wirklich wirklich wichtig", "wirklich wirklich wichtig")]
+    [InlineData("Klang Klangwelt", "Klang Klangwelt")]
+    [InlineData("Heute treffen wir uns um elf.", "Heute treffen wir uns um elf.")]
+    public void ImmediateRepeatedWordsAreSmoothedWhileEmphasisStays(string input, string expected) => Assert.Equal(expected, SpeechCleanup.SmoothRepetitions(input));
+    [Theory]
     [InlineData("morgen treffen wir uns", "Morgen treffen wir uns.")]
     [InlineData("we meet at ten", "We meet at ten.")]
     [InlineData("iPhone bleibt mein Gerät", "iPhone bleibt mein Gerät.")]
@@ -144,12 +155,33 @@ public class TextPipelineTests
         var settings=new AppSettings{RemoveFillers=true,AutomaticPunctuation=true,CorrectObviousMistakes=false};
         Assert.Equal("uh run the task",OutputPipeline.Prepare("uh run the task",settings,false));
     }
+    [Fact]
+    public void RepeatedPhraseIsSmoothedThroughOutputPipeline()
+    {
+        var text = OutputPipeline.Prepare("ich wollte ich wollte fragen", new AppSettings { RemoveFillers = true, AutomaticPunctuation = false });
+        Assert.Contains("ich wollte fragen", text);
+        Assert.DoesNotContain("wollte ich", text);
+    }
     [Theory]
     [InlineData("outlook.exe", "", WritingSurface.Email)]
     [InlineData("discord.exe", "", WritingSurface.Chat)]
     [InlineData("chrome.exe", "Inbox - Gmail - Google Chrome", WritingSurface.Email)]
     [InlineData("chrome.exe", "A Gmail guide - Google Chrome", WritingSurface.Neutral)]
     [InlineData("pwsh.exe", "", WritingSurface.Terminal)]
+    [InlineData("mail.exe", "", WritingSurface.Email)]
+    [InlineData("olk.exe", "", WritingSurface.Email)]
+    [InlineData("telegram.exe", "", WritingSurface.Chat)]
+    [InlineData("whatsapp.exe", "", WritingSurface.Chat)]
+    [InlineData("cursor.exe", "", WritingSurface.Code)]
+    [InlineData("devenv.exe", "", WritingSurface.Code)]
+    [InlineData("wt.exe", "", WritingSurface.Terminal)]
+    [InlineData("conhost.exe", "", WritingSurface.Terminal)]
+    [InlineData("winword.exe", "", WritingSurface.Neutral)]
+    [InlineData("notion.exe", "", WritingSurface.Neutral)]
+    [InlineData("msedge.exe", "Inbox - Gmail - Microsoft Edge", WritingSurface.Email)]
+    [InlineData("chrome.exe", "Posteingang - GMX - Google Chrome", WritingSurface.Email)]
+    [InlineData("firefox.exe", "Discord - Mozilla Firefox", WritingSurface.Chat)]
+    [InlineData("chrome.exe", "Klang documentation - Google Chrome", WritingSurface.Neutral)]
     public void ApplicationContextUsesOnlyExplicitReliableSignals(string executable, string title, WritingSurface expected) => Assert.Equal(expected, WritingContext.Detect(executable, title));
     [Fact]
     public void VocabularyPromptIncludesUserWordsAndStaysBounded()
