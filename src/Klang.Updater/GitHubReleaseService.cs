@@ -11,12 +11,12 @@ public sealed record ReleaseCheck(DateTimeOffset Checked,string Channel,GitHubRe
 /// <summary>Read-only discovery from the official repository. A GitHub digest is integrity, not publisher authenticity.</summary>
 public sealed class GitHubReleaseService(HttpClient http)
 {
-    public const string Endpoint="https://api.github.com/repos/silasnetwin/Klang/releases?per_page=30";
+    public const string Endpoint="https://api.github.com/repos/silasnetwin/Klang-WPF/releases?per_page=30";
     public async Task<ReleaseCheck> CheckAsync(string channel,Version installed,CancellationToken token)
     {
         if(channel is not ("stable" or "development"))throw new ArgumentException("Choose stable or development.");
         using var request=new HttpRequestMessage(HttpMethod.Get,Endpoint);request.Headers.UserAgent.ParseAdd("Klang/0.1.3");request.Headers.Add("X-GitHub-Api-Version","2022-11-28");request.Headers.Accept.ParseAdd("application/vnd.github+json");
-        using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token);response.EnsureSuccessStatusCode();var final=response.RequestMessage?.RequestUri??request.RequestUri!;if(final.Scheme!="https"||final.Host!="api.github.com"||!final.AbsolutePath.Equals("/repos/silasnetwin/Klang/releases",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Release response came from an unexpected repository.");
+        using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token);response.EnsureSuccessStatusCode();var final=response.RequestMessage?.RequestUri??request.RequestUri!;if(final.Scheme!="https"||final.Host!="api.github.com"||!final.AbsolutePath.Equals("/repos/silasnetwin/Klang-WPF/releases",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Release response came from an unexpected repository.");
         var data=await ReadBoundedAsync(response.Content,2_000_000,token);using var document=JsonDocument.Parse(data);var releases=new List<GitHubRelease>();
         foreach(var item in document.RootElement.EnumerateArray().Take(30))
         {
@@ -25,7 +25,7 @@ public sealed class GitHubReleaseService(HttpClient http)
             var packages=new List<GitHubPackage>();foreach(var asset in item.GetProperty("assets").EnumerateArray().Take(40))
             {
                 var name=asset.GetProperty("name").GetString()??"";var url=asset.GetProperty("browser_download_url").GetString()??"";var size=asset.GetProperty("size").GetInt64();
-                if(!SafeName(name)||!OfficialReleaseUrl(url)||!new Uri(url).AbsolutePath.StartsWith("/silasnetwin/Klang/releases/download/",StringComparison.OrdinalIgnoreCase)||size<=0||size>536_870_912)continue;
+                if(!SafeName(name)||!OfficialReleaseUrl(url)||!new Uri(url).AbsolutePath.StartsWith("/silasnetwin/Klang-WPF/releases/download/",StringComparison.OrdinalIgnoreCase)||size<=0||size>536_870_912)continue;
                 var digest=asset.TryGetProperty("digest",out var d)?d.GetString():null;var hash=digest?.StartsWith("sha256:",StringComparison.Ordinal)==true?digest[7..]:null;if(hash is not null&&(hash.Length!=64||!hash.All(Uri.IsHexDigit)))hash=null;
                 packages.Add(new(name,url,size,hash));
             }
@@ -35,11 +35,11 @@ public sealed class GitHubReleaseService(HttpClient http)
         var message=latest is null?"No valid published release found in this channel among the latest 30 releases.":Version.Parse(latest.Version)>installed?"A newer release is available.":"Latest published release shown. This development build is identified separately by its Git build ID.";
         return new(DateTimeOffset.UtcNow,channel,latest,message);
     }
-    public static bool OfficialReleaseUrl(string value)=>Uri.TryCreate(value,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&uri.Host=="github.com"&&uri.IsDefaultPort&&string.IsNullOrEmpty(uri.UserInfo)&&uri.AbsolutePath.StartsWith("/silasnetwin/Klang/releases/",StringComparison.OrdinalIgnoreCase);
+    public static bool OfficialReleaseUrl(string value)=>Uri.TryCreate(value,UriKind.Absolute,out var uri)&&uri.Scheme=="https"&&uri.Host=="github.com"&&uri.IsDefaultPort&&string.IsNullOrEmpty(uri.UserInfo)&&uri.AbsolutePath.StartsWith("/silasnetwin/Klang-WPF/releases/",StringComparison.OrdinalIgnoreCase);
     public static bool SafeName(string name)=>name.Length is >0 and <=160&&name.StartsWith("Klang",StringComparison.OrdinalIgnoreCase)&&name.All(c=>char.IsAsciiLetterOrDigit(c)||c is '.' or '_' or '-')&&(name.EndsWith(".exe",StringComparison.OrdinalIgnoreCase)||name.EndsWith(".zip",StringComparison.OrdinalIgnoreCase))&&!name.Contains("..");
     public async Task DownloadAsync(GitHubPackage package,string directory,IProgress<double>? progress,CancellationToken token)
     {
-        if(!SafeName(package.Name)||!OfficialReleaseUrl(package.Url)||!new Uri(package.Url).AbsolutePath.StartsWith("/silasnetwin/Klang/releases/download/",StringComparison.OrdinalIgnoreCase)||package.Bytes<=0||package.Bytes>536_870_912||package.Sha256 is not{Length:64}||!package.Sha256.All(Uri.IsHexDigit))throw new InvalidDataException("This asset has no valid official size/digest; download refused.");
+        if(!SafeName(package.Name)||!OfficialReleaseUrl(package.Url)||!new Uri(package.Url).AbsolutePath.StartsWith("/silasnetwin/Klang-WPF/releases/download/",StringComparison.OrdinalIgnoreCase)||package.Bytes<=0||package.Bytes>536_870_912||package.Sha256 is not{Length:64}||!package.Sha256.All(Uri.IsHexDigit))throw new InvalidDataException("This asset has no valid official size/digest; download refused.");
         Directory.CreateDirectory(directory);var destination=Path.Combine(directory,package.Name);var partial=destination+"."+Guid.NewGuid().ToString("N")+".partial";
         try
         {

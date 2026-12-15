@@ -10,8 +10,8 @@ namespace Klang.Tests;
 public sealed class ReleaseUpdateTests : IDisposable
 {
     private readonly string root=Path.Combine(Path.GetTempPath(),"Klang-release-tests-"+Guid.NewGuid());
-    private static object Release(bool prerelease=false,bool draft=false,string tag="v0.2.0",string url="https://github.com/silasnetwin/Klang/releases/download/v0.2.0/Klang-Setup.exe",string? hash=null)
-        =>new{draft,prerelease,tag_name=tag,html_url="https://github.com/silasnetwin/Klang/releases/tag/"+tag,published_at="2026-11-28T10:00:00Z",body="Public release notes",assets=new[]{new{name="Klang-Setup.exe",browser_download_url=url,size=3,digest=hash is null?null:"sha256:"+hash}}};
+    private static object Release(bool prerelease=false,bool draft=false,string tag="v0.2.0",string url="https://github.com/silasnetwin/Klang-WPF/releases/download/v0.2.0/Klang-Setup.exe",string? hash=null)
+        =>new{draft,prerelease,tag_name=tag,html_url="https://github.com/silasnetwin/Klang-WPF/releases/tag/"+tag,published_at="2026-11-28T10:00:00Z",body="Public release notes",assets=new[]{new{name="Klang-Setup.exe",browser_download_url=url,size=3,digest=hash is null?null:"sha256:"+hash}}};
 
     [Fact]
     public async Task ReleaseChannelsDraftsAndOfficialAssetOriginAreValidated()
@@ -44,7 +44,7 @@ public sealed class ReleaseUpdateTests : IDisposable
     public async Task DownloadsVerifySizeAndDigestPreserveExistingFilesAndNeverExecute()
     {
         var bytes=Encoding.UTF8.GetBytes("abc");var hash=Convert.ToHexString(SHA256.HashData(bytes));
-        var package=new GitHubPackage("Klang-test.exe","https://github.com/silasnetwin/Klang/releases/download/v1/Klang-test.exe",3,hash);
+        var package=new GitHubPackage("Klang-test.exe","https://github.com/silasnetwin/Klang-WPF/releases/download/v1/Klang-test.exe",3,hash);
         using var http=new HttpClient(new Handler(_=>new(HttpStatusCode.OK){Content=new ByteArrayContent(bytes)}));
         var service=new GitHubReleaseService(http);await service.DownloadAsync(package,root,null,default);
         Assert.Equal(bytes,File.ReadAllBytes(Path.Combine(root,package.Name)));

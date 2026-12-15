@@ -609,6 +609,6 @@ public static class WindowIntegration
     public static void SetStartup(bool enabled)
     {
         using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run");
-        if (enabled) key.SetValue("Klang", $"\"{Environment.ProcessPath}\" --tray"); else key.DeleteValue("Klang", false);
+        if (enabled) key.SetValue("Klang", $"\"{Environment.ProcessPath}\" --minimized"); else key.DeleteValue("Klang", false);
     }
 }

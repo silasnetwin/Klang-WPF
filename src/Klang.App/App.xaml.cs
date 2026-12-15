@@ -131,7 +131,7 @@ public partial class App : Application
             window.Navigate("Welcome");
             window.Activate();
         }
-        else if (!smoke && !e.Args.Contains("--tray")) ShowWindow();
+        else if (!smoke && !e.Args.Contains("--tray") && !e.Args.Contains("--minimized")) ShowWindow();
         Mark("window_shown");
         // The models and the speech engine are prepared after the window exists. Nothing is
         // downloaded here, so the first start stays fast and a missing model is reported as

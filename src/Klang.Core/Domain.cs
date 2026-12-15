@@ -6,7 +6,7 @@ public static class Brand
 {
     public const string Name = "Klang", Publisher = "SilasNet", Version = "0.1.3";
     public const string Website = "https://klang.silasnet.win";
-    public const string SourceCode = "https://github.com/silasnetwin/Klang";
+    public const string SourceCode = "https://github.com/silasnetwin/Klang-WPF";
     public static string DataRoot => Environment.GetEnvironmentVariable("KLANG_DATA_ROOT") is string root&&!string.IsNullOrWhiteSpace(root)?Path.GetFullPath(root):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Publisher, Name);
     public static void EnsureDataRoot() => Directory.CreateDirectory(DataRoot);
     /// <summary>The previous SonaBar data folder. Kept only to migrate settings/models without a new download.</summary>
