@@ -1,5 +1,5 @@
 using Xunit;
 
-// Several integration tests exercise the single desktop clipboard. Serial execution keeps
-// those tests deterministic when another test temporarily owns the STA clipboard thread.
+// Clipboard tests share one in-memory fake clipboard (static state and a single
+// transaction gate). Serial execution keeps those tests deterministic.
 [assembly: CollectionBehavior(DisableTestParallelization = true)]

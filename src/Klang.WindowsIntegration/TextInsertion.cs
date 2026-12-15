@@ -11,14 +11,14 @@ namespace Klang.WindowsIntegration;
 public sealed record InsertionTarget(nint Window, uint ProcessId, string Executable, AutomationElement? Element, TextPatternRange? Selection = null,string WindowTitle="",NativeTextSnapshot? NativeSelection=null,string ElementName="",string ElementClass="",string ElementControlType="",string? ExpectedSelection=null);
 public sealed record SelectedPassage(InsertionTarget Target,string Text);
 public sealed record InsertionReceipt(InsertionTarget Target,string Inserted,string Replaced,TextPatternRange? Range, bool WholeEmptyField);
-public sealed class ClipboardService
+public sealed class ClipboardService : IClipboardService
 {
     private readonly object gate = new();
     private static readonly SemaphoreSlim TransactionGate = new(1, 1);
     private DataObject? publishedSnapshot;
     private uint publishedSequence;
 
-    internal async Task<IDisposable> EnterTransactionAsync(CancellationToken token = default)
+    public async Task<IDisposable> EnterTransactionAsync(CancellationToken token = default)
     {
         await TransactionGate.WaitAsync(token).ConfigureAwait(false);
         return new TransactionLease(TransactionGate);
@@ -84,7 +84,7 @@ public sealed class ClipboardService
 
     public uint SetText(string text) => SetText(text, null);
 
-    internal uint SetText(string text, DataObject? recovery)
+    public uint SetText(string text, DataObject? recovery)
     {
         lock (gate)
         {
@@ -97,6 +97,16 @@ public sealed class ClipboardService
     {
         lock (gate)
         {
+            // An empty snapshot means the clipboard was empty before. Leave it empty instead of
+            // publishing an empty data object (which can fail and strand the pasted transcript).
+            if (data.GetFormats(false).Length == 0)
+            {
+                if (Native.GetClipboardSequenceNumber() != sequence) return false;
+                Clipboard.Clear();
+                publishedSnapshot = null;
+                publishedSequence = Native.GetClipboardSequenceNumber();
+                return true;
+            }
             var snapshot = Copy(data);
             var result = TryPublishInternal(snapshot, sequence, snapshot);
             return result switch
@@ -162,7 +172,7 @@ public sealed class ClipboardService
         return result;
     }
 }
-public sealed class TextInsertionService(ClipboardService clipboard) : IDisposable
+public sealed class TextInsertionService(IClipboardService clipboard) : IDisposable
 {
     private readonly AutomationProbe probe = new();
     private nint lastExternalWindow;
@@ -906,6 +916,7 @@ public sealed class TextInsertionService(ClipboardService clipboard) : IDisposab
             diagnostic?.Invoke("backend=clipboard_paste;attempted=true;preserve="+(mode==ClipboardMode.Preserve)+reason);
             var previous = mode == ClipboardMode.Preserve ? clipboard.Capture() : null;
             uint sequence = Native.GetClipboardSequenceNumber();
+            var pasted = false;
             try
             {
                 sequence = clipboard.SetText(text, previous);
@@ -923,7 +934,7 @@ public sealed class TextInsertionService(ClipboardService clipboard) : IDisposab
                     Native.Chord(0x41);
                     await Task.Delay(60,token);
                 }
-                SendPasteChord(target);
+                SendPasteChord(target);pasted = true;
                 DeliveryConfirmation confirmation;
                 try { confirmation=await ConfirmDeliveryAsync(target,text,beforeText,token,diagnostic); }
                 catch(OperationCanceledException)
@@ -950,7 +961,7 @@ public sealed class TextInsertionService(ClipboardService clipboard) : IDisposab
                     {
                         diagnostic?.Invoke("backend=clipboard_paste;retry=1;reason=unchanged");
                         await Task.Delay(120,token);
-                        SendPasteChord(target);
+                        SendPasteChord(target);pasted = true;
                         confirmation=await ConfirmDeliveryAsync(target,text,beforeText,token,diagnostic);
                     }
                 }
@@ -1001,6 +1012,9 @@ public sealed class TextInsertionService(ClipboardService clipboard) : IDisposab
             {
                 if (previous is not null)
                 {
+                    // Give the target application 100 ms to finish consuming Ctrl+V before the
+                    // original clipboard content is put back.
+                    if (pasted) await Task.Delay(100, CancellationToken.None);
                     try
                     {
                         var restored = clipboard.RestoreIfUnchanged(previous, sequence);

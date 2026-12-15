@@ -25,7 +25,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public AudioCaptureService Audio { get; }
     public ITranscriptionEngine Speech { get; }
     public IEnhancementEngine Enhancement { get; }
-    public ClipboardService Clipboard { get; }
+    public IClipboardService Clipboard { get; }
     private readonly TextInsertionService insertion;
     private readonly GlobalHotkeyService hotkeys;
     private readonly AudioDucker ducker;
@@ -189,7 +189,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public string LivePreview { get => livePreview; private set { livePreview=value; Changed(); } }
     private CancellationTokenSource? previewCts;
     public event PropertyChangedEventHandler? PropertyChanged;
-    public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, ClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null,NoteRepository? notes=null,DiscordPresence? discordPresence=null)
+    public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, IClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null,NoteRepository? notes=null,DiscordPresence? discordPresence=null)
     {
         localGrammar=grammar??new LocalGrammarService();
         Settings = settings; SettingsStore = settingsStore; History = history; Notes=notes??new NoteRepository();Models = models; Audio = audio; Speech = speech; Enhancement = enhancement; Clipboard = clipboard; this.insertion = insertion; this.hotkeys = hotkeys; this.ducker = ducker; this.discordPresence = discordPresence;
