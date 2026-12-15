@@ -35,6 +35,11 @@ public static class WritingContext
 
 public static class VocabularyPrompt
 {
+    /// <summary>
+    /// Conservative character budget for Whisper's 224-token prompt window. Mixed German/tech
+    /// text averages well above 3 characters per token, so this leaves headroom.
+    /// </summary>
+    public const int PromptCharacterBudget = 640;
     public static string Build(IEnumerable<string> words) => Build("de", words);
 
     public static string Build(string language, IEnumerable<string> words)
@@ -49,7 +54,7 @@ public static class VocabularyPrompt
             var v = value.Trim();
             if (v.Length > 160) return;
             if (result.Contains(v, StringComparer.OrdinalIgnoreCase)) return;
-            if (length + v.Length + 1 > 480) return;
+            if (length + v.Length + 1 > PromptCharacterBudget) return;
             result.Add(v);
             length += v.Length + 2;
         }
@@ -57,12 +62,11 @@ public static class VocabularyPrompt
         var lang = (language ?? "de").Trim().ToLowerInvariant();
         if (lang.StartsWith("de") || lang.StartsWith("gsw"))
         {
-            // Compact German context: spelling, punctuation, common words/tech/slang, no heavy dictionary.
+            // Compact German context: spelling, punctuation and Klang-specific names only.
+            // Everyday words and slang cost tokens without improving recognition.
             Add("Deutsch, korrekte Rechtschreibung und Zeichensetzung.");
             if (lang.StartsWith("gsw")) Add("Schweizerdeutsch verstehen, aber in Hochdeutsch ausgeben.");
-            Add("Ich du wir bitte danke kurz jetzt nicht eigentlich.");
-            Add("Klang WLAN E-Mail Handy Laptop PC JBL Discord Nitro OpenCode App.");
-            Add("okay cool nice Digga Digger Alter Bro chillen krass wild stabil ey.");
+            Add("Klang WLAN E-Mail JBL Discord Nitro.");
         }
         else if (lang.StartsWith("en"))
         {

@@ -38,7 +38,7 @@ public static class KlangDictionary
     ];
 
     /// <summary>Terms that go into the Whisper initial prompt: brands, tech words and the user's own names.</summary>
-    public static IReadOnlyList<string> PromptTerms(IEnumerable<string> customWords, IEnumerable<VocabularyCorrection> corrections)
+    public static IReadOnlyList<string> PromptTerms(IEnumerable<string> customWords, IEnumerable<VocabularyCorrection> corrections, bool includeTechVocabulary = false)
     {
         var terms = new List<string>();
         void Add(string? value)
@@ -50,6 +50,8 @@ public static class KlangDictionary
         foreach (var rule in Defaults) Add(rule.Intended);
         foreach (var correction in corrections) Add(correction.Intended);
         foreach (var word in customWords) Add(word);
+        // Only the highest-value anchors: the full context block would blow the 224-token window.
+        if (includeTechVocabulary) foreach (var term in TechVocabulary.PromptAnchors) Add(term);
         Add("Bro"); Add("stabil"); Add("krass"); Add("Digger"); Add("Nitro"); Add("JBL");
         return terms;
     }

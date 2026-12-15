@@ -301,6 +301,7 @@ public static class OutputPipeline
         if (settings.CorrectObviousMistakes)
         {
             text = KlangDictionary.ApplyDefaults(CorrectExplicitSelfCorrections(text));
+            if (settings.TechVocabulary) text = TechVocabulary.Apply(text);
             text = ApplyVocabulary(text, settings.VocabularyCorrections);
             text = SpeechCleanup.UseDictionarySpelling(text,settings.PreferredSpellings);
         }

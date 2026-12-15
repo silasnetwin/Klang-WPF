@@ -157,7 +157,7 @@ public class TextPipelineTests
         // German language context comes first by design; user words are still included within the bound.
         var prompt = VocabularyPrompt.Build(["Klang", "SilasNet", "Mara", new string('x', 900)]);
         Assert.Contains("Mara", prompt); Assert.Contains("Klang", prompt); Assert.DoesNotContain(new string('x', 900), prompt);
-        Assert.True(prompt.Length <= 480, $"prompt length={prompt.Length}");
+        Assert.True(prompt.Length <= VocabularyPrompt.PromptCharacterBudget, $"prompt length={prompt.Length}");
     }
     [Theory]
     [InlineData(OutputCasing.Normal, "Hallo, ÄÖÜ und Straße!")]

@@ -212,6 +212,8 @@ public sealed class AppSettings
     /// <summary>True only after the pill was dragged in the new floating mode; older pixel values are ignored.</summary>
     public bool OverlayPositionCustom {get;set;}
     public List<string> CustomWords { get; set; } = ["Klang", "SilasNet"];
+    /// <summary>Built-in Vibe Coding and tech vocabulary for post-processing and the Whisper prompt.</summary>
+    public bool TechVocabulary { get; set; } = true;
     public List<VocabularyImport> VocabularyImports {get;set;}=[];
     [System.Text.Json.Serialization.JsonIgnore]
     public IEnumerable<string> PreferredSpellings=>CustomWords.Except(VocabularyImports.SelectMany(x=>x.HintWords),StringComparer.OrdinalIgnoreCase);
