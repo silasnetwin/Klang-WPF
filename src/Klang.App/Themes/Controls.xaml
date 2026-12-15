@@ -428,7 +428,7 @@
         </ControlTemplate>
        </ToggleButton.Template>
       </ToggleButton>
-      <ContentPresenter IsHitTestVisible="False" Margin="12,8,34,8" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" TextElement.Foreground="{DynamicResource Ink}"/>
+      <ContentPresenter IsHitTestVisible="False" Margin="12,4,34,4" Content="{TemplateBinding SelectionBoxItem}" ContentTemplate="{TemplateBinding SelectionBoxItemTemplate}" TextElement.Foreground="{DynamicResource Ink}"/>
       <Border x:Name="FocusRing" BorderBrush="Transparent" BorderThickness="2" CornerRadius="{StaticResource RadiusSmall}" IsHitTestVisible="False"/>
       <Popup Name="PART_Popup" Placement="Bottom" IsOpen="{TemplateBinding IsDropDownOpen}" AllowsTransparency="True" Focusable="False" PopupAnimation="Fade">
        <Border Background="{DynamicResource SurfaceElevated}" BorderBrush="{DynamicResource Border}" BorderThickness="1" CornerRadius="{StaticResource RadiusSmall}" MinWidth="{Binding ActualWidth, RelativeSource={RelativeSource TemplatedParent}}" MaxHeight="340" Padding="4">
