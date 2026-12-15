@@ -107,11 +107,13 @@ public sealed class SelectionActionsWindow : ThemedWindow
     private bool busy;
     private bool recording;
     private bool closing;
+    private readonly bool detached;
 
-    public SelectionActionsWindow(AppController controller, SelectedPassage selected)
+    public SelectionActionsWindow(AppController controller, SelectedPassage selected, bool detached = false)
     {
         this.controller = controller;
         this.selected = selected;
+        this.detached = detached;
 
         Title = "Klang · Text bearbeiten";
         Width = CardWidth + ShadowMargin * 2;
@@ -589,7 +591,13 @@ public sealed class SelectionActionsWindow : ThemedWindow
         SetStatus(null);
         try
         {
-            await controller.TransformSelectionAsync(selected, action, instruction, language, source.Token);
+            if (detached)
+            {
+                var result = await controller.TransformDetachedTextAsync(selected.Text, action, instruction, language, source.Token);
+                controller.Clipboard.SetText(result);
+                controller.Inform("Bearbeiteter Text kopiert");
+            }
+            else await controller.TransformSelectionAsync(selected, action, instruction, language, source.Token);
             Close();
         }
         catch (OperationCanceledException)

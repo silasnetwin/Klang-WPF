@@ -51,35 +51,7 @@ public sealed partial class AppController
         await RunExclusiveAsync(async token =>
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, cancellation);
-            // Deterministic actions never wait for a model: the German dictionary pipeline and
-            // list formatting finish in well under a millisecond.
-            var instant = action?.Id switch
-            {
-                "grammar" => OutputPipeline.Prepare(selected.Text, Settings),
-                "bullets" => ListFormatter.Bullets(selected.Text),
-                "tasks" => ListFormatter.Tasks(selected.Text),
-                _ => null
-            };
-            if (instant is not null)
-                result = instant;
-            else if (action?.Id is "lowercase" or "uppercase")
-                result = OutputPipeline.Format(selected.Text, action.Id == "lowercase" ? OutputCasing.Lowercase : OutputCasing.Uppercase);
-            else if (action?.Id == "translate")
-                result = await TranslateAsync(selected.Text, language, linked.Token);
-            else
-            {
-                var request = SpokenInstructions.Parse("Selection. " + instruction);
-                if (action is null && request.Action == SpokenAction.Translate)
-                    result = await TranslateAsync(selected.Text, request.Language!, linked.Token);
-                else
-                {
-                    var command = action?.Id == "prompt" || request.Action == SpokenAction.ChatGptPrompt
-                        ? OutputPipeline.EditingInstruction(Settings, "", new(selected.Text, SpokenAction.ChatGptPrompt))
-                        : action?.Instruction ?? instruction;
-                    MarkModelUse();
-                    result = await EnhanceAsync(selected.Text, command + " Return only the revised text.", linked.Token);
-                }
-            }
+            result = await ComputeTextTransformAsync(selected.Text, action, instruction, language, linked.Token);
             linked.Token.ThrowIfCancellationRequested();
             TextInsertionService.ValidateSelectionTarget(selected);
             LastOriginal = selected.Text;
@@ -91,6 +63,49 @@ public sealed partial class AppController
         Changed(nameof(CanUndo));
         overlay?.ShowNotice("Updated", false);
         return result;
+    }
+
+    /// <summary>Edits text in the floating popover without touching another application.</summary>
+    public async Task<string> TransformDetachedTextAsync(string text, RewriteAction? action, string instruction, string language, CancellationToken cancellation)
+    {
+        MarkModelUse();
+        return await ComputeTextTransformAsync(text, action, instruction, language, cancellation);
+    }
+
+    /// <summary>Opens the floating editor for a stored transcript (history card).</summary>
+    public void OpenTextEditor(string text)
+    {
+        selectionWindow?.Close();
+        var window = new SelectionActionsWindow(this, new SelectedPassage(null!, text), detached: true);
+        selectionWindow = window;
+        window.Closed += (_, _) => { if (ReferenceEquals(selectionWindow, window)) selectionWindow = null; };
+        window.Show();
+    }
+
+    private async Task<string> ComputeTextTransformAsync(string text, RewriteAction? action, string instruction, string language, CancellationToken token)
+    {
+        // Deterministic actions never wait for a model: the German dictionary pipeline and
+        // list formatting finish in well under a millisecond.
+        var instant = action?.Id switch
+        {
+            "grammar" => OutputPipeline.Prepare(text, Settings),
+            "bullets" => ListFormatter.Bullets(text),
+            "tasks" => ListFormatter.Tasks(text),
+            _ => null
+        };
+        if (instant is not null) return instant;
+        if (action?.Id is "lowercase" or "uppercase")
+            return OutputPipeline.Format(text, action.Id == "lowercase" ? OutputCasing.Lowercase : OutputCasing.Uppercase);
+        if (action?.Id == "translate")
+            return await TranslateAsync(text, language, token);
+        var request = SpokenInstructions.Parse("Selection. " + instruction);
+        if (action is null && request.Action == SpokenAction.Translate)
+            return await TranslateAsync(text, request.Language!, token);
+        var command = action?.Id == "prompt" || request.Action == SpokenAction.ChatGptPrompt
+            ? OutputPipeline.EditingInstruction(Settings, "", new(text, SpokenAction.ChatGptPrompt))
+            : action?.Instruction ?? instruction;
+        MarkModelUse();
+        return await EnhanceAsync(text, command + " Return only the revised text.", token);
     }
 
     public async Task<string> RecordInstructionAsync(CancellationToken cancellation)

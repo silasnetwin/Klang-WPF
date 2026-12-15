@@ -68,7 +68,7 @@ public sealed record Palette(
         SurfaceElevated: "#313134",
         BackgroundElevated: "#313134",
         Card: "#2C2C2E",
-        Sidebar: "#1C1C1E",
+        Sidebar: "#161618",
         SurfaceHover: "#1AFFFFFF",
         Hover: "#1AFFFFFF",
         SurfacePressed: "#26FFFFFF",
