@@ -232,8 +232,8 @@ public class ThemeTests
                     var compactSettingsContent=Descendants(window).OfType<ScrollViewer>().Single(scroll=>AutomationProperties.GetName(scroll)=="Settings content");
                     Assert.True(compactSettingsContent.ActualWidth>400,$"{theme}: compact settings content width={compactSettingsContent.ActualWidth}");
                     var settingsGroups=Descendants(window).OfType<TextBlock>().Select(text=>text.Text).ToHashSet(StringComparer.Ordinal);
-                    Assert.Contains("Preferences",settingsGroups);
-                    Assert.Contains("Personalization",settingsGroups);
+                    Assert.Contains("Allgemein & App",settingsGroups);
+                    Assert.Contains("Personalisierung",settingsGroups);
                     windowContent.Measure(new System.Windows.Size(1080,780));windowContent.Arrange(new Rect(0,0,1080,780));windowContent.UpdateLayout();
                     var wideSettingsPicker=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings category");
                     var settingsNavigation=Descendants(window).OfType<ScrollViewer>().Single(scroll=>AutomationProperties.GetName(scroll)=="Settings categories");
@@ -241,10 +241,10 @@ public class ThemeTests
                     Assert.Equal(Visibility.Visible,settingsNavigation.Visibility);
                     var settingsPages=new[]
                     {
-                        ("General","General"),("Dictation & writing","Dictation"),("Writing tools","Writing"),("Models","Models"),
-                        ("Languages","Languages"),("Audio & feedback","Audio"),("Shortcuts","Shortcuts"),("Custom words","Custom Words"),
-                        ("Snippets","Snippets"),("Applications","Applications"),("Privacy","Privacy"),("Performance","Advanced"),
-                        ("Diagnostics","Debug"),("Updates","Updates"),("About","About"),("Help","Help")
+                        ("Allgemein","General"),("Diktat & Formatierung","Dictation"),("Textwerkzeuge","Writing"),("Modelle","Models"),
+                        ("Sprachen","Languages"),("Audio & Feedback","Audio"),("Tastenkürzel","Shortcuts"),("Wörterbuch","Custom Words"),
+                        ("Textbausteine","Snippets"),("Anwendungen","Applications"),("Datenschutz","Privacy"),("Leistung","Advanced"),
+                        ("Diagnose","Debug"),("Updates","Updates"),("Über","About"),("Hilfe","Help")
                     };
                     var wideCategoryNames=Descendants(window).OfType<Button>().Select(button=>AutomationProperties.GetName(button)).ToHashSet(StringComparer.Ordinal);
                     Assert.All(settingsPages,category=>Assert.Contains(category.Item1,wideCategoryNames));

@@ -79,24 +79,25 @@ public sealed partial class MainWindow
         public string AutomationName=>$"{Label} - {Description}";
     }
 
+    // Labels are German; SearchTerms keep the English originals so both languages match.
     private static readonly (string Group,string Label,string Key,string SearchTerms)[] SettingsDestinations=
     [
-        ("Preferences","General","General","preferences;appearance;theme;light mode;dark mode;startup;launch;shortcuts"),
-        ("Dictation","Dictation & writing","Dictation","dictation;language;punctuation;formatting;transcription;recognition;voice"),
-        ("Dictation","Writing tools","Writing","writing;cleanup;filler words;capitalization;spoken commands;editing"),
-        ("Dictation","Models","Models","speech model;writing assistant;local model;download;engine"),
-        ("Dictation","Languages","Languages","speech language;recognition language;multilingual"),
-        ("Dictation","Audio & feedback","Audio","microphone;audio input;device;feedback sounds;volume;ducking"),
-        ("Dictation","Shortcuts","Shortcuts","hotkey;keyboard shortcut;toggle dictation;push to talk;edit selected text"),
-        ("Personalization","Custom words","Custom Words","custom words;vocabulary;pronunciation;corrections"),
-        ("Personalization","Snippets","Snippets","text snippets;trigger;expansion;insert text"),
-        ("Personalization","Applications","Applications","application profile;app-aware;insertion;enter key"),
-        ("Personalization","Privacy","Privacy","transcription history;store history;retention;privacy;local data"),
-        ("System","Performance","Advanced","performance;cpu;gpu;workers;memory;processing"),
-        ("System","Diagnostics","Debug","diagnostics;debug;logging;latency"),
-        ("System","Updates","Updates","updates;update feed;release;automatic updates"),
-        ("About","About","About","version;license;publisher;klang"),
-        ("About","Help","Help","help;getting started;troubleshooting;keyboard")
+        ("Allgemein & App","Allgemein","General","preferences;appearance;theme;light mode;dark mode;startup;launch;shortcuts;allgemein;darstellung;design;hell;dunkel;start;autostart;tastenkürzel"),
+        ("Diktat & KI","Diktat & Formatierung","Dictation","dictation;language;punctuation;formatting;transcription;recognition;voice;diktat;sprache;zeichensetzung;formatierung;transkription;erkennung;stimme"),
+        ("Diktat & KI","Textwerkzeuge","Writing","writing;cleanup;filler words;capitalization;spoken commands;editing;textwerkzeuge;bereinigung;füllwörter;großschreibung;sprachbefehle;bearbeitung"),
+        ("Diktat & KI","Modelle","Models","speech model;writing assistant;local model;download;engine;modell;sprachmodell;schreibassistent;lokal"),
+        ("Diktat & KI","Sprachen","Languages","speech language;recognition language;multilingual;sprache;erkennungssprache;mehrsprachig"),
+        ("Diktat & KI","Audio & Feedback","Audio","microphone;audio input;device;feedback sounds;volume;ducking;mikrofon;audioeingabe;gerät;feedbacktöne;lautstärke"),
+        ("Diktat & KI","Tastenkürzel","Shortcuts","hotkey;keyboard shortcut;toggle dictation;push to talk;edit selected text;tastenkürzel;kurzbefehl;diktat umschalten;ausgewählten text bearbeiten"),
+        ("Personalisierung","Wörterbuch","Custom Words","custom words;vocabulary;pronunciation;corrections;wörterbuch;vokabular;aussprache;korrekturen"),
+        ("Personalisierung","Textbausteine","Snippets","text snippets;trigger;expansion;insert text;textbausteine;auslöser;erweiterung;text einfügen"),
+        ("Personalisierung","Anwendungen","Applications","application profile;app-aware;insertion;enter key;anwendungsprofil;app-bewusst;einfügen;eingabetaste"),
+        ("Personalisierung","Datenschutz","Privacy","transcription history;store history;retention;privacy;local data;transkriptionsverlauf;verlauf speichern;aufbewahrung;datenschutz;lokale daten"),
+        ("System","Leistung","Advanced","performance;cpu;gpu;workers;memory;processing;leistung;arbeitsspeicher;verarbeitung"),
+        ("System","Diagnose","Debug","diagnostics;debug;logging;latency;diagnose;protokoll;latenz"),
+        ("System","Updates","Updates","updates;update feed;release;automatic updates;aktualisierungen;version"),
+        ("Über","Über","About","version;license;publisher;klang;lizenz;herausgeber"),
+        ("Über","Hilfe","Help","help;getting started;troubleshooting;keyboard;hilfe;erste schritte;fehlerbehebung;tastatur")
     ];
     private static bool InSettingsWorkspace(string page)=>SettingsDestinations.Any(x=>x.Key==page);
 
@@ -106,10 +107,10 @@ public sealed partial class MainWindow
         root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         root.RowDefinitions.Add(new RowDefinition());
         var searchPanel=new StackPanel{Margin=new Thickness(0,0,0,16)};
-        var searchLabel=Ui.Text("Search settings",12,true);
+        var searchLabel=Ui.Text("Einstellungen durchsuchen",12,true);
         searchLabel.Margin=new Thickness(0,0,0,8);
         var searchBox=Ui.Input(settingsSearchText);
-        searchBox.ToolTip="Search by category or setting name";
+        searchBox.ToolTip="Nach Kategorie oder Einstellungsname suchen";
         searchBox.Padding=new Thickness(30,0,0,0);
         AutomationProperties.SetName(searchBox,"Search settings");
         var searchRow=new Grid();

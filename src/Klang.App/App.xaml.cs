@@ -276,14 +276,14 @@ public partial class App : Application
                 WindowCapture.Save(window,Path.Combine(Brand.DataRoot,$"settings-search-privacy-{theme}.png"));
             }
             Theme.Apply(searchTheme);content.UpdateLayout();
-            var personalization=Controls<Button>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Personalization settings category")
-                ??throw new InvalidOperationException("The Personalization settings category was not rendered.");
+            var personalization=Controls<Button>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Personalisierung settings category")
+                ??throw new InvalidOperationException("The Personalisierung settings category was not rendered.");
             personalization.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-            var generalEntry=Controls<Button>(window).FirstOrDefault(x=>x.Content?.ToString()=="General")
-                ??throw new InvalidOperationException("The General settings destination was not rendered.");
+            var generalEntry=Controls<Button>(window).FirstOrDefault(x=>x.Content?.ToString()=="Allgemein")
+                ??throw new InvalidOperationException("The Allgemein settings destination was not rendered.");
             generalEntry.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
-            var persistedPersonalization=Controls<Button>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Personalization settings category");
+            var persistedPersonalization=Controls<Button>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Personalisierung settings category");
             if(persistedPersonalization is null||AutomationProperties.GetHelpText(persistedPersonalization)!="Expand category")
                 throw new InvalidOperationException("A collapsed settings category did not retain its state while navigating.");
             if(e.Args.Contains("--smoke-home-data"))

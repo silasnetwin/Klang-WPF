@@ -505,7 +505,7 @@ public sealed partial class MainWindow : ThemedWindow
         subtitle.Text=name switch
         {
             "DictationHome"=>"Private, offline speech to text. Your words stay on this PC.",
-            "General"=>"Appearance, startup and shortcuts.",
+            "General"=>"Darstellung, Startverhalten und Tastenkürzel.",
             "Dictation"=>"Passe die Spracherkennung an deinen Stil an.",
             "Writing"=>"Local rewriting, translation and selected-text actions.",
             "Models"=>"Manage the local engines behind your workflow.",
