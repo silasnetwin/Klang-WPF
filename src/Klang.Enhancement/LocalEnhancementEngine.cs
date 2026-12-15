@@ -41,5 +41,11 @@ public sealed class LocalEnhancementEngine : IEnhancementEngine
         }
         finally { if (!keepLoaded) { weights?.Dispose(); weights = null; } gate.Release(); }
     }
+    public async Task UnloadAsync(CancellationToken cancellationToken)
+    {
+        await gate.WaitAsync(cancellationToken);
+        try { weights?.Dispose(); weights = null; loadedPath = null; }
+        finally { gate.Release(); }
+    }
     public void Dispose() { weights?.Dispose(); gate.Dispose(); }
 }

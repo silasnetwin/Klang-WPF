@@ -1097,6 +1097,14 @@ public sealed partial class MainWindow : ThemedWindow
         var threadChoice = Ui.Choice(threadLabels,selectedThreads,value=>c.Settings.CpuThreads=value=="Auto"?0:int.Parse(value.Split(' ')[0]));
         threadChoice.IsEnabled = c.SpeechSupportsCpuThreads;
         threadChoice.ToolTip = c.SpeechSupportsCpuThreads ? "Applied to Whisper recognition on this PC." : "Use the separate Parakeet controls below. Qwen manages its own threads.";
+        var unloadLabels = new[]{"Sofort nach jeder Verarbeitung (minimaler RAM)","Nach 2 Minuten Inaktivität (Empfohlen)","Nach 5 Minuten Inaktivität","Dauerhaft im RAM behalten (schnellster Start)"};
+        var unloadValues = new[]{ModelUnloadPolicy.Immediate,ModelUnloadPolicy.AfterTwoMinutes,ModelUnloadPolicy.AfterFiveMinutes,ModelUnloadPolicy.Never};
+        var unloadChoice = Ui.Choice(unloadLabels, unloadLabels[Math.Max(0,Array.IndexOf(unloadValues,c.Settings.ModelUnload))], label =>
+        {
+            c.Settings.ModelUnload = unloadValues[Array.IndexOf(unloadLabels,label)];
+            c.SaveSettings();
+            c.ApplyModelUnloadPolicy();
+        });
         return Ui.Stack(
             Ui.CompactCard(Ui.Text("This device",22),Ui.Text(c.DescribeHardware(),13,true),Ui.Text(HardwareRecommendations.AccelerationText(c.Hardware),13,true),Ui.Text(HardwareRecommendations.Explain(c.Hardware),13,true),Ui.Row(Ui.Button("Detect again",()=>{c.RefreshHardware();c.Inform("Hardware details refreshed");Navigate("Advanced");}))),
             Ui.CompactCard(Ui.Text("Performance",22),
@@ -1108,7 +1116,7 @@ public sealed partial class MainWindow : ThemedWindow
                 threadChoice,
                 Ui.CompactSettingRow("Quiet Mode","Caps Parakeet workers, yields CPU priority and unloads speech after processing. Lower peak CPU use trades longer transcription and cold loading for quieter operation. Whisper uses at most two threads.",Ui.Check("",c.Settings.QuietMode,x=>c.Settings.QuietMode=x)),
                 Ui.AsyncButton("Release speech memory",async()=>{await c.RunExclusiveAsync(token=>Task.Run(()=>c.Speech.UnloadAsync(token)));c.Inform("Speech memory released. The next dictation loads the model again.");}),
-                Ui.Check("Keep speech model loaded between uses",c.Settings.KeepSpeechLoaded,x=>c.Settings.KeepSpeechLoaded=x),
+                Ui.Check("Keep speech model loaded between uses",c.Settings.KeepSpeechLoaded,x=>c.Settings.KeepSpeechLoaded=x),Ui.Text("KI-Modelle im Speicher",13,true),unloadChoice,
                 Ui.Text("Automatic uses CPU for speech, which is faster for short dictations on many Windows devices. GPU acceleration is optional and falls back to CPU if unavailable. Parakeet and Qwen run on CPU. Parakeet uses the worker limits above. Keeping a model loaded trades memory for faster repeat use.",13,true),
                 Ui.Button("Diagnostics",()=>Navigate("Debug"))));
     }
@@ -1245,7 +1253,17 @@ public sealed partial class MainWindow : ThemedWindow
         demo.Unchecked+=(_,_)=>c.SetOverlayDemoMode(false);
         var discord=Ui.Text("",12,true);
         discord.SetBinding(TextBlock.TextProperty,new Binding(nameof(AppController.DiscordStatus)){StringFormat="Discord-IPC: {0}"});
-        return Ui.CompactCard(
+        var ram=Ui.Text("",12,true);
+        void UpdateRam()
+        {
+            using var process=Process.GetCurrentProcess();
+            ram.Text=$"Prozess-RAM: {process.WorkingSet64/1024d/1024d:N0} MB";
+        }
+        UpdateRam();
+        var ramTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
+        ramTimer.Tick+=(_,_)=>UpdateRam();
+        var release=Ui.AsyncButton("Modell & RAM jetzt freigeben",async()=>{await c.ReleaseModelsAsync();UpdateRam();});
+        var dashboard=Ui.CompactCard(
             Ui.Text("Dev Dashboard",18),
             Ui.Text("Nur für die Entwicklung: saisonale Icons und Overlay-Zustände live testen, ohne das Systemdatum zu ändern.",13,true),
             Ui.CompactSettingRow("Saisonales Icon","Override wirkt sofort auf die Pill.",preview),
@@ -1263,7 +1281,12 @@ public sealed partial class MainWindow : ThemedWindow
                 Ui.Button("Pill-Position zurücksetzen",()=>c.ResetOverlayPosition())),
             Ui.Text("Aktives Echtzeit-Event: "+(realEvent==SeasonalEvent.None?"Kein Event":SeasonalCalendar.Label(realEvent)),12,true),
             discord,
+            ram,
+            release,
             Ui.Button("Dev Dashboard ausblenden",ToggleDevMode));
+        dashboard.Loaded+=(_,_)=>{UpdateRam();ramTimer.Start();};
+        dashboard.Unloaded+=(_,_)=>ramTimer.Stop();
+        return dashboard;
     }
     private static bool Confirm(string message)=>MessageBox.Show(message,"Klang",MessageBoxButton.YesNo,MessageBoxImage.Warning)==MessageBoxResult.Yes;
 }

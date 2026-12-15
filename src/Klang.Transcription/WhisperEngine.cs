@@ -78,8 +78,13 @@ public sealed class WhisperEngine : ITranscriptionEngine
     {
         using var reader = new AudioFileReader(path);
         if (reader.WaveFormat.SampleRate != 16_000 || reader.WaveFormat.Channels != 1) throw new InvalidDataException("Klang speech input must be a 16 kHz mono WAV file.");
-        var samples = new List<float>((int)Math.Min(reader.Length / Math.Max(1, reader.WaveFormat.BlockAlign), 16_000 * 60)); var buffer = new float[16_384]; int read;
-        while ((read = reader.Read(buffer, 0, buffer.Length)) > 0) { token.ThrowIfCancellationRequested(); samples.AddRange(buffer.AsSpan(0, read).ToArray()); }
+        var expected = (int)Math.Min(reader.Length / Math.Max(1, reader.WaveFormat.BlockAlign), int.MaxValue - 1);
+        var samples = new List<float>(Math.Max(1, expected)); var buffer = new float[16_384]; int read;
+        while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
+        {
+            token.ThrowIfCancellationRequested();
+            for (var index = 0; index < read; index++) samples.Add(buffer[index]);
+        }
         return samples.ToArray();
     }
     public void Dispose() { Unload(); gate.Dispose(); }

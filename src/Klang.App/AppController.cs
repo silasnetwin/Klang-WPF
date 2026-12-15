@@ -32,6 +32,10 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private readonly DiscordPresence? discordPresence;
     private readonly SemaphoreSlim settingsWriteGate = new(1,1);
     private DispatcherTimer? settingsSaveTimer;
+    private readonly SemaphoreSlim modelUnloadGate = new(1,1);
+    private DispatcherTimer? modelUnloadTimer;
+    private DateTime lastModelUse = DateTime.UtcNow;
+    private bool modelsReleased;
     private readonly FeedbackSounds feedback = new();
     public OperationMachine Machine { get; } = new();
     private HardwareProfile? hardware;
@@ -197,7 +201,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         hotkeys.TypedExpansionBlocked = () => Paused || shuttingDown;
         idleSignal.TrySetResult();
         startupSignal.TrySetResult();
-        Machine.Changed += state => { if(state!=OperationState.Idle&&OverlayDemoMode){OverlayDemoMode=false;Changed(nameof(OverlayDemoMode));} if(state==OperationState.Idle)idleSignal.TrySetResult();else if(idleSignal.Task.IsCompleted)idleSignal=new(TaskCreationOptions.RunContinuationsAsynchronously); Changed(nameof(Busy)); overlay?.SetState(state); ApplyDiscordPresence(state); };
+        Machine.Changed += state => { lastModelUse=DateTime.UtcNow; modelsReleased=false; if(state!=OperationState.Idle&&OverlayDemoMode){OverlayDemoMode=false;Changed(nameof(OverlayDemoMode));} if(state==OperationState.Idle)idleSignal.TrySetResult();else if(idleSignal.Task.IsCompleted)idleSignal=new(TaskCreationOptions.RunContinuationsAsynchronously); Changed(nameof(Busy)); overlay?.SetState(state); ApplyDiscordPresence(state); if(state==OperationState.Idle&&modelUnloadTimer is not null&&Settings.ModelUnload==ModelUnloadPolicy.Immediate)_=Application.Current.Dispatcher.BeginInvoke(new Action(()=>_=ReleaseModelsAsync()),DispatcherPriority.Background); };
         Audio.Level += QueueLevel;
         Audio.Faulted += message => Application.Current.Dispatcher.BeginInvoke(() => { Notify(message); if (Machine.State == OperationState.Recording) ToggleDictation(); });
         if (speech is WhisperEngine whisper)
@@ -313,6 +317,12 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         if (SettingsStore.RecoveryMessage is string message) Notify(message);
         try { if(!Brand.DataRoot.EndsWith("Klang2Development",StringComparison.OrdinalIgnoreCase))WindowIntegration.SetStartup(Settings.LaunchAtLogin); }
         catch (Exception error) { SafeLog.Write("StartupRegistration", error); }
+        if(modelUnloadTimer is null)
+        {
+            modelUnloadTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(10)};
+            modelUnloadTimer.Tick+=(_,_)=>ModelUnloadTick();
+            modelUnloadTimer.Start();
+        }
     }
 
     /// <summary>
@@ -335,7 +345,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         try
         {
             await Models.EnsureVerifiedAsync(model, CancellationToken.None);
-            await Speech.WarmAsync(Models.PathFor(model), CancellationToken.None);
+            // The model is loaded lazily on the first dictation; keeping it out of RAM while
+            // the app idles in the tray is the whole point of the unload policy.
             Readiness = new Readiness(ReadinessStage.Ready, "");
         }
         catch (Exception error)
@@ -447,6 +458,50 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public event Action? SettingsSaved;
     public void OpenWorkspace(string page)=>WorkspaceRequested?.Invoke(page);
     public void SaveDesktopPreferences(){ScheduleSettingsPersistence();overlay?.RefreshIdle();SettingsSaved?.Invoke();}
+    /// <summary>Restarts the idle window after the unload policy changed.</summary>
+    public void ApplyModelUnloadPolicy()
+    {
+        lastModelUse=DateTime.UtcNow;modelsReleased=false;
+        if(!Busy&&Machine.State==OperationState.Idle&&Settings.ModelUnload==ModelUnloadPolicy.Immediate
+            &&Application.Current?.Dispatcher is { } dispatcher)
+            _=dispatcher.BeginInvoke(new Action(()=>_=ReleaseModelsAsync()),DispatcherPriority.Background);
+    }
+    private void ModelUnloadTick()
+    {
+        if(Busy||starting||Machine.State!=OperationState.Idle){lastModelUse=DateTime.UtcNow;return;}
+        var delay=Settings.ModelUnloadDelay;
+        if(delay is null)return;
+        if(DateTime.UtcNow-lastModelUse<delay)return;
+        if(modelsReleased)return;
+        modelsReleased=true;
+        lastModelUse=DateTime.UtcNow;
+        _=ReleaseModelsAsync();
+    }
+    /// <summary>
+    /// Unloads speech and writing models, drops the retained clipboard copy and returns the
+    /// managed heap to Windows. Runs only while idle; a starting dictation makes it a no-op.
+    /// </summary>
+    public async Task ReleaseModelsAsync()
+    {
+        if(!await modelUnloadGate.WaitAsync(0))return;
+        try
+        {
+            if(Busy||starting||Machine.State!=OperationState.Idle)return;
+            try{await Speech.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadSpeech",error);}
+            try{await Enhancement.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadWriting",error);}
+            try{Clipboard.ClearSnapshot();}catch(Exception error){SafeLog.Write("ClipboardSnapshot",error);}
+            await Task.Run(()=>
+            {
+                GC.Collect(2,GCCollectionMode.Aggressive,true,true);
+                GC.WaitForPendingFinalizers();
+                GC.Collect(2,GCCollectionMode.Aggressive,true,true);
+                // Hand the now-unused pages back to Windows; they fault in again on demand.
+                using var process=Process.GetCurrentProcess();
+                EmptyWorkingSet(process.Handle);
+            });
+        }
+        finally{modelUnloadGate.Release();}
+    }
     public async Task PasteLastTranscriptAsync()
     {
         if(string.IsNullOrWhiteSpace(LastText))throw new InvalidOperationException("There is no transcript in this session.");
@@ -611,7 +666,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
 #if KLANG_DEVELOPMENT
             ExportDevelopmentSpeechCheck(checkOriginal,checkFinal,checkConfirmed);
 #endif
-            insertion.CancelCaretRestore(); speechWarmup=Task.CompletedTask;ducker.Dispose(); DeleteRecording(); Reset(); Readiness=new(ReadinessStage.Ready); }
+            insertion.CancelCaretRestore(); try{Clipboard.ClearSnapshot();}catch(Exception clipboardError){SafeLog.Write("ClipboardSnapshot",clipboardError);} speechWarmup=Task.CompletedTask;ducker.Dispose(); DeleteRecording(); Reset(); Readiness=new(ReadinessStage.Ready); }
     }
     public async Task<TranscriptionResult> TranscribeAsync(string wave, CancellationToken token,Action? preprocessed=null,Action? recognitionStarted=null)
     {
@@ -922,8 +977,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         var result = new { trayCreated, settingsOpened, modelCount = Models.Catalog.Count, microphoneCount = Audio.Microphones().Count, settingsValid = true, state = Machine.State.ToString(), pagesRendered = pagesRendered ?? [], pagesFailed = pagesFailed ?? [] };
         Settings.Validate(); return File.WriteAllTextAsync(Path.Combine(Brand.DataRoot, "smoke-test.json"), System.Text.Json.JsonSerializer.Serialize(result));
     }
-    public void Dispose() { FlushPendingSettings(); operation?.Cancel(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
-    public async Task StopSafelyAsync() { shuttingDown=true;preparation?.Cancel();operation?.Cancel();await startupSignal.Task;Cancel();await idleSignal.Task;await preparationTask;await Audio.StopAsync();await Task.Run(()=>Speech.UnloadAsync(CancellationToken.None));ducker.Dispose();feedback.Dispose(); }
+    [System.Runtime.InteropServices.DllImport("psapi.dll",SetLastError=true)] private static extern bool EmptyWorkingSet(nint process);
+    public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
+    public async Task StopSafelyAsync() { shuttingDown=true;modelUnloadTimer?.Stop();preparation?.Cancel();operation?.Cancel();await startupSignal.Task;Cancel();await idleSignal.Task;await preparationTask;await Audio.StopAsync();await Task.Run(()=>Speech.UnloadAsync(CancellationToken.None));try{await Enhancement.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadWriting",error);}ducker.Dispose();feedback.Dispose(); }
     public Task PrepareQualityAsync() => preparationTask=PrepareQualityCoreAsync();
     private async Task PrepareQualityCoreAsync()
     {

@@ -107,6 +107,7 @@ public enum CaptureMode { Microphone, System, Both }
 public enum InsertionStrategy { Automatic, Clipboard, Unicode, Compatibility }
 public enum SpeechQuality { Fast, Balanced, Maximum }
 public enum OutputCasing { Normal, Lowercase, Uppercase }
+public enum ModelUnloadPolicy { Immediate, AfterTwoMinutes, AfterFiveMinutes, Never }
 public sealed record Hotkey(uint Modifiers, uint Key)
 {
     public override string ToString() => $"{((Modifiers & 2) != 0 ? "Ctrl + " : "")}{((Modifiers & 4) != 0 ? "Shift + " : "")}{((Modifiers & 1) != 0 ? "Alt + " : "")}{((Modifiers & 8) != 0 ? "Win + " : "")}{KeyName(Key)}";
@@ -182,6 +183,15 @@ public sealed class AppSettings
     public bool ExpandTypedSnippets { get; set; }
     public bool KeepSpeechLoaded { get; set; } = true;
     public bool KeepEnhancementLoaded { get; set; } = true;
+    /// <summary>When idle AI models are unloaded. Two minutes is the default.</summary>
+    public ModelUnloadPolicy ModelUnload { get; set; } = ModelUnloadPolicy.AfterTwoMinutes;
+    public TimeSpan? ModelUnloadDelay => ModelUnload switch
+    {
+        ModelUnloadPolicy.Immediate => TimeSpan.Zero,
+        ModelUnloadPolicy.AfterTwoMinutes => TimeSpan.FromMinutes(2),
+        ModelUnloadPolicy.AfterFiveMinutes => TimeSpan.FromMinutes(5),
+        _ => null
+    };
     // Klang is designed to wait quietly in the tray so its global shortcut is
     // always available. People can turn this off in General settings.
     public bool LaunchAtLogin { get; set; } = true;
@@ -243,6 +253,7 @@ public sealed class AppSettings
         VocabularyImports=VocabularyImports.Where(x=>x is not null&&x.AddedWords is not null&&x.HintWords is not null&&!string.IsNullOrWhiteSpace(x.Id)&&!string.IsNullOrWhiteSpace(x.PackId)).ToList();
         if(PlainHotkey is null||PushToTalkHotkey is null||EditHotkey is null||CustomWords is null||VocabularyCorrections is null||Snippets is null||Profiles is null)throw new InvalidDataException("Settings contain missing values.");
         if(!Enum.IsDefined(Clipboard)||!Enum.IsDefined(ProcessingDevice)||Theme is not ("System" or "Light" or "Dark"))throw new InvalidDataException("Invalid app preferences.");
+        if(!Enum.IsDefined(ModelUnload))ModelUnload=ModelUnloadPolicy.AfterTwoMinutes;
         // Keep hand-edited files safe instead of rejecting them for a value the UI can clamp.
         CpuThreads = Math.Clamp(CpuThreads, 0, Math.Max(1, Environment.ProcessorCount));
         ParakeetThreads=Math.Clamp(ParakeetThreads,1,Math.Min(8,Environment.ProcessorCount));
@@ -301,6 +312,8 @@ public interface ITranscriptionEngine : IDisposable
 public interface IEnhancementEngine : IDisposable
 {
     Task<string> EnhanceAsync(string text, string instruction, string modelPath, bool keepLoaded, CancellationToken cancellationToken);
+    /// <summary>Releases a loaded writing model without disposing the engine.</summary>
+    Task UnloadAsync(CancellationToken cancellationToken);
 }
 public interface IAudioCaptureService : IDisposable
 {

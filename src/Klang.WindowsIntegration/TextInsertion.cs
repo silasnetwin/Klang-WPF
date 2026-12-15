@@ -45,6 +45,12 @@ public sealed class ClipboardService
         }
     }
 
+    /// <summary>Drops the retained clipboard copy after a dictation has been delivered.</summary>
+    public void ClearSnapshot()
+    {
+        lock (gate) { publishedSnapshot = null; publishedSequence = 0; }
+    }
+
     private static DataObject Copy(System.Windows.Forms.IDataObject? source, bool nativeRichText = false)
     {
         var copy = new DataObject();
