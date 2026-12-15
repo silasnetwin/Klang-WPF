@@ -705,9 +705,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                     await Models.EnsureVerifiedAsync(model,token);
                     recognitionStarted?.Invoke();
                     var modelPath=Models.PathFor(model);
-                    var language=Speech is TranscriptionEngineRouter router?router.LanguageFor(modelPath,Settings.Language):Settings.Language;
+                    var language=Speech is TranscriptionEngineRouter router?router.LanguageFor(modelPath,Languages.SpeechCode(Settings.Language)):Languages.SpeechCode(Settings.Language);
                     using var priority=new InferencePriorityScope(Settings.QuietMode);
-                    var result=await Speech.TranscribeAsync(prepared, modelPath, language, VocabularyPrompt.Build(language, KlangDictionary.PromptTerms(Settings.CustomWords, Settings.VocabularyCorrections)), Settings.KeepSpeechLoaded&&!Settings.QuietMode, token);
+                    var result=await Speech.TranscribeAsync(prepared, modelPath, language, VocabularyPrompt.Build(Settings.Language, KlangDictionary.PromptTerms(Settings.CustomWords, Settings.VocabularyCorrections)), Settings.KeepSpeechLoaded&&!Settings.QuietMode, token);
                     if(string.IsNullOrWhiteSpace(result.Text))
                     {
                         emptyResult=result;
@@ -941,8 +941,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                         if (info.Length < 64000) continue;
                         var signal = await Task.Run(() => AudioFiles.Analyze(snapshot, cts.Token), cts.Token).ConfigureAwait(false);
                         if (signal.Duration.TotalMilliseconds < 800 || signal.Rms < .0005) continue;
-                        var language = Speech is TranscriptionEngineRouter router ? router.LanguageFor(modelPath, Settings.Language) : Settings.Language;
-                        var result = await Speech.TranscribeAsync(snapshot, modelPath, language, VocabularyPrompt.Build(language, KlangDictionary.PromptTerms(Settings.CustomWords, Settings.VocabularyCorrections)), true, cts.Token).ConfigureAwait(false);
+                        var language = Speech is TranscriptionEngineRouter router ? router.LanguageFor(modelPath, Languages.SpeechCode(Settings.Language)) : Languages.SpeechCode(Settings.Language);
+                        var result = await Speech.TranscribeAsync(snapshot, modelPath, language, VocabularyPrompt.Build(Settings.Language, KlangDictionary.PromptTerms(Settings.CustomWords, Settings.VocabularyCorrections)), true, cts.Token).ConfigureAwait(false);
                         var text = (result.Text ?? "").Trim();
                         if (!string.IsNullOrWhiteSpace(text) && text != last)
                         {
@@ -999,12 +999,13 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         processingNotice=null;
         var text=TextProcessing.Expand(original,Settings.Snippets,DateTime.Now,Clipboard.Text);
         if(text!=original)return OutputPipeline.Format(text,Settings.OutputCasing);
-        var literal=WritingContext.Detect(app,windowTitle) is WritingSurface.Code or WritingSurface.Terminal;
+        var surface=WritingContext.Detect(app,windowTitle);
+        var literal=surface is WritingSurface.Code or WritingSurface.Terminal;
         var cleanupSettings=new AppSettings{CorrectObviousMistakes=Settings.CorrectObviousMistakes,AutomaticPunctuation=Settings.AutomaticPunctuation,
             SpokenPunctuation=Settings.SpokenPunctuation,RemoveFillers=Settings.RemoveFillers,
             CustomWords=Settings.CustomWords.ToList(),VocabularyCorrections=Settings.VocabularyCorrections.ToList(),VocabularyImports=Settings.VocabularyImports.ToList()};
         var unprepared=text;
-        text=await Task.Run(()=>OutputPipeline.Prepare(unprepared,cleanupSettings,!literal),token);
+        text=await Task.Run(()=>OutputPipeline.Prepare(unprepared,cleanupSettings,!literal,surface),token);
         var request=Settings.SpokenInstructions?SpokenInstructions.Parse(text):new SpokenRequest(text,SpokenAction.None);
         // The detected command is recorded without the words themselves, so a wrong match
         // can be traced without ever writing dictated content into a log.
@@ -1065,7 +1066,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             if(request.Action==SpokenAction.RemoveFillers)return OutputPipeline.Format(SpeechCleanup.RemoveUnambiguousFillers(request.Content),Settings.OutputCasing);
             if(request.Action!=SpokenAction.None)throw new InvalidOperationException("Prepare the writing model in Models to use spoken instructions. Nothing was inserted; your transcript is available to copy.");
         }
-        return OutputPipeline.Format(text,Settings.OutputCasing);
+        return OutputPipeline.Format(MessageFormatting.Format(text,surface),Settings.OutputCasing);
     }
     public async Task<NoteSummary> SummarizeNoteAsync(string text,CancellationToken token)
     {

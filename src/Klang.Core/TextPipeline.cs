@@ -218,6 +218,8 @@ public static partial class SpokenInstructions
         (new(@"(?:[,.;!?;:]\s*|\s+)(?:mach|mache|schreib|schreibe|formuliere)\s+(?:das\s+|dies(?:en|e)?\s+|daraus\s+|aus\s+(?:diesem|dem)\s+text\s+)?(?:bitte\s+)?(?:zu\s+|als\s+|in\s+)?(?:eine\s+)?(?:stichpunkte|stichpunktliste|stichpunkten)\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.Bullets),
         (new(@"(?:[,.;!?;:]\s*|\s+)(?:in|als)\s+(?:bitte\s+)?stichpunkten\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.Bullets),
         (new(@"(?:[,.;!?;:]\s*|\s+)(?:mach|mache|schreib|schreibe|formuliere)\s+(?:daraus\s+)?(?:bitte\s+)?(?:eine\s+|einen\s+)?(?:professionelle(?:r)?\s+)?e-?mail\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.ProfessionalEmail),
+        (new(@"(?:[,.;!?;:]\s*|\s+)(?:formatiere|formatier|format)\s+(?:das\s+|dies(?:en|e)?\s+)?(?:bitte\s+)?(?:als|in|zu)\s+(?:eine\s+)?e-?mail\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.ProfessionalEmail),
+        (new(@"(?:[,.;!?;:]\s*|\s+)(?:als|in|zu)\s+(?:eine\s+)?e-?mail\s+(?:formatieren|umwandeln|verfassen|schreiben|format)\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.ProfessionalEmail),
         (new(@"(?:[,.;!?;:]\s*|\s+)(?:formuliere|mach|mache|schreib|schreibe)\s+(?:das\s+|dies(?:en|e)?\s+|den\s+text\s+)?(?:bitte\s+)?freundlicher\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.Friendly),
         (new(@"(?:[,.;!?;:]\s*|\s+)freundlicher\s+formulier(?:e|en)\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.Friendly),
         (new(@"(?:[,.;!?;:]\s*|\s+)(?:korrigiere|korrigier|berichtige)\s+(?:bitte\s+)?(?:nur\s+)?(?:die\s+)?rechtschreibung\s*(?:[.!?]|\s+und\s+nichts\s+weitere[nr]?\s*[.!?])\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.SpellingOnly),
@@ -291,7 +293,7 @@ public static class OutputPipeline
             text = Regex.Replace(text, @"(?<![\p{L}\p{N}_])" + Regex.Escape(correction.Heard) + @"(?![\p{L}\p{N}_])", _ => correction.Intended, RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         return text;
     }
-    public static string Prepare(string text, AppSettings settings,bool prose=true)
+    public static string Prepare(string text, AppSettings settings,bool prose=true,WritingSurface surface=WritingSurface.Neutral)
     {
         // Code and terminal targets retain literal content, including whitespace and identifiers.
         if(!prose)return text;
@@ -305,6 +307,7 @@ public static class OutputPipeline
         if (prose && settings.RemoveFillers) text = SpeechCleanup.RemoveUnambiguousFillers(text);
         if (settings.SpokenPunctuation)text=SpeechCleanup.ExpandSpokenPunctuation(text);
         if (prose && settings.AutomaticPunctuation) text = SpeechCleanup.AddSentencePunctuation(text);
+        if (prose) text = MessageFormatting.Format(MessageFormatting.CapitalizeDayParts(text), surface);
         return text;
     }
     public static string EditingInstruction(AppSettings settings, string appInstruction, SpokenRequest request)

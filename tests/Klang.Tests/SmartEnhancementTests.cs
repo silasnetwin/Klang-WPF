@@ -1,0 +1,85 @@
+using Klang.Core;
+using Xunit;
+
+namespace Klang.Tests;
+
+/// <summary>
+/// The three reference dictations from the Smart-Enhancement brief. Layout, self-corrections and
+/// command detachment are deterministic; German noun casing and translation stay model work.
+/// </summary>
+public sealed class SmartEnhancementTests
+{
+    private static readonly AppSettings Settings = new() { RemoveFillers = true };
+
+    [Fact]
+    public void EmailLayoutUsesBlankLinesAroundBodyAndSignOff()
+    {
+        const string polished = "Liebe Frau Buchner, vielen Dank für das Angebot, das wir gerne annehmen. Mit freundlichen Grüßen Kevin Chromik";
+        const string expected = "Liebe Frau Buchner,\n\nVielen Dank für das Angebot, das wir gerne annehmen.\n\nMit freundlichen Grüßen\nKevin Chromik";
+        var formatted = OutputPipeline.Prepare(polished, Settings, surface: WritingSurface.Email);
+        Assert.Equal(expected, formatted);
+        // Re-running the layout must not add more blank lines.
+        Assert.Equal(expected, MessageFormatting.Format(formatted, WritingSurface.Email));
+    }
+
+    [Fact]
+    public void RawEmailDictationGetsTheEmailLayout()
+    {
+        var text = OutputPipeline.Prepare(
+            "liebe frau buchner äh vielen dank für das angebot das nehmen wir gerne an mit freundlichen grüßen kevin chromik",
+            Settings, surface: WritingSurface.Email);
+        Assert.StartsWith("Liebe Frau Buchner,\n\n", text);
+        Assert.Contains("\n\nMit freundlichen Grüßen\nKevin Chromik", text);
+    }
+
+    [Fact]
+    public void MessageGreetingStaysOnTheSameLine()
+    {
+        const string message = "Hey Anna, ich schicke dir die Folien heute Nachmittag. Danke fürs Warten!";
+        Assert.Equal(message, OutputPipeline.Prepare(message, Settings));
+    }
+
+    [Fact]
+    public void RawMessageDictationAppliesTheSelfCorrection()
+    {
+        var text = OutputPipeline.Prepare(
+            "hey anna äh ich schicke dir die folien morgen früh ach nee heute nachmittag danke fürs warten",
+            Settings);
+        Assert.StartsWith("Hey Anna, ich schicke dir die folien heute Nachmittag", text);
+        Assert.DoesNotContain("morgen", text, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void CommonFillersAreRemoved()
+    {
+        var text = OutputPipeline.Prepare("Das ist quasi sozusagen halt gut",
+            new AppSettings { RemoveFillers = true, AutomaticPunctuation = false });
+        Assert.Equal("Das ist gut", text);
+    }
+
+    [Fact]
+    public void TrailingTranslationInstructionIsDetachedFromTheEmail()
+    {
+        const string dictation = "Liebe Frau Buchner vielen Dank für das Angebot das nehmen wir gerne an mit freundlichen Grüßen Kevin Chromik das Ganze bitte auf Englisch";
+        var request = SpokenInstructions.Parse(dictation);
+        Assert.Equal(SpokenAction.Translate, request.Action);
+        Assert.Equal("English", request.Language);
+        Assert.DoesNotContain("Englisch", request.Content, StringComparison.OrdinalIgnoreCase);
+        Assert.EndsWith("Kevin Chromik", request.Content.Trim(), StringComparison.Ordinal);
+    }
+
+    [Fact]
+    public void TrailingEmailFormattingInstructionIsDetached()
+    {
+        var request = SpokenInstructions.Parse("vielen Dank für das Angebot das nehmen wir gerne an als E-Mail formatieren");
+        Assert.Equal(SpokenAction.ProfessionalEmail, request.Action);
+        Assert.DoesNotContain("E-Mail", request.Content, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void ExistingSentenceCaseIsNotDamaged()
+    {
+        Assert.Equal("iPhone bleibt mein Gerät.", SpeechCleanup.AddSentencePunctuation("iPhone bleibt mein Gerät"));
+        Assert.Equal("Erster Satz. Zweiter Satz!", SpeechCleanup.AddSentencePunctuation("erster Satz. zweiter Satz!"));
+    }
+}

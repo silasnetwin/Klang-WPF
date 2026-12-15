@@ -35,9 +35,21 @@ public sealed partial class MainWindow
         queueEmptyState=Ui.Text("No files queued yet. Choose files or a folder, or drop them here.",13,true);
         queueEmptyState.Margin=new Thickness(0,12,0,12);
         fileQueueList=CreateFileQueueList();
+        var outputSummary=Ui.Text("",12,true);
+        void UpdateOutputSummary()=>outputSummary.Text=string.IsNullOrWhiteSpace(c.Settings.FileOutputFolder)
+            ?"Ausgabe: „Klang Transcripts“ neben jeder Quelldatei"
+            :"Ausgabe: "+c.Settings.FileOutputFolder;
+        UpdateOutputSummary();
+        var chooseOutput=Ui.Button("Ausgabeordner wählen…",()=>
+        {
+            var dialog=new Microsoft.Win32.OpenFolderDialog{Title="Ausgabeordner für Transkripte wählen"};
+            if(dialog.ShowDialog()!=true)return;
+            c.Settings.FileOutputFolder=dialog.FolderName;c.SaveSettings();UpdateOutputSummary();
+        });
+        var resetOutput=Ui.Button("Standardordner",()=>{c.Settings.FileOutputFolder="";c.SaveSettings();UpdateOutputSummary();});
         if(!fileRowsHandlerAttached){fileRowsHandlerAttached=true;fileRows.CollectionChanged+=(_,_)=>UpdateFileQueueEmptyState();}
         var content=Ui.Stack(
-            Ui.Card(Ui.Text("Turn recordings into words",24),Ui.Text("Drop audio, video, or a folder here. Files are processed locally, one at a time, including supported files in subfolders. Exports are saved in a Klang Transcripts subfolder beside each source.",14,true),Ui.Row(Ui.AsyncButton("Choose files…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio and video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true),Ui.AsyncButton("Choose folder…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);})),Ui.Text("Export format",12,true),Ui.Choice(new[]{"TXT","SRT","VTT"},exportFormat,x=>exportFormat=x)),
+            Ui.Card(Ui.Text("Turn recordings into words",24),Ui.Text("Drop audio, video, or a folder here. Files are processed locally, one at a time, including supported files in subfolders. Exports are saved in a Klang Transcripts subfolder beside each source.",14,true),Ui.Row(Ui.AsyncButton("Choose files…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio and video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true),Ui.AsyncButton("Choose folder…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);})),Ui.Text("Export format",12,true),Ui.Choice(new[]{"TXT","SRT","VTT"},exportFormat,x=>exportFormat=x),outputSummary,Ui.Row(chooseOutput,resetOutput)),
             Ui.Card(Ui.Text("Queue",17),queueProgress,queueProgressBar,queueEmptyState,fileQueueList,Ui.Row(pauseQueueButton,resumeQueueButton,cancelQueueButton)));
         UpdateFileQueueEmptyState();
         RefreshQueueControls();
@@ -229,7 +241,10 @@ public sealed partial class MainWindow
                     fileRows[i]=$"Decoding ({i+1}/{files.Count}) · "+Path.GetFileName(file);await AudioFiles.ConvertAsync(file,wave,token);
                     fileRows[i]=$"Transcribing ({i+1}/{files.Count}) · "+Path.GetFileName(file);var result=await c.TranscribeBackgroundAsync(wave,token);
                     result=result with {Text=OutputPipeline.Format(result.Text,c.Settings.OutputCasing),Segments=result.Segments.Select(s=>s with {Text=OutputPipeline.Format(s.Text,c.Settings.OutputCasing)}).ToList()};
-                    var folder=Path.Combine(Path.GetDirectoryName(file)!,"Klang Transcripts");Directory.CreateDirectory(folder);
+                    var folder=string.IsNullOrWhiteSpace(c.Settings.FileOutputFolder)
+                        ?Path.Combine(Path.GetDirectoryName(file)!,"Klang Transcripts")
+                        :c.Settings.FileOutputFolder;
+                    Directory.CreateDirectory(folder);
                     var content=format=="TXT"?result.Text:TextProcessing.Subtitle(result.Segments,format=="VTT");
                     var output=await WriteExportAsync(folder,Path.GetFileName(file),format,content,token);
                     c.History.Add(new(0,DateTimeOffset.UtcNow,result.Text,"",AudioFiles.Duration(wave).TotalSeconds,result.Language,"File transcription",c.LastSpeechModel),c.Settings.StoreHistory,c.Settings.HistoryRetentionDays);

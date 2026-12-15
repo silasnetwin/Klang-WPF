@@ -27,6 +27,7 @@ public sealed partial class MainWindow
     private readonly System.Windows.Media.MediaPlayer meetingPlayer=new();
     private DispatcherTimer? playbackTimer;
     private ListBox? segmentList, markerList;
+    private ComboBox? speakerPicker;
     private List<MeetingSegment> editingSegments=[];
     private List<MeetingMarker> editingMarkers=[];
     internal Func<string,IMeetingCapture> MeetingCaptureFactory {get;set;}=directory=>new MeetingCapture(directory);
@@ -66,11 +67,12 @@ public sealed partial class MainWindow
             noteTranscript=Field("Transcript",currentNote.Transcript,180,true,transcriptGroup);noteTranscript.MaxLength=1_000_000;
             segmentList=new ListBox{MinHeight=120,MaxHeight=220,Margin=new Thickness(0,8,0,8)};AutomationProperties.SetName(segmentList,"Transcript segments");
             RefreshSegmentList();
-            segmentList.SelectionChanged+=(_,_)=>{if(segmentList.SelectedItem is MeetingSegment seg) SeekToSegment(seg);};
+            segmentList.SelectionChanged+=(_,_)=>{if(segmentList.SelectedIndex is int selected && selected>=0 && selected<editingSegments.Count) SeekToSegment(editingSegments[selected]);};
             transcriptGroup.Children.Add(Ui.Text("Segments (click to play)",12,true));transcriptGroup.Children.Add(segmentList);
             var renameRow=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,8)};
-            var speakerName=Ui.Input("");speakerName.Width=220;AutomationProperties.SetName(speakerName,"New speaker name");renameRow.Children.Add(speakerName);
-            renameRow.Children.Add(Ui.Button("Rename selected speaker",()=>RenameSelectedSpeaker(speakerName.Text)));transcriptGroup.Children.Add(renameRow);
+            speakerPicker=new ComboBox{Width=150,Margin=new Thickness(0,0,8,0)};AutomationProperties.SetName(speakerPicker,"Speaker to rename");renameRow.Children.Add(speakerPicker);
+            var speakerName=Ui.Input("");speakerName.Width=180;AutomationProperties.SetName(speakerName,"New speaker name");renameRow.Children.Add(speakerName);
+            renameRow.Children.Add(Ui.Button("Sprecher umbenennen",()=>RenameSelectedSpeaker(speakerName.Text)));transcriptGroup.Children.Add(renameRow);
 
             noteSummary=Field("Summary",currentNote.Summary,100,true,summaryGroup);notePoints=Field("Key points",currentNote.KeyPoints,84,true,summaryGroup);noteDecisions=Field("Decisions",currentNote.Decisions,84,true,actionsGroup);noteActions=Field("Action items",currentNote.ActionItems,100,true,actionsGroup);foreach(var box in new[]{noteSummary,notePoints,noteDecisions,noteActions})box.MaxLength=50000;
 
@@ -116,7 +118,17 @@ public sealed partial class MainWindow
     }
 
     private void LoadEditingLists(){editingSegments=currentNote?.SafeSegments().ToList()??[];editingMarkers=currentNote?.SafeMarkers().OrderBy(x=>x.Offset).ToList()??[];}
-    private void RefreshSegmentList(){if(segmentList is null)return;segmentList.ItemsSource=null;segmentList.ItemsSource=editingSegments.Select(s=>$"[{s.Start:hh\\:mm\\:ss}] {s.Speaker}: {s.Text}").ToList();}
+    private void RefreshSegmentList()
+    {
+        if(segmentList is null)return;
+        segmentList.ItemsSource=null;
+        segmentList.ItemsSource=editingSegments.Select(s=>$"[{s.Start:hh\\:mm\\:ss}] {s.Speaker}: {s.Text}").ToList();
+        if(speakerPicker is null)return;
+        var previous=speakerPicker.SelectedItem as string;
+        var speakers=editingSegments.Select(s=>s.Speaker).Where(x=>!string.IsNullOrWhiteSpace(x)).Distinct(StringComparer.Ordinal).OrderBy(x=>x,StringComparer.Ordinal).ToArray();
+        speakerPicker.ItemsSource=speakers;
+        speakerPicker.SelectedItem=previous is not null&&speakers.Contains(previous)?previous:speakers.FirstOrDefault();
+    }
     private void RefreshMarkerList(){if(markerList is null)return;markerList.ItemsSource=null;markerList.ItemsSource=editingMarkers.Select(m=>$"[{m.Offset:hh\\:mm\\:ss}] {m.Label}").ToList();}
 
     internal void SaveNoteEdits()
@@ -140,8 +152,9 @@ public sealed partial class MainWindow
 
     private void RenameSelectedSpeaker(string? newName)
     {
-        if(string.IsNullOrWhiteSpace(newName)||segmentList?.SelectedIndex is not int idx||idx<0||idx>=editingSegments.Count)return;
-        var oldName=editingSegments[idx].Speaker;
+        if(string.IsNullOrWhiteSpace(newName))return;
+        var oldName=speakerPicker?.SelectedItem as string;
+        if(string.IsNullOrWhiteSpace(oldName)&&segmentList?.SelectedIndex is int idx&&idx>=0&&idx<editingSegments.Count)oldName=editingSegments[idx].Speaker;
         if(string.IsNullOrWhiteSpace(oldName))return;
         for(var i=0;i<editingSegments.Count;i++) if(string.Equals(editingSegments[i].Speaker,oldName,StringComparison.Ordinal)) editingSegments[i]=editingSegments[i] with {Speaker=newName.Trim()};
         RebuildTranscriptFromSegments();
@@ -303,5 +316,5 @@ public sealed partial class MainWindow
         if(currentNote is null||c.Busy)return;SaveNoteEdits();var id=currentNote.Id;noteSummarizing=true;RefreshMeetingControls();try{await c.RunExclusiveAsync(async token=>{var note=c.Notes.Get(id)!;var summary=await c.SummarizeNoteAsync(note.Transcript,token);c.Notes.Save(note with{Summary=summary.Summary,KeyPoints=string.Join("\n",summary.KeyPoints),Decisions=string.Join("\n",summary.Decisions),ActionItems=string.Join("\n",summary.ActionItems)});});currentNote=c.Notes.Get(id);LoadEditingLists();}finally{noteSummarizing=false;RefreshMeetingControls();}Navigate("Meetings");
     }
     private void ExportNote(bool markdown){SaveNoteEdits();if(currentNote is null)return;var dialog=new Microsoft.Win32.SaveFileDialog{Filter=markdown?"Markdown|*.md":"Text|*.txt",FileName="Klang-note."+(markdown?"md":"txt")};if(dialog.ShowDialog(this)==true)File.WriteAllText(dialog.FileName,currentNote.Export(markdown));}
-    private void ExportNotePdf(){SaveNoteEdits();if(currentNote is null)return;var dialog=new Microsoft.Win32.SaveFileDialog{Filter="PDF|*.pdf",FileName="Klang-note.pdf"};if(dialog.ShowDialog(this)==true){var document=new MeetingDocument{Title=currentNote.Title,Duration=TimeSpan.FromSeconds(currentNote.Duration),Summary=currentNote.Summary+"\n\nKey points\n"+currentNote.KeyPoints+"\n\nDecisions\n"+currentNote.Decisions+"\n\nAction items\n"+currentNote.ActionItems};if(currentNote.SafeSegments().Count>0){foreach(var s in currentNote.SafeSegments()) document.Segments.Add(new(s.Start,s.End,s.Text,s.Speaker));} else {document.Segments.Add(new(TimeSpan.Zero,document.Duration,currentNote.Transcript));} MeetingExport.Pdf(document,dialog.FileName);}}
+    private void ExportNotePdf(){SaveNoteEdits();if(currentNote is null)return;var dialog=new Microsoft.Win32.SaveFileDialog{Filter="PDF|*.pdf",FileName="Klang-note.pdf"};if(dialog.ShowDialog(this)==true){var document=new MeetingDocument{Title=currentNote.Title,Date=currentNote.Created,Duration=TimeSpan.FromSeconds(currentNote.Duration),Summary=currentNote.Summary+"\n\nKey points\n"+currentNote.KeyPoints+"\n\nDecisions\n"+currentNote.Decisions+"\n\nAction items\n"+currentNote.ActionItems};if(currentNote.SafeSegments().Count>0){foreach(var s in currentNote.SafeSegments()) document.Segments.Add(new(s.Start,s.End,s.Text,s.Speaker));} else {document.Segments.Add(new(TimeSpan.Zero,document.Duration,currentNote.Transcript));} MeetingExport.Pdf(document,dialog.FileName);}}
 }

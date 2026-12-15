@@ -55,10 +55,11 @@ public static class VocabularyPrompt
         }
 
         var lang = (language ?? "de").Trim().ToLowerInvariant();
-        if (lang.StartsWith("de"))
+        if (lang.StartsWith("de") || lang.StartsWith("gsw"))
         {
             // Compact German context: spelling, punctuation, common words/tech/slang, no heavy dictionary.
             Add("Deutsch, korrekte Rechtschreibung und Zeichensetzung.");
+            if (lang.StartsWith("gsw")) Add("Schweizerdeutsch verstehen, aber in Hochdeutsch ausgeben.");
             Add("Ich du wir bitte danke kurz jetzt nicht eigentlich.");
             Add("Klang WLAN E-Mail Handy Laptop PC JBL Discord Nitro OpenCode App.");
             Add("okay cool nice Digga Digger Alter Bro chillen krass wild stabil ey.");

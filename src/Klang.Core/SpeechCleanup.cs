@@ -86,10 +86,12 @@ public static class SpeechCleanup
     {
         if (Regex.IsMatch(text, @"\b(?:Wort|word|phrase|Ausdruck|Beispiel|filler)\b", RegexOptions.IgnoreCase)) return text;
         if (text.IndexOfAny(['"', '„', '“', '`', '=', '{', '}', '/']) >= 0) return text;
-        text = Regex.Replace(text, @"^(?:ähm?|uhm?|erm)\s*[,;]\s*", "", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"^(?:ähm?|uhm?|erm|quasi|sozusagen)\s*[,;]\s*", "", RegexOptions.IgnoreCase);
         // "um" is also a German preposition. Commas or speech pauses do not make it a safe filler.
-        text = Regex.Replace(text, @",\s*(?:ähm?|uhm?|erm)\s*,\s*", ", ", RegexOptions.IgnoreCase);
-        text = Regex.Replace(text, @"(?<![\p{L}\p{N}_])(?:ähm?|uhm?|erm)(?![\p{L}\p{N}_])", "", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @",\s*(?:ähm?|uhm?|erm|quasi|sozusagen)\s*,\s*", ", ", RegexOptions.IgnoreCase);
+        text = Regex.Replace(text, @"(?<![\p{L}\p{N}_])(?:ähm?|uhm?|erm|quasi|sozusagen)(?![\p{L}\p{N}_])", "", RegexOptions.IgnoreCase);
+        // "halt" is a particle mid-sentence, but also a verb/imperative ("halt mal an").
+        text = Regex.Replace(text, @"(?<=\p{L})\s+halt(?=\s)(?!\s*(?:mal|an|fest|durch|aus|ein|bitte|die|den|das))", "", RegexOptions.IgnoreCase);
         return TextProcessing.Clean(text).TrimStart(',', ';', ' ');
     }
 
@@ -97,9 +99,11 @@ public static class SpeechCleanup
     {
         if (string.IsNullOrWhiteSpace(text) || text.IndexOfAny(['\n', '\r', '`', '{', '}', '[', ']', ';', '=', '\\', '/', '@', '"', '„', '“']) >= 0) return text;
         if (Regex.Matches(text, @"[\p{L}]+").Count < 3) return text;
-        var first = Regex.Match(text, @"^[\p{L}]+");
-        if (first.Success && !first.Value.Skip(1).Any(char.IsUpper)) text = char.ToUpperInvariant(text[0]) + text[1..];
-        if (char.IsLetterOrDigit(text[^1])) text += ".";
+        // Capitalise the start of every sentence, not just the first one.
+        text = Regex.Replace(text, @"(^|[.!?]\s+)([\p{Ll}])(?!\p{Lu})", match => match.Groups[1].Value + char.ToUpperInvariant(match.Groups[2].Value[0]),
+            RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(20));
+        text = Regex.Replace(text, @"\s+([,.!?;:])", "$1", RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(20));
+        if (char.IsLetterOrDigit(text[^1]) || text[^1] is ',' or ';' or ':') text = text.TrimEnd(',', ';', ':') + ".";
         return text;
     }
 }

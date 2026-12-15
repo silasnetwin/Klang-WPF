@@ -10,7 +10,7 @@ internal static class ExplicitSelfCorrections
     private static readonly TimeSpan Deadline=TimeSpan.FromMilliseconds(25);
     private const string Sep=@"[\s,;:.!–—-]+";
     private const string Mean=@"(?:ich\s+mein(?:e|te)?|i\s+mean|i\s+meant)";
-    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry|quatsch|falsch)[\s,;]+(?:doch[\s,;]+)?"+Mean+@"|"+Mean+@"|ach\s+nein|(?:äh|ähm|eh)[\s,;]+nein|nein[\s,;]+doch|nein|no|sorry|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise)";
+    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry|quatsch|falsch|nee)[\s,;]+(?:doch[\s,;]+)?"+Mean+@"|"+Mean+@"|ach\s+ne(?:in|e)|(?:äh|ähm|eh)[\s,;]+nein|nee[\s,;]+doch|nein[\s,;]+doch|nein|nee|no|sorry|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise)";
     private const string Strong=@"(?:(?:nein|no|sorry|quatsch|falsch)[\s,;]+"+Mean+@"|"+Mean+@"|ach\s+nein|(?:äh|ähm|eh)[\s,;]+nein|nein[\s,;]+doch|nein|no|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise)";
     private const string Marker=Sep+Mark+Sep;
     private const string StrongMarker=Sep+Strong+Sep;
@@ -19,14 +19,17 @@ internal static class ExplicitSelfCorrections
     private const string Clock=@"(?:\d{1,2}(?::\d{2})?|null|eins|ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
     private const string Unit=@"(?:Stück|Euro|Kilogramm|Gramm|Liter|Meter|Minuten|Stunden|pieces|euros|kilograms|grams|litres|liters|meters|minutes|hours)";
     private const string Month=@"(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)";
+    private const string DayPart=@"(?:früh|vormittag|mittag|nachmittag|abend|nacht|nachts)";
+    private const string DayPhrase=@"(?:heute|morgen|gestern|vorgestern|übermorgen)(?:\s+"+DayPart+@")?";
     private const string EnglishMonth=@"(?:January|February|March|April|May|June|July|August|September|October|November|December)";
     private const string Date=@"(?:\d{1,2}\.\s*"+Month+@"(?:\s+\d{4})?|\d{1,2}\.\d{1,2}(?:\.\d{4})?|"+EnglishMonth+@"\s+\d{1,2}(?:,?\s+\d{4})?)";
     private const string Entity=@"(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\.NET)(?:\s+(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\d{1,2})){0,2}?";
     private const string End=@"(?=\s*[.!?]*\s*$)";
     private const string TimeEnd=@"(?=\s*(?:[.!?]*\s*$|(?:treffen|kommen|beginnen|starten|enden|meet|arrive|start|finish)\b))";
     private static Regex Rx(string expression)=>new(expression,Options,Deadline);
-    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch)\b");
+    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|nee|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch)\b");
     private static readonly Regex UnsafeContext=Rx(@"\b(?:Beispiel|Wort|Ausdruck|phrase|example|sagte|sagt|said|says|fragte|asked|zitiere|quote|nicht|kein|keine|not|never|don['’]t)\b");
+    private static readonly Regex TimeOfDay=Rx(@"\b(?<old>"+DayPhrase+@")"+Marker+@"(?<new>"+DayPhrase+@")");
     private static readonly Regex Weekdays=Rx(@"\b(?<prefix>am\s+|on\s+)(?<old>"+Day+@")"+Sep+@"(?:"+Mark+@"|neinen)"+Sep+@"(?:(?:am|on)\s+)?(?<new>"+Day+@")(?=\s*(?:[.!?]*\s*$|(?:um|at)\s+))");
     private static readonly Regex Times=Rx(@"\b(?<prefix>um\s+|at\s+)(?<old>"+Clock+@")(?:\s*(?<oldunit>Uhr|am|pm))?"+Marker+@"(?:(?:um|at)\s+)?(?<new>"+Clock+@")(?:\s*(?<newunit>Uhr|am|pm))?"+TimeEnd);
     private static readonly Regex Dates=Rx(@"\b(?<prefix>am\s+|on\s+)(?<old>"+Date+@")"+Marker+@"(?:(?:am|on)\s+)?(?<new>"+Date+@")"+TimeEnd);
@@ -47,6 +50,7 @@ internal static class ExplicitSelfCorrections
             var result=text;
             if(Candidate.IsMatch(text))
             {
+                result=TimeOfDay.Replace(result,m=>m.Groups["new"].Value);
                 result=Weekdays.Replace(result,m=>Replace(m,m.Groups["new"].Value));
                 result=Times.Replace(result,m=>ValidClock(m.Groups["old"].Value,m.Groups["oldunit"].Value)&&ValidClock(m.Groups["new"].Value,EffectiveUnit(m))?Replace(m,m.Groups["new"].Value+Suffix(m)):m.Value);
                 result=Dates.Replace(result,m=>ValidDate(m.Groups["old"].Value)&&ValidDate(m.Groups["new"].Value)?Replace(m,m.Groups["new"].Value):m.Value);

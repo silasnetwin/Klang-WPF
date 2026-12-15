@@ -31,12 +31,22 @@ public sealed partial class MainWindow
             var actions=Ui.Row(); actions.VerticalAlignment=VerticalAlignment.Center; actions.HorizontalAlignment=HorizontalAlignment.Left; actions.Margin=new Thickness(0,8,0,0);
             if(useButton is not null)actions.Children.Add(useButton);
             actions.Children.Add(downloadButton); actions.Children.Add(pauseButton); actions.Children.Add(deleteButton);
-            var info=Ui.Stack(Ui.Text(model.Name,17),Ui.Text($"{model.Engine}  ·  {model.Bytes/1048576:N0} MB  ·  {model.License}\n{model.Hardware}",12,true),status);
+            var description=model.Engine switch
+            {
+                "Qwen3-ASR"=>"Wähle Qwen3-ASR 1.7B, wenn Genauigkeit besonders wichtig ist. Transkribiert Diktate und Dateien komplett lokal auf deinem PC.",
+                "NeMo-Speech.cpp"=>"Parakeet TDT V3: ultraschnelle Transkription in 25 europäischen Sprachen, CPU-freundlich.",
+                "Whisper"=>"Whisper: bewährte Genauigkeit für Deutsch und viele weitere Sprachen, optional mit GPU/Vulkan.",
+                _=>null
+            };
+            var infoItems=new List<UIElement>{Ui.Text(model.Name,17),Ui.Text($"{model.Engine}  ·  {model.Bytes/1048576:N0} MB  ·  {model.License}\n{model.Hardware}",12,true)};
+            if(description is not null)infoItems.Add(Ui.Text(description,12,true));
+            infoItems.Add(status);
+            var info=Ui.Stack(infoItems.ToArray());
             info.VerticalAlignment=VerticalAlignment.Center;
             var row=new StackPanel();
             row.Children.Add(info); row.Children.Add(actions);
             var card=Ui.Card(row,progress); card.Padding=new Thickness(18,14,18,12);
-            if(model.Id is "small" or "qwen3-4b" or "qwen3-asr-1.7b" || model.Id==c.Settings.EffectiveSpeechModel || ready)content.Children.Add(card);
+            if(model.Id is "small" or "qwen3-4b" or "qwen3-asr-1.7b" or "parakeet-tdt-0.6b-v3" || model.Id==c.Settings.EffectiveSpeechModel || ready)content.Children.Add(card);
             else advanced.Children.Add(card);
         }
         Button? advancedButton=null; advancedButton=Ui.Button("Show all models  +",()=>{advanced.Visibility=advanced.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;advancedButton!.Content=advanced.Visibility==Visibility.Visible?"Hide other models  −":"Show all models  +";});
