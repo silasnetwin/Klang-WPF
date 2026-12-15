@@ -60,7 +60,11 @@ public class ThemeTests
                 }
                 var window = new MainWindow(controller); app.MainWindow = window; controller.SetResult("Morgen treffen wir uns um 11 Uhr. Bring bitte die Folien mit.");
                 Assert.DoesNotContain(Descendants(window).OfType<Button>(),button=>AutomationProperties.GetName(button)=="Meeting");
-                Assert.Equal(WindowStyle.SingleBorderWindow, window.WindowStyle);
+                Assert.Equal(WindowStyle.None, window.WindowStyle);
+                var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(window);
+                Assert.NotNull(chrome);
+                Assert.Equal(38, chrome!.CaptionHeight);
+                Assert.Equal(new CornerRadius(12), chrome.CornerRadius);
                 Assert.Equal(ResizeMode.CanResize, window.ResizeMode);
                 Assert.True(window.ShowInTaskbar);
                 Assert.InRange(window.Width, 760, 1080);

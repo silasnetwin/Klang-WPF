@@ -27,12 +27,12 @@ public sealed partial class MainWindow
 
     private UIElement Files()
     {
-        pauseQueueButton=Ui.Button("Pause queue",()=>{if(fileQueue is not null&&!queuePaused){queuePaused=true;queueResume=new(TaskCreationOptions.RunContinuationsAsynchronously);RefreshQueueControls();}});
-        resumeQueueButton=Ui.Button("Resume",()=>{queuePaused=false;queueResume?.TrySetResult();RefreshQueueControls();});
-        cancelQueueButton=Ui.Button("Cancel",()=>{queuePaused=false;queueResume?.TrySetResult();fileQueue?.Cancel();RefreshQueueControls();});
+        pauseQueueButton=Ui.Button("Pausieren",()=>{if(fileQueue is not null&&!queuePaused){queuePaused=true;queueResume=new(TaskCreationOptions.RunContinuationsAsynchronously);RefreshQueueControls();}});
+        resumeQueueButton=Ui.Button("Fortsetzen",()=>{queuePaused=false;queueResume?.TrySetResult();RefreshQueueControls();});
+        cancelQueueButton=Ui.Button("Abbrechen",()=>{queuePaused=false;queueResume?.TrySetResult();fileQueue?.Cancel();RefreshQueueControls();});
         queueProgress=Ui.Text("",13,true);
         queueProgressBar=new ProgressBar{Minimum=0,Maximum=1,Value=0,Height=4,Margin=new Thickness(0,4,0,10)};
-        queueEmptyState=Ui.Text("No files queued yet. Choose files or a folder, or drop them here.",13,true);
+        queueEmptyState=Ui.Text("Noch keine Dateien in der Warteschlange. Dateien oder Ordner auswählen oder hierher ziehen.",13,true);
         queueEmptyState.Margin=new Thickness(0,12,0,12);
         fileQueueList=CreateFileQueueList();
         var outputSummary=Ui.Text("",12,true);
@@ -49,7 +49,7 @@ public sealed partial class MainWindow
         var resetOutput=Ui.Button("Standardordner",()=>{c.Settings.FileOutputFolder="";c.SaveSettings();UpdateOutputSummary();});
         if(!fileRowsHandlerAttached){fileRowsHandlerAttached=true;fileRows.CollectionChanged+=(_,_)=>UpdateFileQueueEmptyState();}
         var content=Ui.Stack(
-            Ui.Card(Ui.Text("Aufnahmen in Worte verwandeln",24),Ui.Text("Audio, Video oder einen Ordner hier ablegen. Dateien werden lokal nacheinander verarbeitet, auch unterstützte Dateien in Unterordnern. Exporte landen in einem Unterordner „Klang Transcripts“ neben der Quelle.",14,true),Ui.Row(Ui.AsyncButton("Dateien wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio und Video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true),Ui.AsyncButton("Ordner wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);})),Ui.Text("Exportformat",12,true),Ui.Choice(new[]{"TXT","SRT","VTT"},exportFormat,x=>exportFormat=x),outputSummary,Ui.Row(chooseOutput,resetOutput)),
+            Ui.Card(Ui.Text("Aufnahmen und Videos in durchsuchbaren Text verwandeln",24),Ui.Text("Audio, Video oder einen Ordner hier ablegen. Dateien werden lokal nacheinander verarbeitet, auch unterstützte Dateien in Unterordnern. Exporte landen in einem Unterordner „Klang Transcripts“ neben der Quelle.",14,true),Ui.Row(Ui.AsyncButton("Dateien wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio und Video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true),Ui.AsyncButton("Ordner wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);})),Ui.Text("Exportformat",12,true),Ui.Choice(new[]{"TXT","SRT","VTT"},exportFormat,x=>exportFormat=x),outputSummary,Ui.Row(chooseOutput,resetOutput)),
             Ui.Card(Ui.Text("Warteschlange",17),queueProgress,queueProgressBar,queueEmptyState,fileQueueList,Ui.Row(pauseQueueButton,resumeQueueButton,cancelQueueButton)));
         UpdateFileQueueEmptyState();
         RefreshQueueControls();
@@ -254,8 +254,8 @@ public sealed partial class MainWindow
                 }
                 catch(OperationCanceledException)
                 {
-                    fileRows[i]=$"Cancelled ({i+1}/{files.Count}) · "+Path.GetFileName(file);
-                    for(var pending=i+1;pending<files.Count;pending++)fileRows[pending]=$"Cancelled before starting ({pending+1}/{files.Count}) · "+Path.GetFileName(files[pending]);
+                    fileRows[i]=$"Abgebrochen ({i+1}/{files.Count}) · "+Path.GetFileName(file);
+                    for(var pending=i+1;pending<files.Count;pending++)fileRows[pending]=$"Vor dem Start abgebrochen ({pending+1}/{files.Count}) · "+Path.GetFileName(files[pending]);
                     throw;
                 }
                 catch(Exception error){failed++;fileRows[i]=$"Failed ({i+1}/{files.Count}) · "+Path.GetFileName(file)+" · "+error.Message;}
@@ -268,7 +268,7 @@ public sealed partial class MainWindow
             }
             c.Notify(failed==0?"File queue finished":$"File queue finished with {failed} failed file(s)");
         }
-        catch(OperationCanceledException){c.Notify("File queue cancelled");}
+        catch(OperationCanceledException){c.Notify("Datei-Warteschlange abgebrochen");}
         catch(Exception e){c.Notify(e.Message);}
         finally { fileQueue?.Dispose(); fileQueue=null; queuePaused=false; queueResume=null;RefreshQueueControls(); }
     }

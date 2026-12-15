@@ -72,16 +72,27 @@ public sealed partial class MainWindow : ThemedWindow
         Height = Math.Max(600, Math.Min(780, workArea.Height - 32));
         MinWidth = Math.Min(760, Width);
         MinHeight = Math.Min(520, Height);
-        UseNativeChrome();
+        // Seamless custom title bar: the sidebar and the main surface run to the window top.
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.CanResize;
+        System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
+        {
+            CaptionHeight = 38,
+            ResizeBorderThickness = new Thickness(6),
+            GlassFrameThickness = new Thickness(0),
+            CornerRadius = new CornerRadius(12),
+            UseAeroCaptionButtons = false
+        });
         DataContext = c;
         var layout = new Grid();
         layout.SetResourceReference(System.Windows.Controls.Panel.BackgroundProperty,"WindowBackground");
-        layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(38) });
         layout.RowDefinitions.Add(new RowDefinition());
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(176)});
         layout.ColumnDefinitions.Add(new ColumnDefinition());
         var rail=BuildNavigationRail();Grid.SetRowSpan(rail,3);layout.Children.Add(rail);
+        var titleBar=BuildTitleBar();Grid.SetRow(titleBar,0);Grid.SetColumn(titleBar,1);layout.Children.Add(titleBar);
         var content = new Grid { Margin = new Thickness(24,22,24,0) };
         content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         content.RowDefinitions.Add(new RowDefinition());
@@ -382,6 +393,78 @@ public sealed partial class MainWindow : ThemedWindow
         pageRecord.IsEnabled=!c.Paused&&!preparing;
         System.Windows.Automation.AutomationProperties.SetName(pageRecord,label);
     }
+    /// <summary>Custom caption buttons in the seamless 38 px top bar.</summary>
+    private Grid BuildTitleBar()
+    {
+        var bar = new Grid { Height = 38, Background = Brushes.Transparent };
+        var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
+
+        System.Windows.Shapes.Path Glyph(string data) => new()
+        {
+            Data = Geometry.Parse(data),
+            Stroke = new SolidColorBrush(Color.FromRgb(0xA1, 0xA1, 0xA6)),
+            StrokeThickness = 1.2,
+            Width = 10,
+            Height = 10,
+            Stretch = Stretch.Uniform,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            StrokeStartLineCap = PenLineCap.Round,
+            StrokeEndLineCap = PenLineCap.Round,
+            StrokeLineJoin = PenLineJoin.Round
+        };
+        Button Caption(string name, System.Windows.Shapes.Path glyph, Action action, Color hover, bool whiteOnHover = false)
+        {
+            var stroke = (SolidColorBrush)glyph.Stroke;
+            var button = new Button
+            {
+                Width = 44, Height = 38, Padding = new Thickness(0), Margin = new Thickness(0),
+                Background = Brushes.Transparent, BorderThickness = new Thickness(0),
+                Focusable = false, IsTabStop = false, Content = glyph, ToolTip = name
+            };
+            AutomationProperties.SetName(button, name);
+            System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(button, true);
+            var chrome = new FrameworkElementFactory(typeof(Border), "Chrome");
+            chrome.SetValue(Border.BackgroundProperty, Brushes.Transparent);
+            var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+            presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
+            presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+            chrome.AppendChild(presenter);
+            var template = new ControlTemplate(typeof(Button)) { VisualTree = chrome };
+            var over = new Trigger { Property = IsMouseOverProperty, Value = true };
+            over.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(hover), "Chrome"));
+            template.Triggers.Add(over);
+            var pressed = new Trigger { Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, Value = true };
+            pressed.Setters.Add(new Setter(UIElement.OpacityProperty, .75, "Chrome"));
+            template.Triggers.Add(pressed);
+            button.Template = template;
+            if (whiteOnHover)
+            {
+                button.MouseEnter += (_, _) => stroke.Color = Colors.White;
+                button.MouseLeave += (_, _) => stroke.Color = Color.FromRgb(0xA1, 0xA1, 0xA6);
+            }
+            button.Click += (_, _) => action();
+            return button;
+        }
+
+        var minimize = Caption("Minimieren", Glyph("M1,5 H9"), () => WindowState = WindowState.Minimized, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
+        var maximizeGlyph = Glyph("M1.5,1.5 H8.5 V8.5 H1.5 Z");
+        var maximize = Caption("Maximieren", maximizeGlyph, () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
+        var close = Caption("Schließen", Glyph("M1.5,1.5 L8.5,8.5 M8.5,1.5 L1.5,8.5"), Close, Color.FromRgb(0xE8, 0x11, 0x23), whiteOnHover: true);
+        StateChanged += (_, _) =>
+        {
+            var restored = WindowState == WindowState.Maximized;
+            maximizeGlyph.Data = Geometry.Parse(restored ? "M3,1.5 H8.5 V7 M1.5,3.5 H7 V9 H1.5 Z" : "M1.5,1.5 H8.5 V8.5 H1.5 Z");
+            AutomationProperties.SetName(maximize, restored ? "Wiederherstellen" : "Maximieren");
+            maximize.ToolTip = restored ? "Wiederherstellen" : "Maximieren";
+        };
+        buttons.Children.Add(minimize);
+        buttons.Children.Add(maximize);
+        buttons.Children.Add(close);
+        bar.Children.Add(buttons);
+        return bar;
+    }
+
     public void Navigate(string name)
     {
         name = name switch
@@ -649,7 +732,7 @@ public sealed partial class MainWindow : ThemedWindow
         homeErrorBanner = banner;
         heroRow.Children.Add(banner);
 
-        var historyHeader = new Grid { MaxWidth = 720, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(2, 0, 2, 8) };
+        var historyHeader = new Grid { HorizontalAlignment = HorizontalAlignment.Stretch, Margin = new Thickness(2, 0, 2, 8) };
         historyHeader.ColumnDefinitions.Add(new ColumnDefinition());
         historyHeader.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var historyLabel = new TextBlock { Text = "LETZTE DIKTATE", FontSize = 11, FontWeight = FontWeights.SemiBold, HorizontalAlignment = HorizontalAlignment.Left };
@@ -843,7 +926,7 @@ public sealed partial class MainWindow : ThemedWindow
             SelectedItem = micChoices.FirstOrDefault(device => device.Id == c.Settings.MicrophoneId) ?? micChoices[0],
             Margin = new Thickness(0),
             MinWidth = 0,
-            Height = 26,
+            Height = 30,
             Padding = new Thickness(2, 0, 2, 0),
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
@@ -874,7 +957,7 @@ public sealed partial class MainWindow : ThemedWindow
                 SelectedItem = speechModels.FirstOrDefault(model => model.Id == c.EffectiveSpeechModel) ?? speechModels[0],
                 Margin = new Thickness(0),
                 MinWidth = 0,
-                Height = 26,
+                Height = 30,
                 Padding = new Thickness(2, 0, 2, 0),
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
@@ -899,7 +982,7 @@ public sealed partial class MainWindow : ThemedWindow
                 SelectedItem = c.Settings.Quality,
                 Margin = new Thickness(0),
                 MinWidth = 0,
-                Height = 26,
+                Height = 30,
                 Padding = new Thickness(2, 0, 2, 0),
                 Background = Brushes.Transparent,
                 BorderThickness = new Thickness(0),
@@ -925,9 +1008,10 @@ public sealed partial class MainWindow : ThemedWindow
             BorderBrush = new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x38)),
             Background = new SolidColorBrush(Color.FromRgb(0x24, 0x24, 0x28)),
             Padding = new Thickness(10, 4, 10, 4),
+            Height = 42,
             MaxWidth = 720,
             HorizontalAlignment = HorizontalAlignment.Center,
-            Margin = new Thickness(0, 4, 0, 0)
+            Margin = new Thickness(0, 8, 0, 0)
         };
         var row = new Grid();
         for (var column = 0; column < 5; column++) row.ColumnDefinitions.Add(new ColumnDefinition { Width = column is 1 or 4 ? new GridLength(1, GridUnitType.Star) : GridLength.Auto });
@@ -1496,6 +1580,8 @@ public sealed partial class MainWindow : ThemedWindow
         list.GroupStyle.Add(new GroupStyle{HeaderTemplate=new DataTemplate{VisualTree=groupText}});
         list.BorderThickness = new Thickness(0);
         list.Padding = new Thickness(6,6,10,6);
+        // No horizontal scrolling: entries must wrap inside the card instead of running off-screen.
+        ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
         list.Background = Brushes.Transparent;
         HistoryEntry? SelectedEntry()=>list.SelectedItem is HistoryDisplayRow row?row.Entry:null;
         void CopySelected(){if(SelectedEntry() is{} entry)c.Clipboard.SetText(entry.Text);}
