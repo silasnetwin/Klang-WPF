@@ -34,11 +34,8 @@ public sealed partial class MainWindow
     private UIElement BuildNavigationRail()
     {
         var items=new StackPanel{Margin=new Thickness(12,16,12,16)};
-        var brand=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,0,4,20)};
-        brand.Children.Add(Ui.SidebarLogo(30));
-        var wordmark=new TextBlock{Text="Klang",FontSize=17,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,0,0)};
-        wordmark.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
-        brand.Children.Add(wordmark);
+        var brand=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,2,4,20)};
+        brand.Children.Add(Ui.BrandLogoTrimmed(30));
         items.Children.Add(brand);
         foreach(var (label,key,path) in new[]
         {

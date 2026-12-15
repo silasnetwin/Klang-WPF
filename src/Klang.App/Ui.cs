@@ -99,6 +99,52 @@ internal static class Ui
         catch { }
         return image;
     }
+    /// <summary>The brand lockup cropped to its visible pixels, sized by height for the navigation rail.</summary>
+    internal static FrameworkElement BrandLogoTrimmed(double height)
+    {
+        var image = new System.Windows.Controls.Image { Height = height, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Left };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.DecodePixelWidth = 336;
+            bitmap.UriSource = new Uri("pack://application:,,,/Klang.App;component/Assets/Branding/klang-logo-full.png", UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+            var converted = new FormatConvertedBitmap(bitmap, PixelFormats.Bgra32, null, 0);
+            converted.Freeze();
+            var cropped = new CroppedBitmap(converted, OpaqueBounds(converted));
+            cropped.Freeze();
+            image.Source = cropped;
+        }
+        catch { }
+        return image;
+    }
+    /// <summary>The bounding box of pixels that are not fully transparent.</summary>
+    private static Int32Rect OpaqueBounds(BitmapSource source)
+    {
+        var stride = source.PixelWidth * 4;
+        var pixels = new byte[stride * source.PixelHeight];
+        source.CopyPixels(pixels, stride, 0);
+        int minX = source.PixelWidth, minY = source.PixelHeight, maxX = -1, maxY = -1;
+        for (var y = 0; y < source.PixelHeight; y++)
+        {
+            var row = y * stride;
+            for (var x = 0; x < source.PixelWidth; x++)
+            {
+                if (pixels[row + x * 4 + 3] <= 8) continue;
+                if (x < minX) minX = x;
+                if (x > maxX) maxX = x;
+                if (y < minY) minY = y;
+                if (y > maxY) maxY = y;
+            }
+        }
+        return maxX < minX || maxY < minY
+            ? new Int32Rect(0, 0, source.PixelWidth, source.PixelHeight)
+            : new Int32Rect(minX, minY, maxX - minX + 1, maxY - minY + 1);
+    }
     /// <summary>The liquid-glass wave mark used only in the navigation rail.</summary>
     internal static Border SidebarLogo(double size = 30)
     {
