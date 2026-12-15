@@ -522,7 +522,7 @@ public sealed partial class MainWindow : ThemedWindow
             "Debug"=>"Local diagnostics that never include your words.",
             "About"=>"Independent Windows dictation by SilasNet.",
             "Help"=>"Quick start, delivery help and privacy in one place.",
-            "Files"=>"Turn recordings into searchable text.",
+            "Files"=>"Aufnahmen und Videos in durchsuchbaren Text verwandeln.",
             "Meetings"=>"Your conversations and notes, kept local.",
             "Updates"=>"Official releases, with explicit control over downloads.",
             _=>"Configure Klang for your workflow."
