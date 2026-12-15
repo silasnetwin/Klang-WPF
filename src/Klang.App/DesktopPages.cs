@@ -9,17 +9,6 @@ public sealed partial class MainWindow
     private readonly Dictionary<string,bool> settingsGroupExpanded=new(StringComparer.Ordinal);
     private string settingsSearchText="";
     private string? settingsSearchTargetKey;
-    private TextBlock? engineStatus,engineModel;
-
-    private Border BuildEngineFooter()
-    {
-        engineStatus=Ui.Text(c.PresenceLabel,12,true);engineModel=Ui.Text(c.SpeechEngineName,12,true);
-        var row=new DockPanel();DockPanel.SetDock(engineModel,Dock.Right);row.Children.Add(engineModel);
-        var dot=Ui.Text("●",10);dot.Margin=new Thickness(0,0,6,0);dot.SetResourceReference(TextBlock.ForegroundProperty,"Accent");row.Children.Add(Ui.Row(dot,engineStatus));
-        var footer=new Border{CornerRadius=new CornerRadius(0,0,20,20),Padding=new Thickness(20,12,20,12),Margin=new Thickness(0,0,8,8),Child=row};
-        footer.SetResourceReference(Border.BackgroundProperty,"Surface");return footer;
-    }
-
     private static ControlTemplate RailTemplate()
     {
         var template=new ControlTemplate(typeof(Button));
@@ -33,18 +22,7 @@ public sealed partial class MainWindow
 
     private UIElement BuildNavigationRail()
     {
-        var items=new StackPanel{Margin=new Thickness(12,16,12,16)};
-        var brand=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,2,4,20)};
-        brand.Children.Add(Ui.BrandLogoTrimmed(30));
-        items.Children.Add(brand);
-        foreach(var (label,key,path) in new[]
-        {
-            ("Diktat","DictationHome",Ui.MicSvgIcon),
-            ("Dateien","Files",Ui.FilesSvgIcon),
-            ("Verlauf","History",Ui.HistorySvgIcon),
-            ("Insights","Insights",Ui.BarChartSvgIcon),
-            ("Einstellungen","Settings",Ui.SettingsSvgIcon)
-        })
+        Button NavButton(string label,string key,string path)
         {
             var button=Ui.Button("",()=>Navigate(key));
             button.Content=new StackPanel
@@ -54,23 +32,41 @@ public sealed partial class MainWindow
                 Children=
                 {
                     Ui.Icon(path,16),
-                    new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0)}
+                    new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0),FontSize=13}
                 }
             };
             button.HorizontalAlignment=HorizontalAlignment.Stretch;
             button.HorizontalContentAlignment=HorizontalAlignment.Left;
             button.Style=(Style)FindResource("SidebarNavigationButton");
-            button.MinHeight=40;button.Height=40;button.Padding=new Thickness(12,4,12,4);button.Margin=new Thickness(0,2,0,2);button.BorderThickness=new Thickness(1);
+            button.MinHeight=40;button.Height=40;button.Padding=new Thickness(12,4,12,4);button.Margin=new Thickness(0,2,0,2);button.BorderThickness=new Thickness(0);
             button.SetResourceReference(Control.BackgroundProperty,"Sidebar");
             button.SetResourceReference(Control.ForegroundProperty,"TextSecondary");
             railButtons[key]=button;
             button.ToolTip=label;
-            AutomationProperties.SetName(button,label);items.Children.Add(button);
+            AutomationProperties.SetName(button,label);
+            return button;
         }
+
+        var brand=new Border{Child=Ui.BrandLogoTrimmed(30),Margin=new Thickness(4,16,4,18),HorizontalAlignment=HorizontalAlignment.Left};
+        var main=new StackPanel{Margin=new Thickness(12,0,12,0),VerticalAlignment=VerticalAlignment.Top};
+        foreach(var (label,key,path) in new[]
+        {
+            ("Diktat","DictationHome",Ui.MicSvgIcon),
+            ("Dateien","Files",Ui.FilesSvgIcon),
+            ("Verlauf","History",Ui.HistorySvgIcon),
+            ("Insights","Insights",Ui.BarChartSvgIcon)
+        }) main.Children.Add(NavButton(label,key,path));
+        // Settings is pinned to the bottom, visually detached from the four main destinations.
+        var settings=NavButton("Einstellungen","Settings",Ui.SettingsSvgIcon);
+        settings.Margin=new Thickness(12,0,12,14);
+        var panel=new DockPanel();
+        DockPanel.SetDock(brand,Dock.Top);panel.Children.Add(brand);
+        DockPanel.SetDock(settings,Dock.Bottom);panel.Children.Add(settings);
+        panel.Children.Add(main);
         var rail=new Border
         {
-            Width=192,
-            Child=new ScrollViewer{Content=items,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled},
+            Width=176,
+            Child=panel,
             BorderThickness=new Thickness(0,0,1,0),
             Padding=new Thickness(0)
         };

@@ -5,8 +5,9 @@ namespace Klang.App;
 
 /// <summary>
 /// The complete colour system of the application. Every surface, text and status colour is
-/// defined here once; the styles only refer to these keys. The cyan and deep-blue brand colors
-/// are sampled from the Klang mascot and remain restrained across both themes.
+/// defined here once; the styles only refer to these keys. The palette follows a calm,
+/// Apple-inspired studio look: neutral graphite surfaces with a single blue accent, red kept
+/// for recording and destructive states, and orange reserved for warnings.
 /// </summary>
 public sealed record Palette(
     string AppBackground,
@@ -48,7 +49,7 @@ public sealed record Palette(
     // Product-facing tokens map to the detailed palette below so the brand remains coherent
     // without introducing a second color source.
     public string PrimaryColor => Accent;
-    public string SecondaryColor => IsDark ? "#168CC8" : "#087EB8";
+    public string SecondaryColor => IsDark ? "#64D2FF" : "#0068D9";
     public string AccentColor => AccentHover;
     public string BackgroundColor => AppBackground;
     public string SurfaceColor => Surface;
@@ -59,83 +60,90 @@ public sealed record Palette(
     public string ErrorColor => Error;
     public int NativeCaptionColor => ToWindowColour(WindowBackground);
 
-    /// <summary>The dark theme. Apple/macOS-inspired dark surfaces with a calm cyan accent.</summary>
+    /// <summary>The dark theme. Apple-style graphite studio surfaces with a single blue accent.</summary>
     public static Palette Dark { get; } = new(
-        AppBackground: "#121214",
-        WindowBackground: "#121214",
-        Surface: "#1C1C1E",
-        SurfaceElevated: "#2C2C2E",
-        BackgroundElevated: "#2C2C2E",
-        Card: "#1C1C1E",
-        Sidebar: "#161618",
-        SurfaceHover: "#2A2A2C",
-        Hover: "#2A2A2C",
-        SurfacePressed: "#343436",
-        SurfaceSelected: "#2C2C2E",
-        Border: "#2AFFFFFF",
+        AppBackground: "#1C1C1E",
+        WindowBackground: "#1C1C1E",
+        Surface: "#2C2C2E",
+        SurfaceElevated: "#313134",
+        BackgroundElevated: "#313134",
+        Card: "#2C2C2E",
+        Sidebar: "#1C1C1E",
+        SurfaceHover: "#1AFFFFFF",
+        Hover: "#1AFFFFFF",
+        SurfacePressed: "#26FFFFFF",
+        SurfaceSelected: "#2A0A84FF",
+        Border: "#3A3A3C",
         Line: "#22FFFFFF",
-        BorderStrong: "#44FFFFFF",
+        BorderStrong: "#48484A",
         TextPrimary: "#F5F5F7",
         Ink: "#F5F5F7",
-        TextSecondary: "#AEAEB2",
-        Muted: "#8E8E93",
-        TextTertiary: "#8E8E93",
-        // Slightly deeper than Apple's #0A84FF so white button text keeps 4.5:1 contrast.
-        Accent: "#0071E3",
-        AccentHover: "#2E8FF5",
-        AccentPressed: "#005BB8",
-        AccentInk: "#FFFFFF",
-        AccentSoft: "#1A2A3A",
-        Action: "#0071E3",
-        ActionHover: "#2E8FF5",
+        TextSecondary: "#A1A1A6",
+        Muted: "#98989D",
+        TextTertiary: "#96969B",
+        // The accent stays at Apple's #0A84FF; ink on it is dark because white would only
+        // reach 3.65:1. Filled buttons use the deeper Action blue so their white labels
+        // keep at least 4.5:1.
+        Accent: "#0A84FF",
+        AccentHover: "#3D9BFF",
+        AccentPressed: "#0060D0",
+        AccentInk: "#0B0B0D",
+        AccentSoft: "#240A84FF",
+        Action: "#0A70E0",
+        ActionHover: "#0864D2",
         ActionInk: "#FFFFFF",
         Success: "#30D158",
-        Danger: "#FF453A",
+        // Danger is the text-safe red on cards; Error keeps Apple's vivid system red for
+        // status dots and the recording overlay.
+        Danger: "#FF6259",
         Error: "#FF453A",
-        Warning: "#FFD60A",
+        Warning: "#FF9F0A",
         OverlaySurface: "#2C2C2E",
         OverlayInk: "#F5F5F7",
         OverlayAccent: "#0A84FF",
         OverlayError: "#FF453A");
 
     /// <summary>
-    /// The light theme uses cool, near-white blue surfaces and the same mascot-derived cyan.
+    /// The light theme follows the Apple light equivalents: a near-white window, pure white
+    /// cards and the same restrained blue accent.
     /// </summary>
     public static Palette Light { get; } = new(
-        AppBackground: "#F2F8FB",
-        WindowBackground: "#F2F8FB",
+        AppBackground: "#F5F5F7",
+        WindowBackground: "#F5F5F7",
         Surface: "#FFFFFF",
         SurfaceElevated: "#FFFFFF",
         BackgroundElevated: "#FFFFFF",
-        Card: "#F7FBFD",
-        Sidebar: "#F2F8FB",
-        SurfaceHover: "#E7F2F7",
-        Hover: "#E7F2F7",
-        SurfacePressed: "#D8EAF2",
-        SurfaceSelected: "#DFF4F7",
-        Border: "#D8E6EC",
-        Line: "#D8E6EC",
-        BorderStrong: "#A9C1CD",
-        TextPrimary: "#142A38",
-        Ink: "#142A38",
-        TextSecondary: "#526B79",
-        Muted: "#526B79",
-        TextTertiary: "#718895",
-        Accent: "#087FAD",
-        AccentHover: "#0799BA",
-        AccentPressed: "#086A91",
-        AccentInk: "#FFFFFF",
-        AccentSoft: "#DFF4F7",
-        Action: "#087FAD",
-        ActionHover: "#0799BA",
+        Card: "#FFFFFF",
+        Sidebar: "#F5F5F7",
+        SurfaceHover: "#0F000000",
+        Hover: "#0F000000",
+        SurfacePressed: "#1A000000",
+        SurfaceSelected: "#1F007AFF",
+        Border: "#D2D2D7",
+        Line: "#E5E5EA",
+        BorderStrong: "#C7C7CC",
+        TextPrimary: "#1D1D1F",
+        Ink: "#1D1D1F",
+        TextSecondary: "#68686D",
+        Muted: "#68686D",
+        TextTertiary: "#707075",
+        // Same rule as the dark theme: the accent is Apple's #007AFF, while ink placed on
+        // it is dark (white would be 4.02:1) and filled buttons use the deeper Action blue.
+        Accent: "#007AFF",
+        AccentHover: "#3395FF",
+        AccentPressed: "#0062CC",
+        AccentInk: "#000000",
+        AccentSoft: "#1F007AFF",
+        Action: "#0070E8",
+        ActionHover: "#0062CC",
         ActionInk: "#FFFFFF",
-        Success: "#16845B",
-        Danger: "#B42318",
+        Success: "#248A3D",
+        Danger: "#D70015",
         Error: "#FF3B30",
         Warning: "#FF9500",
-        OverlaySurface: "#F7F7F7",
-        OverlayInk: "#202020",
-        OverlayAccent: "#087FAD",
+        OverlaySurface: "#FFFFFF",
+        OverlayInk: "#1D1D1F",
+        OverlayAccent: "#007AFF",
         OverlayError: "#FF3B30");
 
     /// <summary>Every key with its value, so the application resources can be filled in one pass.</summary>

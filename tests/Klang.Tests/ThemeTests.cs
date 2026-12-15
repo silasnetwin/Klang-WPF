@@ -122,7 +122,7 @@ public class ThemeTests
                     window.Navigate("Insights");
                     var selectedInsights=FindButton(window,"Insights");
                     Assert.NotNull(selectedInsights);
-                    Assert.Equal(((SolidColorBrush)app.Resources["SurfaceSelected"]).Color,((SolidColorBrush)selectedInsights.Background).Color);
+                    Assert.Equal(((SolidColorBrush)app.Resources["AccentSoft"]).Color,((SolidColorBrush)selectedInsights.Background).Color);
                     var disabledButton=new Button{Style=(Style)app.Resources[typeof(Button)],IsEnabled=false};
                     disabledButton.ApplyTemplate();disabledButton.UpdateLayout();
                     Assert.Equal(.5,disabledButton.Opacity);
