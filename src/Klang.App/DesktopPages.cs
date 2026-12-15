@@ -47,7 +47,8 @@ public sealed partial class MainWindow
             return button;
         }
 
-        var brand=new Border{Child=Ui.BrandLogoTrimmed(30),Margin=new Thickness(4,16,4,18),HorizontalAlignment=HorizontalAlignment.Left};
+        // Align the mark with the navigation rows instead of pinning it to the rail edge.
+        var brand=new Border{Child=Ui.BrandLogoTrimmed(30),Margin=new Thickness(12,16,4,18),HorizontalAlignment=HorizontalAlignment.Left};
         var main=new StackPanel{Margin=new Thickness(12,0,12,0),VerticalAlignment=VerticalAlignment.Top};
         foreach(var (label,key,path) in new[]
         {
