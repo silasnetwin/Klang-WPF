@@ -190,9 +190,10 @@ internal static class Ui
     internal static Border Card(params UIElement[] elements) => Panel(elements);
     internal static Border Panel(params UIElement[] elements)
     {
-        // Elevated surface only: no hard outline, one calm radius and generous breathing room.
-        var panel = new Border { BorderThickness = new Thickness(0), Padding = new Thickness(24,20,24,20), Margin = new Thickness(0,0,0,16), Child = Stack(elements), CornerRadius = new CornerRadius(Tokens.RadiusHero) };
+        // A clear but fine contour keeps content from floating in the background.
+        var panel = new Border { BorderThickness = new Thickness(1), Padding = new Thickness(24,20,24,20), Margin = new Thickness(0,0,0,16), Child = Stack(elements), CornerRadius = new CornerRadius(12) };
         panel.SetResourceReference(Border.BackgroundProperty,"Card");
+        panel.SetResourceReference(Border.BorderBrushProperty,"Border");
         return panel;
     }
     /// <summary>A tighter card for settings pages only; other pages keep the airy default.</summary>

@@ -50,7 +50,7 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource RadiusSmall}" Padding="{TemplateBinding Padding}">
+     <Border x:Name="Box" Background="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=Transparent}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource RadiusSmall}" Padding="{TemplateBinding Padding}">
       <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="True" TextElement.Foreground="{TemplateBinding Foreground}"/>
      </Border>
     </ControlTemplate>
@@ -148,7 +148,7 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border x:Name="Circle" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="24" Width="48" Height="48">
+     <Border x:Name="Circle" Background="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=Transparent}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="24" Width="48" Height="48">
       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
      </Border>
      <ControlTemplate.Triggers>
@@ -184,7 +184,7 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border x:Name="Box" Background="{TemplateBinding Background}" CornerRadius="8" Padding="{TemplateBinding Padding}">
+     <Border x:Name="Box" Background="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=Transparent}" CornerRadius="8" Padding="{TemplateBinding Padding}">
       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
      </Border>
      <ControlTemplate.Triggers>
@@ -205,9 +205,14 @@
  </Style>
 
  <ControlTemplate x:Key="CaptionButtonTemplate" TargetType="Button">
-  <Border x:Name="Box" Background="{TemplateBinding Background}" CornerRadius="7" SnapsToDevicePixels="True">
+  <Border x:Name="Box" Background="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=Transparent}" CornerRadius="7" SnapsToDevicePixels="True">
    <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" TextElement.Foreground="{TemplateBinding Foreground}"/>
   </Border>
+  <ControlTemplate.Triggers>
+   <Trigger Property="Background" Value="{x:Null}">
+    <Setter TargetName="Box" Property="Background" Value="Transparent"/>
+   </Trigger>
+  </ControlTemplate.Triggers>
  </ControlTemplate>
 
  <!-- Compact caption controls: rounded 32 px hit targets that match the custom title bar. -->
@@ -284,7 +289,7 @@
   <Setter Property="Background" Value="Transparent"/>
   <Setter Property="Foreground" Value="{DynamicResource Muted}"/>
   <Setter Property="BorderBrush" Value="Transparent"/>
-  <Setter Property="HorizontalContentAlignment" Value="Left"/>
+  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
   <Setter Property="FontSize" Value="11"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="MinHeight" Value="25"/>
@@ -297,13 +302,13 @@
   <Setter Property="Padding" Value="12,9"/>
   <Setter Property="Margin" Value="0,2"/>
   <Setter Property="Cursor" Value="Hand"/>
-  <Setter Property="HorizontalContentAlignment" Value="Left"/>
+  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
   <Setter Property="MinHeight" Value="38"/>
   <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="ToggleButton">
-     <Border x:Name="Box" Background="{TemplateBinding Background}" CornerRadius="{StaticResource RadiusSmall}" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent">
+     <Border x:Name="Box" Background="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=Transparent}" CornerRadius="{StaticResource RadiusSmall}" Padding="{TemplateBinding Padding}" BorderThickness="1" BorderBrush="Transparent">
       <ContentPresenter TextElement.Foreground="{TemplateBinding Foreground}"/>
      </Border>
      <ControlTemplate.Triggers>
@@ -338,12 +343,12 @@
   <Setter Property="Padding" Value="12,6"/>
   <Setter Property="Margin" Value="0,2"/>
   <Setter Property="MinHeight" Value="40"/>
-  <Setter Property="HorizontalContentAlignment" Value="Left"/>
+  <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
   <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="Button">
-     <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource RadiusSmall}" Padding="{TemplateBinding Padding}">
+     <Border x:Name="Box" Background="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=Transparent}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource RadiusSmall}" Padding="{TemplateBinding Padding}">
       <ContentPresenter HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}" VerticalAlignment="Center" RecognizesAccessKey="True" TextElement.Foreground="{TemplateBinding Foreground}"/>
      </Border>
      <ControlTemplate.Triggers>
@@ -380,7 +385,7 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="TextBox">
-     <Border x:Name="Box" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource RadiusSmall}">
+     <Border x:Name="Box" Background="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=Transparent}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource RadiusSmall}">
       <ScrollViewer x:Name="PART_ContentHost" Margin="{TemplateBinding Padding}"/>
      </Border>
      <ControlTemplate.Triggers>
@@ -528,7 +533,7 @@
   <Setter Property="Template">
    <Setter.Value>
     <ControlTemplate TargetType="ListBox">
-     <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource RadiusSmall}" Padding="{TemplateBinding Padding}">
+     <Border Background="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=Transparent}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="{StaticResource RadiusSmall}" Padding="{TemplateBinding Padding}">
       <ScrollViewer Focusable="False">
        <ItemsPresenter/>
       </ScrollViewer>
@@ -584,7 +589,7 @@
   <Setter Property="BorderBrush" Value="{DynamicResource Border}"/>
   <Setter Property="Padding" Value="6"/>
   <Setter Property="Template"><Setter.Value><ControlTemplate TargetType="ContextMenu">
-   <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0" CornerRadius="10" Padding="{TemplateBinding Padding}">
+   <Border Background="{Binding Background, RelativeSource={RelativeSource TemplatedParent}, TargetNullValue=Transparent}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="0" CornerRadius="10" Padding="{TemplateBinding Padding}">
     <ScrollViewer CanContentScroll="True" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled"><ItemsPresenter KeyboardNavigation.DirectionalNavigation="Cycle"/></ScrollViewer>
    </Border>
   </ControlTemplate></Setter.Value></Setter>

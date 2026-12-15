@@ -682,8 +682,8 @@ public sealed partial class MainWindow : ThemedWindow
             Child = new ScrollViewer { Content = list, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
             CornerRadius = new CornerRadius(12),
             BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2F, 0x2F, 0x34)),
-            Background = new SolidColorBrush(Color.FromRgb(0x24, 0x24, 0x27)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x38)),
+            Background = new SolidColorBrush(Color.FromRgb(0x24, 0x24, 0x28)),
             Padding = new Thickness(8, 4, 8, 4),
             MaxWidth = 720,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -922,8 +922,8 @@ public sealed partial class MainWindow : ThemedWindow
         {
             CornerRadius = new CornerRadius(10),
             BorderThickness = new Thickness(1),
-            BorderBrush = new SolidColorBrush(Color.FromRgb(0x2F, 0x2F, 0x34)),
-            Background = new SolidColorBrush(Color.FromRgb(0x24, 0x24, 0x27)),
+            BorderBrush = new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x38)),
+            Background = new SolidColorBrush(Color.FromRgb(0x24, 0x24, 0x28)),
             Padding = new Thickness(10, 4, 10, 4),
             MaxWidth = 720,
             HorizontalAlignment = HorizontalAlignment.Center,
@@ -937,7 +937,7 @@ public sealed partial class MainWindow : ThemedWindow
         row.Children.Add(micIcon);
         Grid.SetColumn(micSelector, 1);
         row.Children.Add(micSelector);
-        var divider = new Border { Width = 1, Background = new SolidColorBrush(Color.FromRgb(0x2F, 0x2F, 0x34)), Margin = new Thickness(10, 3, 10, 3) };
+        var divider = new Border { Width = 1, Background = new SolidColorBrush(Color.FromRgb(0x32, 0x32, 0x38)), Margin = new Thickness(10, 3, 10, 3) };
         Grid.SetColumn(divider, 2);
         row.Children.Add(divider);
         var sparkle = new System.Windows.Shapes.Path
@@ -1129,15 +1129,23 @@ public sealed partial class MainWindow : ThemedWindow
         var dayItems = new System.Collections.Generic.List<string> { "—" };
         for (int i = 1; i <= 31; i++) dayItems.Add(i.ToString());
         var monthNames = new System.Collections.Generic.List<string> { "—", "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember" };
-        var dayBox = new ComboBox { Width = 90, ItemsSource = dayItems, SelectedIndex = c.Settings.BirthdayDay >= 1 && c.Settings.BirthdayDay <= 31 ? c.Settings.BirthdayDay : 0 };
-        var monthBox = new ComboBox { Width = 150, ItemsSource = monthNames, SelectedIndex = c.Settings.BirthdayMonth >= 1 && c.Settings.BirthdayMonth <= 12 ? c.Settings.BirthdayMonth : 0 };
+        var dayBox = new ComboBox { Width = 72, Margin = new Thickness(0,0,8,0), ItemsSource = dayItems, SelectedIndex = c.Settings.BirthdayDay >= 1 && c.Settings.BirthdayDay <= 31 ? c.Settings.BirthdayDay : 0 };
+        var monthBox = new ComboBox { Width = 140, Margin = new Thickness(0), ItemsSource = monthNames, SelectedIndex = c.Settings.BirthdayMonth >= 1 && c.Settings.BirthdayMonth <= 12 ? c.Settings.BirthdayMonth : 0 };
         void SaveBirthday(){ c.Settings.BirthdayDay = dayBox.SelectedIndex >= 1 ? dayBox.SelectedIndex : 0; c.Settings.BirthdayMonth = monthBox.SelectedIndex >= 1 ? monthBox.SelectedIndex : 0; c.SaveSettings(); }
         dayBox.SelectionChanged += (_,_) => SaveBirthday();
         monthBox.SelectionChanged += (_,_) => SaveBirthday();
-        var birthdayRow = new StackPanel { Orientation = Orientation.Horizontal };
+        // Wrap on narrow windows instead of squeezing the explanation beside fixed-width boxes.
+        var birthdayRow = new WrapPanel();
         birthdayRow.Children.Add(dayBox);
-        birthdayRow.Children.Add(new FrameworkElement { Width = 8 });
         birthdayRow.Children.Add(monthBox);
+        var birthdayTitle = new TextBlock { Text = "Geburtstag (optional)", FontSize = 14, FontWeight = FontWeights.SemiBold };
+        birthdayTitle.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
+        var birthdayDescription = new TextBlock { Text = "Nur für ein kleines Überraschungs-Icon auf der schwebenden Pill. Wird nirgends sonst angezeigt.", FontSize = 12, LineHeight = 17, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,3,0,10) };
+        birthdayDescription.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+        var birthdaySection = new StackPanel { Margin = new Thickness(0,2,0,20) };
+        birthdaySection.Children.Add(birthdayTitle);
+        birthdaySection.Children.Add(birthdayDescription);
+        birthdaySection.Children.Add(birthdayRow);
         var seasonalLabels = new[]{"Automatisch (nach Datum)","Weihnachten","Silvester","Valentinstag","Ostern","Geburtstag"};
         string SeasonalLabel(string? value) => value switch { "christmas"=>"Weihnachten", "newyear"=>"Silvester", "valentines"=>"Valentinstag", "easter"=>"Ostern", "birthday"=>"Geburtstag", _=>"Automatisch (nach Datum)" };
         var seasonal = Ui.Choice(seasonalLabels, SeasonalLabel(c.Settings.SeasonalPreview), label =>
@@ -1147,15 +1155,15 @@ public sealed partial class MainWindow : ThemedWindow
             c.RefreshOverlayDecor();
         });
 
-        return Ui.Stack(Ui.CompactCard(Ui.Text("Appearance & startup",18),Ui.CompactSettingRow("Appearance","Follow Windows or choose a theme.",appearance),
-            Ui.CompactSettingRow("Keep window on top","For this window session.",Ui.Check("",Topmost,x=>Topmost=x)),
-            Ui.CompactSettingRow("Start with Windows","Keep Klang available from the tray.",startup),
-            Ui.CompactSettingRow("Automatic update checks","Optional GitHub release discovery. Never downloads or installs automatically.",updates),Ui.Button("Update Center",()=>Navigate("Updates"))),
+        return Ui.Stack(Ui.CompactCard(Ui.Text("Darstellung & Start",18),Ui.CompactSettingRow("Erscheinungsbild","Windows folgen oder ein Design wählen.",appearance),
+            Ui.CompactSettingRow("Fenster im Vordergrund halten","Gilt für diese Fenstersitzung.",Ui.Check("",Topmost,x=>Topmost=x)),
+            Ui.CompactSettingRow("Mit Windows starten","Hält Klang über das Infobereich-Symbol verfügbar.",startup),
+            Ui.CompactSettingRow("Automatische Update-Prüfung","Optional GitHub-Releases suchen. Lädt oder installiert nie automatisch.",updates),Ui.Button("Update-Center",()=>Navigate("Updates"))),
             Ui.CompactCard(Ui.Text("Discord Rich Presence",18),
                 Ui.CompactSettingRow("Discord Rich Presence anzeigen","Teilt nur den Diktat-Status und den Modellnamen mit Discord. Niemals Transkripte, Wörter oder Ziel-Apps.",discord),
                 discordStatus),
             Ui.CompactCard(Ui.Text("Persönliche Extras",18),
-                Ui.CompactSettingRow("Geburtstag (optional)","Nur für ein kleines Überraschungs-Icon auf der schwebenden Pill. Wird nirgends sonst angezeigt.", birthdayRow),
+                birthdaySection,
                 Ui.CompactSettingRow("Saison-Deko (Vorschau)","Zum Testen der fünf saisonalen Pill-Icons. Automatisch folgt dem Datum.", seasonal),
                 Ui.Row(Ui.Button("Intro erneut starten",()=>{ c.Settings.Onboarded=false; welcomeStep=0; Navigate("Welcome"); }))));
     }
@@ -1358,7 +1366,7 @@ public sealed partial class MainWindow : ThemedWindow
         // Mini-card template per entry
         var cardBorder = new FrameworkElementFactory(typeof(Border));
         cardBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
-        cardBorder.SetValue(Border.PaddingProperty, new Thickness(14));
+        cardBorder.SetValue(Border.PaddingProperty, new Thickness(14,14,20,14));
         cardBorder.SetValue(Border.MarginProperty, new Thickness(0,0,0,8));
         cardBorder.SetResourceReference(Border.BackgroundProperty, "Card");
         cardBorder.SetResourceReference(Border.BorderBrushProperty, "Border");
@@ -1388,6 +1396,7 @@ public sealed partial class MainWindow : ThemedWindow
         groupText.SetValue(TextBlock.ForegroundProperty,new DynamicResourceExtension("TextSecondary"));
         list.GroupStyle.Add(new GroupStyle{HeaderTemplate=new DataTemplate{VisualTree=groupText}});
         list.BorderThickness = new Thickness(0);
+        list.Padding = new Thickness(6,6,10,6);
         list.Background = Brushes.Transparent;
         HistoryEntry? SelectedEntry()=>list.SelectedItem is HistoryDisplayRow row?row.Entry:null;
         void CopySelected(){if(SelectedEntry() is{} entry)c.Clipboard.SetText(entry.Text);}
