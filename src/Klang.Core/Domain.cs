@@ -214,13 +214,17 @@ public sealed class AppSettings
     /// <summary>True only after the pill was dragged in the new floating mode; older pixel values are ignored.</summary>
     public bool OverlayPositionCustom {get;set;}
     public List<string> CustomWords { get; set; } = ["Klang", "SilasNet"];
+    /// <summary>Names imported by the user from txt/csv/vcf. Kept entirely local.</summary>
+    public List<string> ImportedNames { get; set; } = [];
+    [System.Text.Json.Serialization.JsonIgnore]
+    public IEnumerable<string> PromptVocabulary => CustomWords.Concat(ImportedNames);
     /// <summary>Built-in Vibe Coding and tech vocabulary for post-processing and the Whisper prompt.</summary>
     public bool TechVocabulary { get; set; } = true;
     /// <summary>Curated German business and public-authority vocabulary (prompt and post-processing).</summary>
     public bool BusinessVocabulary { get; set; } = true;
     public List<VocabularyImport> VocabularyImports {get;set;}=[];
     [System.Text.Json.Serialization.JsonIgnore]
-    public IEnumerable<string> PreferredSpellings=>CustomWords.Except(VocabularyImports.SelectMany(x=>x.HintWords),StringComparer.OrdinalIgnoreCase);
+    public IEnumerable<string> PreferredSpellings=>CustomWords.Concat(ImportedNames).Except(VocabularyImports.SelectMany(x=>x.HintWords),StringComparer.OrdinalIgnoreCase);
     public List<Snippet> Snippets { get; set; } = [];
     /// <summary>Spoken triggers expanded after transcription. Disabled templates ship by default.</summary>
     public List<VoiceSnippet> VoiceSnippets { get; set; } = VoiceSnippet.Defaults();
@@ -262,6 +266,9 @@ public sealed class AppSettings
         VocabularyImports??=[];
         VocabularyImports=VocabularyImports.Where(x=>x is not null&&x.AddedWords is not null&&x.HintWords is not null&&!string.IsNullOrWhiteSpace(x.Id)&&!string.IsNullOrWhiteSpace(x.PackId)).ToList();
         if(PlainHotkey is null||PushToTalkHotkey is null||EditHotkey is null||CustomWords is null||VocabularyCorrections is null||Snippets is null||Profiles is null)throw new InvalidDataException("Settings contain missing values.");
+        ImportedNames ??= [];
+        ImportedNames = ImportedNames.Where(name => !string.IsNullOrWhiteSpace(name)).Select(name => name.Trim())
+            .Distinct(StringComparer.OrdinalIgnoreCase).ToList();
         VoiceSnippets ??= [];
         foreach (var snippet in VoiceSnippets)
         {

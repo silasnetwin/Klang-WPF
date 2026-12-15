@@ -1355,6 +1355,39 @@ public sealed partial class MainWindow : ThemedWindow
             RefreshVoiceSnippets();
         },true);
         var snippetNew=Ui.Button("Neu",()=>{editingSnippet=null;snippetTrigger.Clear();snippetReplacement.Clear();snippetCase.IsChecked=false;c.Inform("Formular geleert.");});
+        var importedInput=Ui.Input(); importedInput.Width=220;
+        var importedList=new StackPanel{Margin=new Thickness(0,4,0,8)};
+        void RefreshImportedNames()
+        {
+            importedList.Children.Clear();
+            if(c.Settings.ImportedNames.Count==0){importedList.Children.Add(Ui.Text("Noch keine importierten Namen.",12,true));return;}
+            foreach(var name in c.Settings.ImportedNames)
+            {
+                var label=Ui.Text(name,12); label.Margin=new Thickness(0,1,0,1);
+                importedList.Children.Add(label);
+            }
+        }
+        void AddImportedNames(IEnumerable<string> names)
+        {
+            var added=0;
+            foreach(var name in names)
+            {
+                if(c.Settings.ImportedNames.Contains(name,StringComparer.OrdinalIgnoreCase))continue;
+                c.Settings.ImportedNames.Add(name);added++;
+            }
+            if(added>0){c.SaveSettings();RefreshImportedNames();}
+            c.Inform(added==0?"Keine neuen Namen gefunden.":$"{added} Namen importiert.");
+        }
+        RefreshImportedNames();
+        var addImportedName=Ui.Button("Hinzufügen",()=>{AddImportedNames(ContactNameParser.ParseText(importedInput.Text));importedInput.Clear();});
+        var importNames=Ui.Button("Namen importieren (.txt, .csv, .vcf)",()=>
+        {
+            var dialog=new Microsoft.Win32.OpenFileDialog{Filter="Namenslisten|*.txt;*.csv;*.vcf",Multiselect=false};
+            if(dialog.ShowDialog()!=true)return;
+            try{AddImportedNames(ContactNameParser.ParseFile(dialog.FileName));}
+            catch(Exception error){c.Notify("Import fehlgeschlagen: "+error.Message);}
+        });
+        var clearImportedNames=Ui.Button("Importierte Namen löschen",()=>{c.Settings.ImportedNames.Clear();c.SaveSettings();RefreshImportedNames();c.Inform("Importierte Namen gelöscht.");});
         return Ui.Stack(
             Ui.CompactCard(Ui.Text("Namen, die sitzen müssen",22),
                 Ui.Text("Eine eigene Wortliste: Namen, Marken, Gaming-Begriffe oder Abkürzungen, jeweils eine Zeile. Whisper nutzt sie als Kontext, die lokale Nachbearbeitung als Ersatzregeln. Parakeet TDT ignoriert Word-Boosting; keine Genauigkeitsversprechen.",14,true),
@@ -1366,6 +1399,11 @@ public sealed partial class MainWindow : ThemedWindow
                     Ui.Button("Import…",()=>{var d=new Microsoft.Win32.OpenFileDialog{Filter="Text files|*.txt"};if(d.ShowDialog()==true)words.Text=string.Join(Environment.NewLine,VocabularyPacks.Merge(words.Text.Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries),File.ReadAllLines(d.FileName)));}),
                     Ui.Button("Export…",()=>{var d=new Microsoft.Win32.SaveFileDialog{Filter="Text files|*.txt",FileName="Klang-custom-words.txt"};if(d.ShowDialog()==true)File.WriteAllText(d.FileName,words.Text);}),
                     Ui.Button("Wörter speichern",()=>{c.Settings.CustomWords=words.Text.Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Distinct().ToList();c.Settings.VocabularyImports.Clear();c.SaveSettings();c.Inform("Custom words saved");},true))),
+            Ui.CompactCard(Ui.Text("Eigennamen & Kontakte",20),
+                Ui.Text("Optional und rein lokal: Namen aus txt/csv/vcf verbessern den Whisper-Kontext und die Großschreibung. Es werden nie automatisch Systemkontakte gelesen.",13,true),
+                importedList,
+                Ui.Row(importedInput,addImportedName),
+                Ui.Row(importNames,clearImportedNames)),
             Ui.CompactCard(Ui.Text("Wörterbuch & Ersatzregeln",20),
                 Ui.Text("Standardregeln sind fest eingebaut. Wähle eine Regel, um sie als eigene Regel zu ändern, oder lege unten eine neue an.",13,true),
                 mappings,
