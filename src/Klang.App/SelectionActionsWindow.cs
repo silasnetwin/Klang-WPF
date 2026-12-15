@@ -34,7 +34,7 @@ public sealed class SelectionActionsWindow : ThemedWindow
     private const string BulletsIcon = "M4.5,5 H17.5 M4.5,10 H17.5 M4.5,15 H17.5 M2,5 V5.1 M2,10 V10.1 M2,15 V15.1";
     private const string ChecklistIcon = "M2.5,4 H6.5 V8 H2.5 Z M9,6 H17.5 M2.5,12 H6.5 V16 H2.5 Z M9,14 H17.5 M3.4,6 L4.5,7 L5.8,5.3 M3.4,14 L4.5,15 L5.8,13.3";
 
-    private static readonly Color SurfaceColor = Color.FromRgb(0x18, 0x18, 0x1B);
+    private static readonly Color SurfaceColor = Color.FromRgb(0x1C, 0x1C, 0x1F);
     private static readonly Color LineColor = Color.FromRgb(0x2C, 0x2C, 0x30);
     private static readonly Color InputColor = Color.FromRgb(0x11, 0x11, 0x13);
     private static readonly Color HoverColor = Color.FromRgb(0x27, 0x27, 0x2B);
@@ -107,6 +107,7 @@ public sealed class SelectionActionsWindow : ThemedWindow
     private bool busy;
     private bool recording;
     private bool closing;
+    private bool delivering;
     private readonly bool detached;
 
     public SelectionActionsWindow(AppController controller, SelectedPassage selected, bool detached = false)
@@ -202,24 +203,29 @@ public sealed class SelectionActionsWindow : ThemedWindow
         body.Children.Add(translateButton);
         body.Children.Add(status);
 
-        var card = new Grid { Width = CardWidth, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
-        card.Children.Add(new Border
+        // Exactly one visible border: no second chrome layer and no square native frame.
+        var card = new Border
         {
+            Width = CardWidth,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Top,
             Background = SurfaceBrush,
             BorderBrush = LineBrush,
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(14),
+            Padding = new Thickness(16, 14, 16, 14),
+            Child = body,
+            SnapsToDevicePixels = true,
             Effect = new DropShadowEffect
             {
                 Color = Colors.Black,
-                BlurRadius = 28,
-                ShadowDepth = 3,
+                BlurRadius = 24,
+                ShadowDepth = 2,
                 Direction = 270,
-                Opacity = 0.45,
+                Opacity = 0.38,
                 RenderingBias = RenderingBias.Performance
             }
-        });
-        card.Children.Add(new Border { Padding = new Thickness(16, 14, 16, 14), Child = body });
+        };
 
         var host = new Grid { Margin = new Thickness(ShadowMargin) };
         host.Children.Add(card);
@@ -227,6 +233,9 @@ public sealed class SelectionActionsWindow : ThemedWindow
 
         Loaded += (_, _) => { UpdateLayout(); Position(); describe.Focus(); };
         PreviewKeyDown += OnPreviewKeyDown;
+        // Click outside (or any focus loss) closes immediately. A running voice capture is the
+        // only exception: the user is still holding/using the microphone button.
+        Deactivated += (_, _) => { if (!recording && !delivering) Close(); };
         Closed += OnClosed;
     }
 
@@ -420,8 +429,8 @@ public sealed class SelectionActionsWindow : ThemedWindow
                 Margin = new Thickness(8, 0, 0, 0),
                 TextWrapping = TextWrapping.NoWrap
             });
-            var tile = HudButton(content, quick.Label, new CornerRadius(8), new Thickness(8, 0, 8, 0), 32);
-            tile.Margin = new Thickness(index % 2 == 0 ? 0 : 4, 0, index % 2 == 0 ? 4 : 0, index < 6 ? 4 : 0);
+            var tile = HudButton(content, quick.Label, new CornerRadius(8), new Thickness(10, 0, 10, 0), 32, HorizontalAlignment.Left);
+            tile.Margin = new Thickness(4, 0, 4, index < 6 ? 4 : 0);
             tile.Click += (_, _) => _ = ApplyAsync(action, "", "");
             Grid.SetRow(tile, index / 2);
             Grid.SetColumn(tile, index % 2);
@@ -591,13 +600,26 @@ public sealed class SelectionActionsWindow : ThemedWindow
         SetStatus(null);
         try
         {
+            var result = await controller.TransformDetachedTextAsync(selected.Text, action, instruction, language, source.Token);
             if (detached)
             {
-                var result = await controller.TransformDetachedTextAsync(selected.Text, action, instruction, language, source.Token);
                 controller.Clipboard.SetText(result);
                 controller.Inform("Bearbeiteter Text kopiert");
+                Close();
+                return;
             }
-            else await controller.TransformSelectionAsync(selected, action, instruction, language, source.Token);
+            // Hide first so the original target can take focus before the paste.
+            delivering = true;
+            Hide();
+            try { await controller.DeliverSelectionResultAsync(selected, result, source.Token); }
+            catch (Exception deliveryError) when (deliveryError is not OperationCanceledException)
+            {
+                // A protected or read-only field cannot accept synthetic input; keep the text usable.
+                controller.Clipboard.SetText(result);
+                controller.Notify("In Zwischenablage kopiert (Strg+V zum Einfügen)");
+                System.Diagnostics.Debug.WriteLine(deliveryError);
+            }
+            finally { delivering = false; }
             Close();
         }
         catch (OperationCanceledException)
@@ -606,13 +628,29 @@ public sealed class SelectionActionsWindow : ThemedWindow
         }
         catch (Exception error)
         {
-            if (!closing) SetStatus(error.Message, StatusKind.Error);
+            if (!closing)
+            {
+                status.ToolTip = error.Message;
+                SetStatus(GermanStatus(error.Message), StatusKind.Error);
+            }
         }
         finally
         {
             SetBusy(false);
             EndOperation(source);
         }
+    }
+    /// <summary>User-facing German text; the technical detail stays in the tooltip and debug log.</summary>
+    private static string GermanStatus(string message)
+    {
+        if (message.Contains("could not confirm", StringComparison.OrdinalIgnoreCase) || message.Contains("accepted the text", StringComparison.OrdinalIgnoreCase))
+            return "In Zwischenablage kopiert (Strg+V zum Einfügen)";
+        if (message.Contains("Select editable text", StringComparison.OrdinalIgnoreCase)) return "Markiere zuerst editierbaren Text.";
+        if (message.Contains("target changed", StringComparison.OrdinalIgnoreCase)) return "Das Ziel-Fenster hat sich geändert. Markiere den Text erneut.";
+        if (message.Contains("No speech model", StringComparison.OrdinalIgnoreCase)) return "Kein Sprachmodell installiert.";
+        if (message.Contains("writing model", StringComparison.OrdinalIgnoreCase)) return "Das Schreibmodell ist nicht verfügbar.";
+        if (message.Contains("shorter passage", StringComparison.OrdinalIgnoreCase)) return "Der markierte Text ist zu lang. Markiere einen kürzeren Abschnitt.";
+        return "Aktion fehlgeschlagen. Bitte versuche es erneut.";
     }
 
     private async Task ToggleRecordingAsync()

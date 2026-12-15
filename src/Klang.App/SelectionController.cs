@@ -72,6 +72,25 @@ public sealed partial class AppController
         return await ComputeTextTransformAsync(text, action, instruction, language, cancellation);
     }
 
+    /// <summary>Writes an already computed result back to the captured selection.</summary>
+    public async Task DeliverSelectionResultAsync(SelectedPassage selected, string result, CancellationToken cancellation)
+    {
+        TextInsertionService.ValidateSelection(selected);
+        await RunExclusiveAsync(async token =>
+        {
+            using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, cancellation);
+            linked.Token.ThrowIfCancellationRequested();
+            TextInsertionService.ValidateSelectionTarget(selected);
+            LastOriginal = selected.Text;
+            LastText = result;
+            target = selected.Target;
+            Machine.Move(OperationState.Inserting);
+            await insertion.ReplaceSelectionAsync(selected, result, Settings.Clipboard == ClipboardMode.Replace ? ClipboardMode.Replace : ClipboardMode.Preserve, linked.Token, WriteDeliveryDiagnostic);
+        });
+        Changed(nameof(CanUndo));
+        overlay?.ShowNotice("Updated", false);
+    }
+
     /// <summary>Opens the floating editor for a stored transcript (history card).</summary>
     public void OpenTextEditor(string text)
     {
@@ -91,6 +110,8 @@ public sealed partial class AppController
             "grammar" => OutputPipeline.Prepare(text, Settings),
             "bullets" => ListFormatter.Bullets(text),
             "tasks" => ListFormatter.Tasks(text),
+            // Only shorten deterministically when there is something safe to remove.
+            "shorten" => ShortenDeterministically(text),
             _ => null
         };
         if (instant is not null) return instant;
@@ -106,6 +127,12 @@ public sealed partial class AppController
             : action?.Instruction ?? instruction;
         MarkModelUse();
         return await EnhanceAsync(text, command + " Return only the revised text.", token);
+    }
+
+    private static string? ShortenDeterministically(string text)
+    {
+        var shortened = SpeechCleanup.RemoveUnambiguousFillers(text).Trim();
+        return shortened.Length > 0 && !string.Equals(shortened, text.Trim(), StringComparison.Ordinal) ? shortened : null;
     }
 
     public async Task<string> RecordInstructionAsync(CancellationToken cancellation)
