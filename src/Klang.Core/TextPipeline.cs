@@ -300,6 +300,7 @@ public static class OutputPipeline
         text = TextProcessing.Clean(text);
         if (settings.CorrectObviousMistakes)
         {
+            text = SpeechCleanup.ApplyCommonGermanFixes(text);
             text = KlangDictionary.ApplyDefaults(CorrectExplicitSelfCorrections(text));
             if (settings.TechVocabulary) text = TechVocabulary.Apply(text);
             text = ApplyVocabulary(text, settings.VocabularyCorrections);

@@ -71,6 +71,8 @@ public static class SpeechCleanup
             (@"\bDiggr\b", "Digger"),
             (@"\bDekker\b", "Digger"),
             (@"\bDicker\b(?=[\s,.!?:;]|$)", "Digger"),
+            // Typical German Whisper mishearing. The pronoun capture keeps the spoken capitalization.
+            (@"\b(ich|wir|sie)\s+hicke(n)?\b", "$1 schicke$2"),
         ];
         try
         {

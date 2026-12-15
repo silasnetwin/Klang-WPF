@@ -15,7 +15,7 @@ public sealed class SmartEnhancementTests
     public void EmailLayoutUsesBlankLinesAroundBodyAndSignOff()
     {
         const string polished = "Liebe Frau Buchner, vielen Dank für das Angebot, das wir gerne annehmen. Mit freundlichen Grüßen Kevin Chromik";
-        const string expected = "Liebe Frau Buchner,\n\nVielen Dank für das Angebot, das wir gerne annehmen.\n\nMit freundlichen Grüßen\nKevin Chromik";
+        const string expected = "Liebe Frau Buchner,\n\nvielen Dank für das Angebot, das wir gerne annehmen.\n\nMit freundlichen Grüßen\nKevin Chromik";
         var formatted = OutputPipeline.Prepare(polished, Settings, surface: WritingSurface.Email);
         Assert.Equal(expected, formatted);
         // Re-running the layout must not add more blank lines.
@@ -30,6 +30,16 @@ public sealed class SmartEnhancementTests
             Settings, surface: WritingSurface.Email);
         Assert.StartsWith("Liebe Frau Buchner,\n\n", text);
         Assert.Contains("\n\nMit freundlichen Grüßen\nKevin Chromik", text);
+    }
+
+    [Fact]
+    public void RealWorldEmailDictationDetails()
+    {
+        const string dictated = "Liebe Frau Buchner,\n\nvielen Dank für die schnelle Hilfe. Das Projekt ist jetzt über GitHub zu. Mit freundlichen Grüßen, Silas.";
+        const string expectedEmail = "Liebe Frau Buchner,\n\nvielen Dank für die schnelle Hilfe. Das Projekt ist jetzt über GitHub zu.\n\nMit freundlichen Grüßen\nSilas";
+        Assert.Equal(expectedEmail, MessageFormatting.Format(dictated, WritingSurface.Email));
+        Assert.Equal("Ich schicke dir die Datei.", OutputPipeline.Prepare("Ich hicke dir die Datei.", Settings));
+        Assert.Contains("hacke", OutputPipeline.Prepare("Ich hacke Holz.", Settings), StringComparison.Ordinal);
     }
 
     [Fact]

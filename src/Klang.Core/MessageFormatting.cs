@@ -5,8 +5,11 @@ namespace Klang.Core;
 
 /// <summary>
 /// Deterministic layout pass for dictated e-mails and chat messages: greeting on its own line,
-/// blank lines around the body, sign-off and name on separate lines. Lexical polish (German noun
-/// casing, translation) stays with the local writing model.
+/// blank lines around the body, and the sign-off (German or English, with or without a comma or
+/// dash before the name) as its own block with the name on a separate line. In e-mails the first
+/// body word after a detected greeting is lowercased when it is a common non-noun starter such as
+/// "vielen" or "danke". Lexical polish (German noun casing, translation) stays with the local
+/// writing model.
 /// </summary>
 public static class MessageFormatting
 {
@@ -14,7 +17,7 @@ public static class MessageFormatting
     private static readonly Regex Whitespace = new(@"\s+", RegexOptions.CultureInvariant, Timeout);
     private static readonly Regex GreetingStart = new(@"^(?<head>liebe[rn]?|sehr\s+geehrte[rn]?|hallo|hi|hey|servus|guten\s+(?:tag|morgen))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
     private static readonly Regex FormalGreeting = new(@"^(?:liebe[rn]?|sehr\s+geehrte[rn]?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
-    private static readonly Regex SignOff = new(@"(?<sign>mit\s+freundlichen\s+gr(?:ü|ue)(?:ß|ss)en|freundliche\s+gr(?:ü|ue)(?:ß|ss)e|viele\s+gr(?:ü|ue)(?:ß|ss)e|beste\s+gr(?:ü|ue)(?:ß|ss)e|herzliche\s+gr(?:ü|ue)(?:ß|ss)e|liebe\s+gr(?:ü|ue)(?:ß|ss)e|vg|mfg)\s*(?<name>(?:[\p{L}][\p{L}\.\-']*\s*){0,4})[.!]?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
+    private static readonly Regex SignOff = new(@"(?<sign>mit\s+freundlichen\s+gr(?:ü|ue)(?:ß|ss)en|freundliche\s+gr(?:ü|ue)(?:ß|ss)e|viele\s+gr(?:ü|ue)(?:ß|ss)e|beste\s+gr(?:ü|ue)(?:ß|ss)e|herzliche\s+gr(?:ü|ue)(?:ß|ss)e|liebe\s+gr(?:ü|ue)(?:ß|ss)e|kind\s+regards|best\s+regards|warm\s+regards|regards|vg|mfg)\s*[,\-–]?\s*(?<name>(?:[\p{L}][\p{L}\.\-']*\s*){0,4})[.!]?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
     private static readonly Regex SentenceStart = new(@"(^|[.!?]\s+)([\p{Ll}])", RegexOptions.CultureInvariant, Timeout);
     private static readonly Regex DayPart = new(@"\b(heute|morgen|gestern|vorgestern|übermorgen)\s+(vormittag|mittag|nachmittag|abend|nacht)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
     private static readonly HashSet<string> GreetingStop = new(StringComparer.OrdinalIgnoreCase)
@@ -31,6 +34,13 @@ public static class MessageFormatting
     {
         "ich","wir","du","ihr","er","sie","es","das","die","der","den","dem","mein","meine","dein","unser",
         "kann","kannst","möchte","wollte","habe","hab","bin","sende","schicke","danke","vielen","bitte"
+    };
+    // Conservative list: only these common non-noun starters are lowercased after a greeting.
+    // Courtesy pronouns ("Sie", "Ihnen", "Ihr", "Ihre") and anything noun-like stay untouched.
+    private static readonly HashSet<string> LowercaseAfterGreeting = new(StringComparer.OrdinalIgnoreCase)
+    {
+        "vielen","danke","wir","ich","hiermit","anbei","hoffentlich","gerne","gern","könnte","könnten",
+        "würde","würden","bitte","mein","meine","unser","unsere","für","über","bezüglich","wegen","herzlichen"
     };
 
     public static string Format(string text, WritingSurface surface = WritingSurface.Neutral)
@@ -67,6 +77,7 @@ public static class MessageFormatting
 
             var email = surface == WritingSurface.Email || (greeting is not null && FormalGreeting.IsMatch(greeting)) || signOff is not null;
             var body = email ? Sentence(rest) : Chat(rest);
+            if (email && greeting is not null) body = LowercaseGreetingStart(body);
             var greetingText = greeting is null ? "" : TitleCase(greeting);
             var signText = signOff is null ? "" : SignOffText(signOff);
             var nameText = string.IsNullOrWhiteSpace(signName) ? "" : TitleCase(signName);
@@ -107,6 +118,18 @@ public static class MessageFormatting
         return Finish(value);
     }
 
+    /// <summary>
+    /// Lowercases the very first word after a greeting only when it is a known non-noun starter.
+    /// Runs after sentence capitalisation, so later sentences keep their capitals.
+    /// </summary>
+    private static string LowercaseGreetingStart(string value)
+    {
+        var length = 0;
+        while (length < value.Length && char.IsLetter(value[length])) length++;
+        if (length == 0 || !LowercaseAfterGreeting.Contains(value[..length])) return value;
+        return value[..length].ToLowerInvariant() + value[length..];
+    }
+
     private static string CapitalizeSentences(string value) =>
         SentenceStart.Replace(value, match => match.Groups[1].Value + char.ToUpperInvariant(match.Groups[2].Value[0]));
 
@@ -140,6 +163,10 @@ public static class MessageFormatting
         if (lower.StartsWith("herzliche")) return "Herzliche Grüße";
         if (lower.StartsWith("liebe")) return "Liebe Grüße";
         if (lower.StartsWith("freundliche")) return "Freundliche Grüße";
+        if (lower.StartsWith("kind")) return "Kind regards";
+        if (lower.StartsWith("best")) return "Best regards";
+        if (lower.StartsWith("warm")) return "Warm regards";
+        if (lower.StartsWith("regards")) return "Regards";
         return TitleCase(value);
     }
 
