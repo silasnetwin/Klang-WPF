@@ -316,6 +316,8 @@ public interface ITranscriptionEngine : IDisposable
 public interface IEnhancementEngine : IDisposable
 {
     Task<string> EnhanceAsync(string text, string instruction, string modelPath, bool keepLoaded, CancellationToken cancellationToken);
+    /// <summary>Loads the writing model ahead of the first request.</summary>
+    Task WarmAsync(string modelPath, CancellationToken cancellationToken) => Task.CompletedTask;
     /// <summary>Releases a loaded writing model without disposing the engine.</summary>
     Task UnloadAsync(CancellationToken cancellationToken);
 }

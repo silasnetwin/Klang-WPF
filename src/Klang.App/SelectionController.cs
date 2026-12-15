@@ -28,6 +28,10 @@ public sealed partial class AppController
 
     private void ShowSelection(SelectedPassage selection)
     {
+        // Keep the writing model loaded while the popover is open; the first edit should not
+        // pay a cold start, and the configured auto-unload resumes after it closes.
+        MarkModelUse();
+        WarmEnhancement();
         selectionWindow = new SelectionActionsWindow(this, selection);
         selectionWindow.Closed += (_, _) => selectionWindow = null;
         selectionWindow.Show();
@@ -42,11 +46,23 @@ public sealed partial class AppController
     public async Task<string> TransformSelectionAsync(SelectedPassage selected, RewriteAction? action, string instruction, string language, CancellationToken cancellation)
     {
         TextInsertionService.ValidateSelection(selected);
+        MarkModelUse();
         var result = "";
         await RunExclusiveAsync(async token =>
         {
             using var linked = CancellationTokenSource.CreateLinkedTokenSource(token, cancellation);
-            if (action?.Id is "lowercase" or "uppercase")
+            // Deterministic actions never wait for a model: the German dictionary pipeline and
+            // list formatting finish in well under a millisecond.
+            var instant = action?.Id switch
+            {
+                "grammar" => OutputPipeline.Prepare(selected.Text, Settings),
+                "bullets" => ListFormatter.Bullets(selected.Text),
+                "tasks" => ListFormatter.Tasks(selected.Text),
+                _ => null
+            };
+            if (instant is not null)
+                result = instant;
+            else if (action?.Id is "lowercase" or "uppercase")
                 result = OutputPipeline.Format(selected.Text, action.Id == "lowercase" ? OutputCasing.Lowercase : OutputCasing.Uppercase);
             else if (action?.Id == "translate")
                 result = await TranslateAsync(selected.Text, language, linked.Token);
@@ -60,7 +76,8 @@ public sealed partial class AppController
                     var command = action?.Id == "prompt" || request.Action == SpokenAction.ChatGptPrompt
                         ? OutputPipeline.EditingInstruction(Settings, "", new(selected.Text, SpokenAction.ChatGptPrompt))
                         : action?.Instruction ?? instruction;
-                    result = await EnhanceAsync(selected.Text, command + " Preserve facts, names, numbers, negations and scope. Return only revised text.", linked.Token);
+                    MarkModelUse();
+                    result = await EnhanceAsync(selected.Text, command + " Return only the revised text.", linked.Token);
                 }
             }
             linked.Token.ThrowIfCancellationRequested();

@@ -474,9 +474,25 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             &&Application.Current?.Dispatcher is { } dispatcher)
             _=dispatcher.BeginInvoke(new Action(()=>_=ReleaseModelsAsync()),DispatcherPriority.Background);
     }
+    /// <summary>Postpones the idle unload while the selection popover is being used.</summary>
+    public void MarkModelUse() => lastModelUse=DateTime.UtcNow;
+    /// <summary>Loads the writing model in the background so the first edit does not pay the cold start.</summary>
+    public void WarmEnhancement() => _=WarmEnhancementAsync();
+    private async Task WarmEnhancementAsync()
+    {
+        try
+        {
+            var model = Models.Catalog.FirstOrDefault(m => m.Engine == "llama.cpp" && Models.IsInstalled(m));
+            if (model is null) return;
+            await Models.EnsureVerifiedAsync(model, CancellationToken.None);
+            await Enhancement.WarmAsync(Models.PathFor(model), CancellationToken.None);
+        }
+        catch (Exception error) { SafeLog.Write("EnhancementWarm", error); }
+    }
     private void ModelUnloadTick()
     {
         if(Busy||starting||Machine.State!=OperationState.Idle){lastModelUse=DateTime.UtcNow;return;}
+        if(selectionWindow?.IsVisible==true){lastModelUse=DateTime.UtcNow;return;}
         var delay=Settings.ModelUnloadDelay;
         if(delay is null)return;
         if(DateTime.UtcNow-lastModelUse<delay)return;
@@ -694,13 +710,17 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         string? normalized = null;
         try
         {
-            trimmed = Path.Combine(Path.GetDirectoryName(wave)!,Path.GetFileNameWithoutExtension(wave)+".trim.wav");
-            if(AudioFiles.TrimSilence(wave,trimmed,token))prepared=trimmed;
-            else trimmed=null;
-            // Quiet or mumbled speech gets a gentle gain lift; normal audio stays untouched.
-            normalized = Path.Combine(Path.GetDirectoryName(wave)!,Path.GetFileNameWithoutExtension(wave)+".norm.wav");
-            if(AudioFiles.Normalize(prepared,normalized,token))prepared=normalized;
-            else normalized=null;
+            // File trimming and normalization are CPU-bound; never block the interface thread.
+            await Task.Run(() =>
+            {
+                trimmed = Path.Combine(Path.GetDirectoryName(wave)!,Path.GetFileNameWithoutExtension(wave)+".trim.wav");
+                if(AudioFiles.TrimSilence(wave,trimmed,token))prepared=trimmed;
+                else trimmed=null;
+                // Quiet or mumbled speech gets a gentle gain lift; normal audio stays untouched.
+                normalized = Path.Combine(Path.GetDirectoryName(wave)!,Path.GetFileNameWithoutExtension(wave)+".norm.wav");
+                if(AudioFiles.Normalize(prepared,normalized,token))prepared=normalized;
+                else normalized=null;
+            },token);
         }
         catch(OperationCanceledException){throw;}
         catch(Exception error){SafeLog.Write("AudioPrepare",error);}

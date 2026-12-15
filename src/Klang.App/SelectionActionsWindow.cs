@@ -1,98 +1,786 @@
+using System.Text.RegularExpressions;
+using System.Windows.Automation;
+using System.Windows.Data;
 using System.Windows.Input;
-using System.Windows.Interop;
+using System.Windows.Media.Animation;
+using System.Windows.Media.Effects;
 using Klang.WindowsIntegration;
+using Ellipse = System.Windows.Shapes.Ellipse;
+using Path = System.Windows.Shapes.Path;
 
 namespace Klang.App;
 
+/// <summary>
+/// The dark floating editor that appears next to a text selection: eight quick rewrites,
+/// a free-form or spoken instruction and a one-click translation. Every change is applied
+/// through <see cref="AppController.TransformSelectionAsync"/> so undo and validation stay
+/// in the controller. The selected text is never logged here.
+/// </summary>
 public sealed class SelectionActionsWindow : ThemedWindow
 {
+    // The visible popover is 420 DIP wide. The window adds transparent room for the shadow.
+    private const double CardWidth = 420;
+    private const double ShadowMargin = 18;
+    private const double ShimmerWidth = 140;
+    private const double ShimmerTravel = CardWidth - 34;
+
+    private const string IBeamIcon = "M6,3 H14 M10,3 V17 M6,17 H14";
+    private const string SparklesIcon = "M10,2.5 L11.7,8.3 L17.5,10 L11.7,11.7 L10,17.5 L8.3,11.7 L2.5,10 L8.3,8.3 Z M4,2.5 L4.5,4 L6,4.5 L4.5,5 L4,6.5 L3.5,5 L2,4.5 L3.5,4 Z";
+    private const string SpellcheckIcon = "M2.5,17 L7.5,3.5 L12.5,17 M4.7,12.5 H10.3 M14,14.5 L16,16.5 L19.5,10.5";
+    private const string CompressIcon = "M2.5,10 H8.5 M6,6.5 L9.5,10 L6,13.5 M17.5,10 H11.5 M14,6.5 L10.5,10 L14,13.5";
+    private const string ExpandIcon = "M9,10 H2.5 M5,6.5 L1.5,10 L5,13.5 M11,10 H17.5 M15,6.5 L18.5,10 L15,13.5";
+    private const string BriefcaseIcon = "M2.5,7 H17.5 V16.5 H2.5 Z M7,7 V4.5 H13 V7 M2.5,11 H17.5";
+    private const string SmileIcon = "M10,17.5 A7.5,7.5 0 1 1 10,2.5 A7.5,7.5 0 1 1 10,17.5 Z M7.2,8 V8.2 M12.8,8 V8.2 M6.8,11.5 Q10,14.8 13.2,11.5";
+    private const string BulletsIcon = "M4.5,5 H17.5 M4.5,10 H17.5 M4.5,15 H17.5 M2,5 V5.1 M2,10 V10.1 M2,15 V15.1";
+    private const string ChecklistIcon = "M2.5,4 H6.5 V8 H2.5 Z M9,6 H17.5 M2.5,12 H6.5 V16 H2.5 Z M9,14 H17.5 M3.4,6 L4.5,7 L5.8,5.3 M3.4,14 L4.5,15 L5.8,13.3";
+
+    private static readonly Color SurfaceColor = Color.FromRgb(0x18, 0x18, 0x1B);
+    private static readonly Color LineColor = Color.FromRgb(0x2C, 0x2C, 0x30);
+    private static readonly Color InputColor = Color.FromRgb(0x11, 0x11, 0x13);
+    private static readonly Color HoverColor = Color.FromRgb(0x27, 0x27, 0x2B);
+    private static readonly Color PrimaryColor = Color.FromRgb(0xFA, 0xFA, 0xFA);
+    private static readonly Color MutedColor = Color.FromRgb(0xA1, 0xA1, 0xAA);
+    private static readonly Color AccentColor = Color.FromRgb(0x7D, 0xD3, 0xFC);
+    private static readonly Color ErrorColor = Color.FromRgb(0xF8, 0x71, 0x71);
+    private static readonly Color RecordColor = Color.FromRgb(0xEF, 0x44, 0x44);
+
+    private static readonly SolidColorBrush SurfaceBrush = Frozen(SurfaceColor);
+    private static readonly SolidColorBrush LineBrush = Frozen(LineColor);
+    private static readonly SolidColorBrush InputBrush = Frozen(InputColor);
+    private static readonly SolidColorBrush HoverBrush = Frozen(HoverColor);
+    private static readonly SolidColorBrush PrimaryBrush = Frozen(PrimaryColor);
+    private static readonly SolidColorBrush MutedBrush = Frozen(MutedColor);
+    private static readonly SolidColorBrush AccentBrush = Frozen(AccentColor);
+    private static readonly SolidColorBrush ErrorBrush = Frozen(ErrorColor);
+    private static readonly SolidColorBrush RecordBrush = Frozen(RecordColor);
+
+    private static readonly (string Id, string Label, string Icon)[] QuickActions =
+    [
+        ("improve", "Text verbessern", SparklesIcon),
+        ("grammar", "Rechtschreibung", SpellcheckIcon),
+        ("shorten", "Kürzen", CompressIcon),
+        ("expand", "Erweitern", ExpandIcon),
+        ("professional", "Professioneller", BriefcaseIcon),
+        ("casual", "Lockerer", SmileIcon),
+        ("bullets", "Aufzählung", BulletsIcon),
+        ("tasks", "Aufgabenliste", ChecklistIcon)
+    ];
+
+    private static readonly HashSet<string> EnglishWords = new(StringComparer.Ordinal)
+    {
+        "the", "and", "you", "please", "with", "this", "that", "is", "are", "was", "were", "to", "of", "for", "it",
+        "we", "on", "in", "be", "can", "could", "would", "should", "will", "have", "has", "had", "not", "do", "does",
+        "from", "at", "as", "by", "or", "but", "what", "when", "where", "how", "why", "there", "here", "they", "he",
+        "she", "my", "your", "our", "their", "thanks", "thank", "hello", "hi", "just", "about", "if", "so", "all",
+        "one", "two", "get", "got", "make", "need", "want", "know", "think", "see", "use", "using", "into", "out",
+        "up", "down", "no", "yes", "than", "then", "them", "these", "those", "been", "being", "more", "most", "very"
+    };
+
+    private static readonly HashSet<string> GermanWords = new(StringComparer.Ordinal)
+    {
+        "der", "die", "das", "und", "bitte", "mit", "ist", "sind", "war", "waren", "nicht", "ein", "eine", "einen",
+        "einem", "einer", "ich", "du", "wir", "sie", "ihr", "zu", "von", "für", "auf", "den", "dem", "des", "auch",
+        "noch", "schon", "werden", "wird", "kann", "könnte", "sollte", "muss", "dass", "oder", "aber", "wenn", "wie",
+        "was", "wo", "warum", "hier", "dort", "mein", "meine", "dein", "seine", "ihre", "sehr", "danke", "hallo",
+        "ja", "nein", "haben", "hat", "hatte", "bin", "bist", "sich", "im", "am", "um", "aus", "bei", "nach",
+        "über", "unter", "vor", "jetzt", "mal", "doch", "nur", "mehr", "dieser", "diese", "dieses", "zum", "zur"
+    };
+
+    private static readonly Regex WordPattern = new(@"\p{L}+", RegexOptions.CultureInvariant);
+
     private readonly AppController controller;
     private readonly SelectedPassage selected;
-    private readonly CancellationTokenSource cancellation = new();
-    private readonly TextBox describe = Ui.Input();
-    private readonly TextBlock status = Ui.Text("Choose an action, describe a change, or press the dictation shortcut to say it.", 12, true);
-    private readonly Button apply;
-    private readonly Button voice;
-    private readonly ComboBox language;
-    private RewriteAction? selectedAction;
+    private readonly CancellationTokenSource lifetime = new();
+    private readonly TextBox describe;
+    private readonly TextBlock placeholder;
+    private readonly TextBlock status;
+    private readonly Border fieldBorder;
+    private readonly Button micButton;
+    private readonly Button translateButton;
+    private readonly Grid progress;
+    private readonly TranslateTransform shimmer = new(-ShimmerWidth, 0);
+    private readonly Ellipse recordDot;
+    private readonly ScaleTransform recordPulse = new(1, 1);
+    private readonly List<Button> tiles = [];
+    private readonly List<RewriteAction> tileActions = [];
+    private CancellationTokenSource? operation;
+    private bool busy;
     private bool recording;
+    private bool closing;
 
     public SelectionActionsWindow(AppController controller, SelectedPassage selected)
     {
-        this.controller = controller; this.selected = selected;
-        Title = "Klang · Edit selection"; Width = 540; Height = 530; MinWidth = 480; MinHeight = 420;
-        WindowStyle = WindowStyle.ToolWindow; ResizeMode = ResizeMode.CanResizeWithGrip; ShowInTaskbar = false; Topmost = true; WindowStartupLocation = WindowStartupLocation.Manual;
-        var preview = Ui.Input(selected.Text, true); preview.IsReadOnly = true; preview.MinHeight = 66; preview.MaxHeight = 94;
-        describe.ToolTip = "Describe a change…";
-        describe.TextChanged += (_, _) => { if (!recording && !string.IsNullOrWhiteSpace(describe.Text)) selectedAction = null; };
-        describe.KeyDown += (_, e) => { if (e.Key == Key.Enter) { e.Handled = true; _ = ApplyAsync(); } };
-        var actions = new WrapPanel { Margin = new Thickness(0, 0, 0, 8) };
-        foreach (var id in new[] { "improve", "grammar", "shorten", "expand", "professional", "casual", "friendly", "direct", "simple", "bullets", "tasks", "prompt" })
+        this.controller = controller;
+        this.selected = selected;
+
+        Title = "Klang · Text bearbeiten";
+        Width = CardWidth + ShadowMargin * 2;
+        SizeToContent = SizeToContent.Height;
+        WindowStyle = WindowStyle.None;
+        ResizeMode = ResizeMode.NoResize;
+        AllowsTransparency = true;
+        Background = Brushes.Transparent;
+        Topmost = true;
+        ShowInTaskbar = false;
+        ShowActivated = true;
+        WindowStartupLocation = WindowStartupLocation.Manual;
+        FontSize = 13;
+
+        describe = new TextBox
         {
-            var action = RewriteActions.All.First(x => x.Id == id);
-            var button = Ui.Button(action.Label, () => { selectedAction = action; describe.Clear(); status.Text = action.Label + " selected. Press Enter to apply."; });
-            button.MinHeight = 30; button.Padding = new Thickness(10, 5, 10, 5); actions.Children.Add(button);
-        }
-        actions.Children.Add(Ui.Button("lowercase", () => { selectedAction = new("lowercase", "lowercase", ""); _ = ApplyAsync(); }));
-        actions.Children.Add(Ui.Button("UPPERCASE", () => { selectedAction = new("uppercase", "UPPERCASE", ""); _ = ApplyAsync(); }));
-        language = Ui.Choice(new[] { "English", "German", "French", "Spanish", "Italian", "Portuguese", "Chinese", "Japanese", "Korean", "Arabic", "Hindi", "Russian", "Turkish", "Polish", "Dutch" }, "English", _ => { });
-        var translate = Ui.Button("Translate", () => { selectedAction = RewriteActions.All.First(x => x.Id == "translate"); _ = ApplyAsync(); });
-        voice = Ui.Button("Speak change", ToggleVoice);
-        apply = Ui.Button("Apply", () => _ = ApplyAsync(), true); apply.IsDefault = true;
-        var cancel = Ui.Button("Cancel", Close); cancel.IsCancel = true;
-        var intro=Ui.Hero(Ui.Text("Edit selection",24),Ui.Text("Make a precise local change, then review it where you wrote it.",12,true));intro.Padding=new Thickness(18,15,18,10);
-        var body=Ui.Stack(intro,Ui.Text("Original text",12,true),preview,Ui.Text("Describe a change",12,true),describe,Ui.Text("Or choose a quick action",12,true),actions,Ui.Row(language,translate),Ui.Row(voice,apply,cancel),status);
-        Content = new ScrollViewer { VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Content=new Border { Padding = new Thickness(22,20,22,14), Child=body } };
-        Loaded += (_, _) => { Position(); describe.Focus(); };
-        PreviewKeyDown += (_, e) =>
-        {
-            if (e.Key == Key.Escape) { cancellation.Cancel(); Close(); e.Handled = true; return; }
-            if (e.Key is Key.Up or Key.Down)
-            {
-                var controls=actions.Children.OfType<Button>().Where(x=>x.IsEnabled).ToList();
-                if(controls.Count==0)return;
-                var current=controls.FindIndex(x=>x.IsKeyboardFocused);
-                var next=(current+(e.Key==Key.Down?1:-1)+controls.Count)%controls.Count;
-                controls[next].Focus(); e.Handled=true;
-            }
+            Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0),
+            Foreground = PrimaryBrush,
+            CaretBrush = AccentBrush,
+            SelectionBrush = AccentBrush,
+            SelectionTextBrush = SurfaceBrush,
+            FontSize = 13,
+            Margin = new Thickness(0),
+            Padding = new Thickness(0, 11, 8, 0),
+            VerticalContentAlignment = VerticalAlignment.Center,
+            AcceptsReturn = false,
+            TextWrapping = TextWrapping.NoWrap,
+            MaxLength = 4000,
+            FocusVisualStyle = null
         };
-        Closed += (_, _) => { cancellation.Cancel(); if (recording) controller.StopInstruction(); cancellation.Dispose(); };
+        AutomationProperties.SetName(describe, "Änderung beschreiben");
+
+        placeholder = new TextBlock
+        {
+            Text = "Änderung beschreiben oder einsprechen…",
+            Foreground = MutedBrush,
+            FontSize = 13,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(0, 0, 8, 0),
+            IsHitTestVisible = false,
+            TextWrapping = TextWrapping.NoWrap,
+            TextTrimming = TextTrimming.CharacterEllipsis
+        };
+
+        recordDot = new Ellipse
+        {
+            Width = 7,
+            Height = 7,
+            Fill = RecordBrush,
+            Stroke = SurfaceBrush,
+            StrokeThickness = 1.5,
+            HorizontalAlignment = HorizontalAlignment.Right,
+            VerticalAlignment = VerticalAlignment.Top,
+            Margin = new Thickness(0, 2, 2, 0),
+            Visibility = Visibility.Collapsed,
+            RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
+            RenderTransform = recordPulse
+        };
+
+        micButton = CreateMicButton();
+        fieldBorder = CreateFieldBorder();
+
+        describe.TextChanged += (_, _) => placeholder.Visibility = describe.Text.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        describe.GotKeyboardFocus += (_, _) => { if (!recording) fieldBorder.BorderBrush = AccentBrush; };
+        describe.LostKeyboardFocus += (_, _) => fieldBorder.BorderBrush = recording ? RecordBrush : LineBrush;
+
+        status = new TextBlock
+        {
+            FontSize = 11.5,
+            Margin = new Thickness(0, 6, 0, 0),
+            TextWrapping = TextWrapping.Wrap,
+            Foreground = MutedBrush,
+            Visibility = Visibility.Collapsed
+        };
+
+        progress = CreateProgress();
+        translateButton = CreateTranslateButton();
+
+        var body = new StackPanel();
+        body.Children.Add(CreateHeader());
+        body.Children.Add(fieldBorder);
+        body.Children.Add(CreateTileGrid());
+        body.Children.Add(progress);
+        body.Children.Add(new Border { Height = 1, Background = LineBrush, Margin = new Thickness(0, 10, 0, 6) });
+        body.Children.Add(translateButton);
+        body.Children.Add(status);
+
+        var card = new Grid { Width = CardWidth, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
+        card.Children.Add(new Border
+        {
+            Background = SurfaceBrush,
+            BorderBrush = LineBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(14),
+            Effect = new DropShadowEffect
+            {
+                Color = Colors.Black,
+                BlurRadius = 28,
+                ShadowDepth = 3,
+                Direction = 270,
+                Opacity = 0.45,
+                RenderingBias = RenderingBias.Performance
+            }
+        });
+        card.Children.Add(new Border { Padding = new Thickness(16, 14, 16, 14), Child = body });
+
+        var host = new Grid { Margin = new Thickness(ShadowMargin) };
+        host.Children.Add(card);
+        Content = host;
+
+        Loaded += (_, _) => { UpdateLayout(); Position(); describe.Focus(); };
+        PreviewKeyDown += OnPreviewKeyDown;
+        Closed += OnClosed;
     }
 
-    public void ToggleVoice() => _ = ToggleVoiceAsync();
-    private async Task ToggleVoiceAsync()
+    public void ToggleVoice() => _ = ToggleRecordingAsync();
+
+    private static SolidColorBrush Frozen(Color color)
     {
-        if (recording) { controller.StopInstruction(); return; }
-        recording = true; voice.Content = "Stop listening"; status.Text = "Listening for a change… Press the same shortcut again or choose Stop listening.";
+        var brush = new SolidColorBrush(color);
+        brush.Freeze();
+        return brush;
+    }
+
+    private static LinearGradientBrush ShimmerGradient()
+    {
+        var transparent = Color.FromArgb(0, AccentColor.R, AccentColor.G, AccentColor.B);
+        var brush = new LinearGradientBrush { StartPoint = new System.Windows.Point(0, 0.5), EndPoint = new System.Windows.Point(1, 0.5) };
+        brush.GradientStops.Add(new GradientStop(transparent, 0));
+        brush.GradientStops.Add(new GradientStop(AccentColor, 0.5));
+        brush.GradientStops.Add(new GradientStop(transparent, 1));
+        brush.Freeze();
+        return brush;
+    }
+
+    private static Path Glyph(string data, double size, System.Windows.Media.Brush stroke, double thickness = 1.5) => new()
+    {
+        Data = Geometry.Parse(data),
+        Width = size,
+        Height = size,
+        Stretch = Stretch.Uniform,
+        Fill = Brushes.Transparent,
+        Stroke = stroke,
+        StrokeThickness = thickness,
+        StrokeStartLineCap = PenLineCap.Round,
+        StrokeEndLineCap = PenLineCap.Round,
+        StrokeLineJoin = PenLineJoin.Round,
+        VerticalAlignment = VerticalAlignment.Center,
+        HorizontalAlignment = HorizontalAlignment.Center,
+        SnapsToDevicePixels = true
+    };
+
+    private static ControlTemplate FlatTemplate(CornerRadius radius)
+    {
+        var chrome = new FrameworkElementFactory(typeof(Border), "Chrome");
+        chrome.SetBinding(Border.BackgroundProperty, BindingToTemplatedParent(nameof(Control.Background)));
+        chrome.SetBinding(Border.BorderBrushProperty, BindingToTemplatedParent(nameof(Control.BorderBrush)));
+        chrome.SetBinding(Border.BorderThicknessProperty, BindingToTemplatedParent(nameof(Control.BorderThickness)));
+        chrome.SetValue(Border.CornerRadiusProperty, radius);
+        chrome.SetValue(UIElement.SnapsToDevicePixelsProperty, true);
+
+        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
+        presenter.SetBinding(FrameworkElement.MarginProperty, BindingToTemplatedParent(nameof(Control.Padding)));
+        presenter.SetBinding(FrameworkElement.HorizontalAlignmentProperty, BindingToTemplatedParent(nameof(Control.HorizontalContentAlignment)));
+        presenter.SetBinding(FrameworkElement.VerticalAlignmentProperty, BindingToTemplatedParent(nameof(Control.VerticalContentAlignment)));
+        chrome.AppendChild(presenter);
+
+        var template = new ControlTemplate(typeof(Button)) { VisualTree = chrome };
+        var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
+        disabled.Setters.Add(new Setter(UIElement.OpacityProperty, 0.45, "Chrome"));
+        template.Triggers.Add(disabled);
+        return template;
+    }
+
+    private static Binding BindingToTemplatedParent(string path) => new(path)
+    {
+        RelativeSource = new RelativeSource(RelativeSourceMode.TemplatedParent)
+    };
+
+    private static Button HudButton(UIElement content, string automationName, CornerRadius radius, Thickness padding, double height, HorizontalAlignment contentAlignment = HorizontalAlignment.Center)
+    {
+        var button = new Button
+        {
+            Content = content,
+            Template = FlatTemplate(radius),
+            Background = Brushes.Transparent,
+            BorderBrush = Brushes.Transparent,
+            BorderThickness = new Thickness(1),
+            Padding = padding,
+            Height = height,
+            MinHeight = 0,
+            MinWidth = 0,
+            Margin = new Thickness(0),
+            FontSize = 12,
+            Cursor = System.Windows.Input.Cursors.Hand,
+            FocusVisualStyle = null,
+            HorizontalContentAlignment = contentAlignment,
+            VerticalContentAlignment = VerticalAlignment.Center
+        };
+        AutomationProperties.SetName(button, automationName);
+        button.MouseEnter += (_, _) => { if (button.IsEnabled) button.Background = HoverBrush; };
+        button.MouseLeave += (_, _) => { if (!button.IsKeyboardFocused) button.Background = Brushes.Transparent; };
+        button.GotKeyboardFocus += (_, _) => { button.Background = HoverBrush; button.BorderBrush = AccentBrush; };
+        button.LostKeyboardFocus += (_, _) => { button.BorderBrush = Brushes.Transparent; button.Background = button.IsMouseOver ? HoverBrush : Brushes.Transparent; };
+        return button;
+    }
+
+    private Button CreateMicButton()
+    {
+        var visual = new Grid { Width = 22, Height = 22 };
+        var glyph = Ui.Icon(Ui.MicSvgIcon, 15);
+        if (glyph is FrameworkElement element)
+        {
+            element.HorizontalAlignment = HorizontalAlignment.Center;
+            element.VerticalAlignment = VerticalAlignment.Center;
+        }
+        visual.Children.Add(glyph);
+        visual.Children.Add(recordDot);
+
+        var button = HudButton(visual, "Sprachbefehl aufnehmen", new CornerRadius(7), new Thickness(0), 28);
+        button.Width = 28;
+        button.HorizontalAlignment = HorizontalAlignment.Right;
+        button.VerticalAlignment = VerticalAlignment.Center;
+        button.Foreground = MutedBrush;
+        button.Click += (_, _) => _ = ToggleRecordingAsync();
+        return button;
+    }
+
+    private Border CreateFieldBorder()
+    {
+        var inputHost = new Grid();
+        inputHost.Children.Add(describe);
+        inputHost.Children.Add(placeholder);
+
+        var field = new Grid();
+        field.ColumnDefinitions.Add(new ColumnDefinition());
+        field.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        Grid.SetColumn(inputHost, 0);
+        field.Children.Add(inputHost);
+        Grid.SetColumn(micButton, 1);
+        field.Children.Add(micButton);
+
+        return new Border
+        {
+            Background = InputBrush,
+            BorderBrush = LineBrush,
+            BorderThickness = new Thickness(1),
+            CornerRadius = new CornerRadius(8),
+            Padding = new Thickness(10, 0, 4, 0),
+            Height = 40,
+            Margin = new Thickness(0, 12, 0, 0),
+            Child = field
+        };
+    }
+
+    private UIElement CreateHeader()
+    {
+        var row = new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+
+        var titleRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
+        var beam = Glyph(IBeamIcon, 14, MutedBrush, 1.4);
+        beam.Margin = new Thickness(0, 0, 8, 0);
+        titleRow.Children.Add(beam);
+        titleRow.Children.Add(new TextBlock
+        {
+            Text = "Text bearbeiten",
+            FontSize = 13,
+            FontWeight = FontWeights.SemiBold,
+            Foreground = PrimaryBrush,
+            VerticalAlignment = VerticalAlignment.Center
+        });
+        Grid.SetColumn(titleRow, 0);
+        row.Children.Add(titleRow);
+
+        var hint = new TextBlock { Text = "Esc schließt", FontSize = 11, Foreground = MutedBrush, VerticalAlignment = VerticalAlignment.Center };
+        Grid.SetColumn(hint, 2);
+        row.Children.Add(hint);
+        return row;
+    }
+
+    private Grid CreateTileGrid()
+    {
+        var grid = new Grid { Margin = new Thickness(0, 10, 0, 0) };
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        grid.ColumnDefinitions.Add(new ColumnDefinition());
+        for (var row = 0; row < 4; row++) grid.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
+
+        for (var index = 0; index < QuickActions.Length; index++)
+        {
+            var quick = QuickActions[index];
+            var action = RewriteActions.All.First(candidate => candidate.Id == quick.Id);
+            var content = new StackPanel { Orientation = Orientation.Horizontal };
+            content.Children.Add(Glyph(quick.Icon, 15, MutedBrush));
+            content.Children.Add(new TextBlock
+            {
+                Text = quick.Label,
+                FontSize = 12,
+                Foreground = PrimaryBrush,
+                VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 0, 0, 0),
+                TextWrapping = TextWrapping.NoWrap
+            });
+            var tile = HudButton(content, quick.Label, new CornerRadius(8), new Thickness(8, 0, 8, 0), 32);
+            tile.Margin = new Thickness(index % 2 == 0 ? 0 : 4, 0, index % 2 == 0 ? 4 : 0, index < 6 ? 4 : 0);
+            tile.Click += (_, _) => _ = ApplyAsync(action, "", "");
+            Grid.SetRow(tile, index / 2);
+            Grid.SetColumn(tile, index % 2);
+            grid.Children.Add(tile);
+            tiles.Add(tile);
+            tileActions.Add(action);
+        }
+        return grid;
+    }
+
+    private Grid CreateProgress()
+    {
+        var bar = new Border
+        {
+            Width = ShimmerWidth,
+            HorizontalAlignment = HorizontalAlignment.Left,
+            CornerRadius = new CornerRadius(2),
+            Background = ShimmerGradient(),
+            RenderTransform = shimmer
+        };
+        var track = new Border
+        {
+            Height = 3,
+            CornerRadius = new CornerRadius(2),
+            Background = HoverBrush,
+            ClipToBounds = true,
+            Child = bar
+        };
+        var host = new Grid { Height = 3, Margin = new Thickness(0, 12, 0, 0), Visibility = Visibility.Collapsed };
+        host.Children.Add(track);
+        return host;
+    }
+
+    private Button CreateTranslateButton()
+    {
+        var target = IsClearlyEnglish(selected.Text) ? "Deutsch" : "Englisch";
+        var label = new TextBlock
+        {
+            Text = $"Auf {target} übersetzen ↗",
+            FontSize = 12,
+            Foreground = MutedBrush,
+            VerticalAlignment = VerticalAlignment.Center,
+            TextWrapping = TextWrapping.NoWrap
+        };
+        var button = HudButton(label, $"Auf {target} übersetzen", new CornerRadius(8), new Thickness(8, 0, 8, 0), 30, HorizontalAlignment.Left);
+        button.Click += (_, _) => ApplyTranslation();
+        return button;
+    }
+
+    private void OnPreviewKeyDown(object sender, System.Windows.Input.KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape)
+        {
+            e.Handled = true;
+            lifetime.Cancel();
+            operation?.Cancel();
+            Close();
+            return;
+        }
+        if (e.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
+        {
+            if (busy || recording)
+            {
+                e.Handled = true;
+                operation?.Cancel();
+                if (recording) controller.StopInstruction();
+            }
+            return;
+        }
+        if (busy || recording) return;
+        if (describe.IsKeyboardFocusWithin)
+        {
+            if (e.Key == Key.Enter)
+            {
+                e.Handled = true;
+                ApplyInstruction();
+            }
+            else if (e.Key == Key.Down && tiles.Count > 0)
+            {
+                e.Handled = true;
+                tiles[0].Focus();
+            }
+            return;
+        }
+        if (e.Key == Key.Enter)
+        {
+            var focused = tiles.FindIndex(tile => tile.IsKeyboardFocusWithin);
+            if (focused >= 0)
+            {
+                e.Handled = true;
+                ApplyTile(focused);
+            }
+            return;
+        }
+        if (e.Key is Key.Up or Key.Down or Key.Left or Key.Right)
+        {
+            e.Handled = true;
+            MoveTileFocus(e.Key);
+            return;
+        }
+        var number = NumberKey(e.Key);
+        if (number >= 0 && number < tiles.Count)
+        {
+            e.Handled = true;
+            tiles[number].Focus();
+            ApplyTile(number);
+        }
+    }
+
+    private void MoveTileFocus(Key key)
+    {
+        if (tiles.Count == 0) return;
+        var current = tiles.FindIndex(tile => tile.IsKeyboardFocusWithin);
+        if (current < 0)
+        {
+            tiles[0].Focus();
+            return;
+        }
+        var next = key switch
+        {
+            Key.Left => Math.Max(0, current - 1),
+            Key.Right => Math.Min(tiles.Count - 1, current + 1),
+            Key.Up => Math.Max(0, current - 2),
+            Key.Down => Math.Min(tiles.Count - 1, current + 2),
+            _ => current
+        };
+        tiles[next].Focus();
+    }
+
+    private static int NumberKey(Key key) => key switch
+    {
+        Key.D1 => 0, Key.D2 => 1, Key.D3 => 2, Key.D4 => 3, Key.D5 => 4, Key.D6 => 5, Key.D7 => 6, Key.D8 => 7,
+        Key.NumPad1 => 0, Key.NumPad2 => 1, Key.NumPad3 => 2, Key.NumPad4 => 3,
+        Key.NumPad5 => 4, Key.NumPad6 => 5, Key.NumPad7 => 6, Key.NumPad8 => 7,
+        _ => -1
+    };
+
+    private void ApplyInstruction()
+    {
+        if (busy || recording) return;
+        var instruction = describe.Text.Trim();
+        if (instruction.Length == 0)
+        {
+            describe.Focus();
+            return;
+        }
+        _ = ApplyAsync(null, instruction, "");
+    }
+
+    private void ApplyTile(int index)
+    {
+        if (index < 0 || index >= tileActions.Count) return;
+        _ = ApplyAsync(tileActions[index], "", "");
+    }
+
+    private void ApplyTranslation()
+    {
+        var target = IsClearlyEnglish(selected.Text) ? "German" : "English";
+        _ = ApplyAsync(RewriteActions.All.First(candidate => candidate.Id == "translate"), "", target);
+    }
+
+    private async Task ApplyAsync(RewriteAction? action, string instruction, string language)
+    {
+        if (busy || recording) return;
+        var source = BeginOperation();
+        SetBusy(true);
+        SetStatus(null);
         try
         {
-            var spoken = await controller.RecordInstructionAsync(cancellation.Token);
-            if (string.IsNullOrWhiteSpace(spoken)) { status.Text = "No instruction heard."; return; }
-            selectedAction = null;
-            describe.Text = spoken;
-            recording = false;
-            status.Text = "Instruction heard. Applying it…";
-            await ApplyAsync();
+            await controller.TransformSelectionAsync(selected, action, instruction, language, source.Token);
+            Close();
         }
-        catch (OperationCanceledException) { }
-        catch (Exception error) { status.Text = error.Message; }
-        finally { recording = false; voice.Content = "Speak change"; }
+        catch (OperationCanceledException)
+        {
+            if (!closing) SetStatus("Abgebrochen.", StatusKind.Info);
+        }
+        catch (Exception error)
+        {
+            if (!closing) SetStatus(error.Message, StatusKind.Error);
+        }
+        finally
+        {
+            SetBusy(false);
+            EndOperation(source);
+        }
     }
-    private async Task ApplyAsync()
+
+    private async Task ToggleRecordingAsync()
     {
-        if (recording) return;
-        if (selectedAction is null && string.IsNullOrWhiteSpace(describe.Text)) { status.Text = "Choose an action or describe a change."; describe.Focus(); return; }
-        apply.IsEnabled = voice.IsEnabled = false;
-        try { status.Text = "Updating selection locally…"; await controller.TransformSelectionAsync(selected, selectedAction, describe.Text.Trim(), (string)language.SelectedItem, cancellation.Token); Close(); }
-        catch (OperationCanceledException) { status.Text = "Cancelled."; }
-        catch (Exception error) { status.Text = error.Message; }
-        finally { if (IsVisible) apply.IsEnabled = voice.IsEnabled = true; }
+        if (recording)
+        {
+            controller.StopInstruction();
+            return;
+        }
+        if (busy) return;
+
+        var source = BeginOperation();
+        SetRecording(true);
+        SetStatus("Ich höre zu…", StatusKind.Info);
+        try
+        {
+            var spoken = await controller.RecordInstructionAsync(source.Token);
+            if (closing) return;
+            SetStatus(null);
+            if (!string.IsNullOrWhiteSpace(spoken)) describe.Text = spoken.Trim();
+        }
+        catch (OperationCanceledException)
+        {
+            if (!closing) SetStatus(null);
+        }
+        catch (Exception error)
+        {
+            if (!closing) SetStatus(error.Message, StatusKind.Error);
+        }
+        finally
+        {
+            SetRecording(false);
+            if (!closing)
+            {
+                describe.Focus();
+                describe.CaretIndex = describe.Text.Length;
+            }
+            EndOperation(source);
+        }
     }
+
+    private CancellationTokenSource BeginOperation()
+    {
+        var source = CancellationTokenSource.CreateLinkedTokenSource(lifetime.Token);
+        operation = source;
+        return source;
+    }
+
+    private void EndOperation(CancellationTokenSource source)
+    {
+        if (ReferenceEquals(operation, source)) operation = null;
+        source.Dispose();
+        if (closing) lifetime.Dispose();
+    }
+
+    private void SetBusy(bool value)
+    {
+        busy = value;
+        if (value)
+        {
+            progress.Visibility = Visibility.Visible;
+            shimmer.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(-ShimmerWidth, ShimmerTravel, TimeSpan.FromSeconds(1.15))
+            {
+                RepeatBehavior = RepeatBehavior.Forever
+            });
+        }
+        else
+        {
+            shimmer.BeginAnimation(TranslateTransform.XProperty, null);
+            progress.Visibility = Visibility.Collapsed;
+        }
+        RefreshInteractive();
+    }
+
+    private void SetRecording(bool value)
+    {
+        recording = value;
+        recordDot.Visibility = value ? Visibility.Visible : Visibility.Collapsed;
+        micButton.Foreground = value ? RecordBrush : MutedBrush;
+        fieldBorder.BorderBrush = value ? RecordBrush : describe.IsKeyboardFocusWithin ? AccentBrush : LineBrush;
+        AutomationProperties.SetName(micButton, value ? "Aufnahme stoppen" : "Sprachbefehl aufnehmen");
+        if (value)
+        {
+            var pulse = new DoubleAnimation(1, 1.8, TimeSpan.FromMilliseconds(650))
+            {
+                AutoReverse = true,
+                RepeatBehavior = RepeatBehavior.Forever,
+                EasingFunction = new SineEase { EasingMode = EasingMode.EaseInOut }
+            };
+            recordPulse.BeginAnimation(ScaleTransform.ScaleXProperty, pulse);
+            recordPulse.BeginAnimation(ScaleTransform.ScaleYProperty, pulse);
+        }
+        else
+        {
+            recordPulse.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+            recordPulse.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+            recordPulse.ScaleX = 1;
+            recordPulse.ScaleY = 1;
+        }
+        RefreshInteractive();
+    }
+
+    private void RefreshInteractive()
+    {
+        var interactive = !busy && !recording;
+        describe.IsEnabled = interactive;
+        foreach (var tile in tiles) tile.IsEnabled = interactive;
+        translateButton.IsEnabled = interactive;
+        micButton.IsEnabled = !busy;
+    }
+
+    private void SetStatus(string? message, StatusKind kind = StatusKind.Info)
+    {
+        status.Text = message ?? "";
+        status.Foreground = kind == StatusKind.Error ? ErrorBrush : MutedBrush;
+        status.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void OnClosed(object? sender, EventArgs e)
+    {
+        closing = true;
+        lifetime.Cancel();
+        operation?.Cancel();
+        if (recording) controller.StopInstruction();
+        shimmer.BeginAnimation(TranslateTransform.XProperty, null);
+        recordPulse.BeginAnimation(ScaleTransform.ScaleXProperty, null);
+        recordPulse.BeginAnimation(ScaleTransform.ScaleYProperty, null);
+        if (operation is null) lifetime.Dispose();
+    }
+
     private void Position()
     {
-        var point = System.Windows.Forms.Cursor.Position; var area = System.Windows.Forms.Screen.FromPoint(point).WorkingArea;
+        var point = System.Windows.Forms.Cursor.Position;
+        var area = System.Windows.Forms.Screen.FromPoint(point).WorkingArea;
         var transform = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
-        Left = Math.Clamp(point.X * transform.M11 - Width / 2, area.Left * transform.M11, area.Right * transform.M11 - Width);
-        Top = Math.Clamp(point.Y * transform.M22 + 16, area.Top * transform.M22, area.Bottom * transform.M22 - Height);
+        var width = ActualWidth > 0 ? ActualWidth : Width;
+        var height = ActualHeight > 0 ? ActualHeight : 320;
+        var left = area.Left * transform.M11;
+        var top = area.Top * transform.M22;
+        var right = Math.Max(left, area.Right * transform.M11 - width);
+        var bottom = Math.Max(top, area.Bottom * transform.M22 - height);
+        Left = Math.Clamp(point.X * transform.M11 + 14, left, right);
+        Top = Math.Clamp(point.Y * transform.M22 + 18, top, bottom);
     }
+
+    /// <summary>
+    /// A tiny local language guess: English versus German stop words, with the ASCII ratio
+    /// of the letters as a tie breaker (German umlauts and accents lower it).
+    /// </summary>
+    private static bool IsClearlyEnglish(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return true;
+
+        var letters = 0;
+        var ascii = 0;
+        foreach (var character in text)
+        {
+            if (!char.IsLetter(character)) continue;
+            letters++;
+            if (character < 128) ascii++;
+        }
+        var ratio = letters == 0 ? 1 : (double)ascii / letters;
+
+        var english = 0;
+        var german = 0;
+        foreach (Match match in WordPattern.Matches(text))
+        {
+            var word = match.Value.ToLowerInvariant();
+            if (EnglishWords.Contains(word)) english++;
+            if (GermanWords.Contains(word)) german++;
+        }
+
+        if (english > german) return ratio >= 0.85;
+        if (german > english) return false;
+        return ratio >= 0.95;
+    }
+
+    private enum StatusKind { Info, Error }
 }
