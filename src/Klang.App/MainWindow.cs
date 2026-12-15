@@ -1459,8 +1459,8 @@ public sealed partial class MainWindow : ThemedWindow
         var threadChoice = Ui.Choice(threadLabels,selectedThreads,value=>c.Settings.CpuThreads=value=="Auto"?0:int.Parse(value.Split(' ')[0]));
         threadChoice.IsEnabled = c.SpeechSupportsCpuThreads;
         threadChoice.ToolTip = c.SpeechSupportsCpuThreads ? "Applied to Whisper recognition on this PC." : "Use the separate Parakeet controls below. Qwen manages its own threads.";
-        var unloadLabels = new[]{"Sofort nach jeder Verarbeitung (minimaler RAM)","Nach 2 Minuten Inaktivität (Empfohlen)","Nach 5 Minuten Inaktivität","Dauerhaft im RAM behalten (schnellster Start)"};
-        var unloadValues = new[]{ModelUnloadPolicy.Immediate,ModelUnloadPolicy.AfterTwoMinutes,ModelUnloadPolicy.AfterFiveMinutes,ModelUnloadPolicy.Never};
+        var unloadLabels = new[]{"Sofort nach jeder Verarbeitung (minimaler RAM)","Nach 1 Minute Inaktivität","Nach 2 Minuten Inaktivität (Empfohlen)","Nach 5 Minuten Inaktivität","Nach 15 Minuten Inaktivität","Dauerhaft im RAM behalten (schnellster Start)"};
+        var unloadValues = new[]{ModelUnloadPolicy.Immediate,ModelUnloadPolicy.AfterOneMinute,ModelUnloadPolicy.AfterTwoMinutes,ModelUnloadPolicy.AfterFiveMinutes,ModelUnloadPolicy.AfterFifteenMinutes,ModelUnloadPolicy.Never};
         var unloadChoice = Ui.Choice(unloadLabels, unloadLabels[Math.Max(0,Array.IndexOf(unloadValues,c.Settings.ModelUnload))], label =>
         {
             c.Settings.ModelUnload = unloadValues[Array.IndexOf(unloadLabels,label)];
@@ -1629,12 +1629,12 @@ public sealed partial class MainWindow : ThemedWindow
         void UpdateRam()
         {
             using var process=Process.GetCurrentProcess();
-            ram.Text=$"Prozess-RAM: {process.WorkingSet64/1024d/1024d:N0} MB";
+            ram.Text=$"RAM: Working Set {process.WorkingSet64/1024d/1024d:N0} MB  ·  Privat {process.PrivateMemorySize64/1024d/1024d:N0} MB";
         }
         UpdateRam();
         var ramTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
         ramTimer.Tick+=(_,_)=>UpdateRam();
-        var release=Ui.AsyncButton("Modell & RAM jetzt freigeben",async()=>{await c.ReleaseModelsAsync();UpdateRam();});
+        var release=Ui.AsyncButton("Modelle jetzt entladen (RAM freigeben)",async()=>{await c.ReleaseModelsAsync();UpdateRam();});
         var dashboard=Ui.CompactCard(
             Ui.Text("Dev Dashboard",18),
             Ui.Text("Nur für die Entwicklung: saisonale Icons und Overlay-Zustände live testen, ohne das Systemdatum zu ändern.",13,true),

@@ -489,16 +489,17 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         }
         catch (Exception error) { SafeLog.Write("EnhancementWarm", error); }
     }
+    /// <summary>Pure idle decision so the timer and the reload cycle are unit-testable.</summary>
+    internal static bool ShouldUnloadModels(DateTime now,DateTime lastUse,TimeSpan? delay,bool active,bool released)
+        => !active&&!released&&delay is {} idle&&now-lastUse>=idle;
     private void ModelUnloadTick()
     {
-        if(Busy||starting||Machine.State!=OperationState.Idle){lastModelUse=DateTime.UtcNow;return;}
-        if(selectionWindow?.IsVisible==true){lastModelUse=DateTime.UtcNow;return;}
-        var delay=Settings.ModelUnloadDelay;
-        if(delay is null)return;
-        if(DateTime.UtcNow-lastModelUse<delay)return;
-        if(modelsReleased)return;
+        var now=DateTime.UtcNow;
+        var active=Busy||starting||Machine.State!=OperationState.Idle||selectionWindow?.IsVisible==true;
+        if(active){lastModelUse=now;return;}
+        if(!ShouldUnloadModels(now,lastModelUse,Settings.ModelUnloadDelay,false,modelsReleased))return;
         modelsReleased=true;
-        lastModelUse=DateTime.UtcNow;
+        lastModelUse=now;
         _=ReleaseModelsAsync();
     }
     /// <summary>

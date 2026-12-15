@@ -107,7 +107,7 @@ public enum CaptureMode { Microphone, System, Both }
 public enum InsertionStrategy { Automatic, Clipboard, Unicode, Compatibility }
 public enum SpeechQuality { Fast, Balanced, Maximum }
 public enum OutputCasing { Normal, Lowercase, Uppercase }
-public enum ModelUnloadPolicy { Immediate, AfterTwoMinutes, AfterFiveMinutes, Never }
+public enum ModelUnloadPolicy { Immediate, AfterTwoMinutes, AfterFiveMinutes, Never, AfterOneMinute, AfterFifteenMinutes }
 public sealed record Hotkey(uint Modifiers, uint Key)
 {
     public override string ToString() => $"{((Modifiers & 2) != 0 ? "Ctrl + " : "")}{((Modifiers & 4) != 0 ? "Shift + " : "")}{((Modifiers & 1) != 0 ? "Alt + " : "")}{((Modifiers & 8) != 0 ? "Win + " : "")}{KeyName(Key)}";
@@ -188,8 +188,10 @@ public sealed class AppSettings
     public TimeSpan? ModelUnloadDelay => ModelUnload switch
     {
         ModelUnloadPolicy.Immediate => TimeSpan.Zero,
+        ModelUnloadPolicy.AfterOneMinute => TimeSpan.FromMinutes(1),
         ModelUnloadPolicy.AfterTwoMinutes => TimeSpan.FromMinutes(2),
         ModelUnloadPolicy.AfterFiveMinutes => TimeSpan.FromMinutes(5),
+        ModelUnloadPolicy.AfterFifteenMinutes => TimeSpan.FromMinutes(15),
         _ => null
     };
     // Klang is designed to wait quietly in the tray so its global shortcut is
