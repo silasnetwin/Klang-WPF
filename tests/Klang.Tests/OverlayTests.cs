@@ -15,6 +15,15 @@ public sealed class OverlayTests
     public void ElapsedTimerUsesReadableUnits(int days, int hours, int minutes, int seconds, string expected)
         => Assert.Equal(expected, RecordingOverlay.FormatElapsed(new TimeSpan(days, hours, minutes, seconds)));
 
+    [Theory]
+    [InlineData(0, 0, 0, 0, "0:00")]
+    [InlineData(0, 0, 0, 4, "0:04")]
+    [InlineData(0, 0, 1, 5, "1:05")]
+    [InlineData(0, 1, 5, 3, "1:05:03")]
+    [InlineData(0, 12, 0, 9, "12:00:09")]
+    public void PillTimerStaysCompact(int days, int hours, int minutes, int seconds, string expected)
+        => Assert.Equal(expected, RecordingOverlay.FormatPillElapsed(new TimeSpan(days, hours, minutes, seconds)));
+
     [Fact]
     public void OverlayWindowLeavesASafeZoneAroundThePill()
     {
@@ -22,5 +31,27 @@ public sealed class OverlayTests
         Assert.True(RecordingOverlay.SafeHeight >= RecordingOverlay.ActiveHeight + 20);
         Assert.True(RecordingOverlay.IdleWidth < RecordingOverlay.ActiveWidth / 3);
         Assert.True(RecordingOverlay.ErrorWidth <= RecordingOverlay.SafeWidth);
+    }
+
+    [Fact]
+    public void ActivePillHasRoomForWaveformCancelAndStop()
+    {
+        // 2 px bars, 3 px gaps and two 18/24 px actions must fit without squeezing the wave.
+        Assert.True(RecordingOverlay.ActiveWidth >= 160);
+        Assert.True(RecordingOverlay.ActiveWidth + 24 <= RecordingOverlay.SafeWidth);
+        Assert.Equal(24, RecordingOverlay.StopButtonSize);
+    }
+
+    [Fact]
+    public void WaveformBarsAreThinAndAiry()
+    {
+        Assert.Equal(2, Waveform.BarWidth);
+        Assert.Equal(3, Waveform.BarGap);
+        Assert.Equal(3, Waveform.MinBarHeight);
+        Assert.Equal(.35, Waveform.IdleBarOpacity);
+        Assert.Equal(10, Waveform.BarCountFor(51));
+        Assert.Equal(12, Waveform.BarCountFor(58));
+        Assert.Equal(1, Waveform.BarCountFor(2));
+        Assert.Equal(0, Waveform.BarCountFor(1));
     }
 }

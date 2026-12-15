@@ -1247,6 +1247,16 @@ public sealed partial class MainWindow : ThemedWindow
         });
         scale=MakeSlider(.5,2,.05);offsetX=MakeSlider(-30,30,1);offsetY=MakeSlider(-30,30,1);
         Load();
+        var pillStates=new[]
+        {
+            ("Ruhezustand (Idle)","idle"),
+            ("Aufnahme (Recording)","recording"),
+            ("Pause (Paused)","paused"),
+            ("Verarbeitung (Processing)","processing"),
+            ("Erfolg (Success)","success"),
+            ("Fehler (Error)","error")
+        };
+        var pillState=Ui.Choice(pillStates.Select(option=>option.Item1).ToArray(),pillStates[0].Item1,label=>c.SimulateOverlayState(pillStates.First(option=>option.Item1==label).Item2));
         var demo=new CheckBox();
         demo.SetBinding(System.Windows.Controls.Primitives.ToggleButton.IsCheckedProperty,new Binding(nameof(AppController.OverlayDemoMode)){Mode=BindingMode.OneWay});
         demo.Checked+=(_,_)=>{ if(c.Busy){demo.IsChecked=false;return;} c.SetOverlayDemoMode(true); };
@@ -1267,6 +1277,7 @@ public sealed partial class MainWindow : ThemedWindow
             Ui.Text("Dev Dashboard",18),
             Ui.Text("Nur für die Entwicklung: saisonale Icons und Overlay-Zustände live testen, ohne das Systemdatum zu ändern.",13,true),
             Ui.CompactSettingRow("Saisonales Icon","Override wirkt sofort auf die Pill.",preview),
+            Ui.CompactSettingRow("Pill-Zustand","Simuliert alle Zustände der schwebenden Aufnahme-Pill live.",pillState),
             Ui.CompactSettingRow("Aufnahme-Pill dauerhaft einblenden","Demo-Modus mit animierter Wellenform. Endet automatisch bei einer echten Aufnahme.",demo),
             Ui.CompactSettingRow("Skalierung","0,5× bis 2,0× der Standardgröße des Icons.",scale),
             Ui.CompactSettingRow("Offset X","−30 bis +30 px",offsetX),

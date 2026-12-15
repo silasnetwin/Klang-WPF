@@ -350,6 +350,20 @@ public class ThemeTests
                     Assert.Equal("",overlay.StatusCaption);
                     var stopButton=Descendants(overlay).OfType<Button>().Single(button=>AutomationProperties.GetName(button)=="Aufnahme stoppen");
                     Assert.True(stopButton.IsEnabled);
+                    Assert.Equal(24,stopButton.Width);
+                    Assert.Equal(24,stopButton.Height);
+                    var cancelButton=Descendants(overlay).OfType<Button>().Single(button=>AutomationProperties.GetName(button)=="Abbrechen");
+                    Assert.Equal("Abbrechen (Esc)",cancelButton.ToolTip);
+                    // The opaque stop circle is painted above the seasonal decoration: the icon covers 0% of it.
+                    Assert.Equal(255,overlay.StopButtonFill.Color.A);
+                    Assert.True(overlay.DecorZIndex<overlay.ControlsZIndex);
+                    var seasonalBefore=settings.SeasonalPreview;
+                    settings.SeasonalPreview="christmas";
+                    overlay.RefreshSeasonalDecor();overlay.UpdateLayout();
+                    Assert.True(overlay.SeasonalDecorVisible);
+                    Assert.True(overlay.DecorZIndex<overlay.ControlsZIndex);
+                    settings.SeasonalPreview=seasonalBefore;
+                    overlay.RefreshSeasonalDecor();overlay.UpdateLayout();
                     
                     
                     var recordingMenu=Assert.IsType<ContextMenu>(overlay.CreateOverlayContextMenu());
@@ -412,6 +426,20 @@ public class ThemeTests
                     var errorMenu=Assert.IsType<ContextMenu>(overlay.CreateOverlayContextMenu());
                     Assert.Contains(errorMenu.Items.OfType<MenuItem>(),item=>item.Header?.ToString()=="Fehlerdetails kopieren");
                     CaptureOverlayArtifact("error");
+                    overlay.SimulateState("paused");overlay.UpdateLayout();
+                    Assert.Equal(PillVisualState.Paused,overlay.VisualState);
+                    overlay.SimulateState("processing");overlay.UpdateLayout();
+                    Assert.Equal(PillVisualState.Processing,overlay.VisualState);
+                    overlay.SimulateState("success");overlay.UpdateLayout();
+                    Assert.Equal(PillVisualState.Success,overlay.VisualState);
+                    Assert.Equal("Text eingefügt",overlay.StatusCaption);
+                    overlay.SimulateState("error");overlay.UpdateLayout();
+                    Assert.Equal(PillVisualState.Error,overlay.VisualState);
+                    Assert.Equal("Achtung",overlay.StatusCaption);
+                    overlay.SimulateState("recording");overlay.UpdateLayout();
+                    Assert.Equal(PillVisualState.Recording,overlay.VisualState);
+                    overlay.SimulateState("idle");overlay.UpdateLayout();
+                    Assert.Equal(PillVisualState.Idle,overlay.VisualState);
                     settings.ShowSuccessConfirmation=originalConfirmation;
                     overlay.Close();
                 }

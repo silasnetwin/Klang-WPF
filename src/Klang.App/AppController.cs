@@ -226,6 +226,14 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         Changed(nameof(OverlayDemoMode));
         overlay?.SetDemoMode(value);
     }
+    /// <summary>Simulates one visual state of the floating pill (dev dashboard only).</summary>
+    public void SimulateOverlayState(string state)
+    {
+        if(Busy&&state!="idle")return;
+        if(state=="idle")SetOverlayDemoMode(false);
+        else if(!OverlayDemoMode){OverlayDemoMode=true;Changed(nameof(OverlayDemoMode));}
+        overlay?.SimulateState(state);
+    }
     /// <summary>Returns the floating pill to its default bottom-center position.</summary>
     public void ResetOverlayPosition() => overlay?.ResetPosition();
     /// <summary>Connection state shown next to the Discord settings.</summary>
