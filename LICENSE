@@ -1,39 +1,46 @@
-# Klang License
+# Klang Proprietary License / Proprietäre Lizenz
 
-Copyright © 2026 SilasNet. All rights reserved.
+Copyright (c) 2026 Silas / Klang. All Rights Reserved.
+Copyright (c) 2026 Silas / Klang. Alle Rechte vorbehalten.
 
-Klang is proprietary software. No license, express or implied, is granted to copy,
-modify, merge, publish, distribute, sublicense, sell, host, or create derivative works
-from this repository or the compiled application, except with prior written permission
-from SilasNet.
+## English
 
-This includes, without limitation:
+Klang is proprietary and confidential software. The source code, binaries, installers, documentation, and branding assets in this repository are the exclusive property of the copyright holder. No license, express or implied, is granted except by prior written permission of the copyright holder.
 
-- re-distributing the installer, the portable package or any part of the binaries;
-- publishing modified builds, forks or rebranded versions;
-- using the application or its assets in a commercial product or service;
-- using the Klang name, logo or icon in a way that suggests endorsement.
+Without prior written permission, you may NOT:
 
-Evaluation, security review and contribution to this repository by authorized
-collaborators are permitted.
+- copy, reproduce, mirror, or archive this repository or any part of it;
+- distribute, publish, sublicense, sell, rent, lease, or otherwise make the software available to third parties;
+- modify, adapt, translate, merge, or create derivative works from the software;
+- reverse engineer, decompile, disassemble, or attempt to derive the source code, except where such restriction is prohibited by applicable law;
+- use the software commercially or privately, run it in production, host it as a service, or include it in another product or service;
+- use the Klang name, logo, icon, or other branding assets.
 
-## Third-party components
+Any use requires an express, prior, written license from the copyright holder. Requests go through the repository owner.
 
-Klang includes third-party software under its own licenses, including whisper.cpp,
-llama.cpp, .NET, NAudio, SQLitePCLRaw, PDFsharp, sherpa-onnx, WeSpeaker and others.
-Those components remain under their respective licenses. The complete attribution and
-the license texts are listed in `THIRD_PARTY_NOTICES.md` and `resources/licenses/`.
-Nothing in this file restricts the rights granted by those licenses.
+Third-party components bundled with or used by Klang remain under their respective open-source licenses. The complete attribution is in `THIRD-PARTY-NOTICES.md`. Nothing in this file restricts the rights granted by those third-party licenses.
 
-Speech and writing models are not part of this repository. They are downloaded
-separately and are governed by their own licenses, which are shown before every
-download and in the Models page.
+Speech and writing models are not part of this repository. They are downloaded separately and are governed by their own licenses.
 
-## No warranty
+THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NON-INFRINGEMENT. IN NO EVENT SHALL THE COPYRIGHT HOLDER BE LIABLE FOR ANY CLAIM, DAMAGES, OR OTHER LIABILITY ARISING FROM THE USE OF THE SOFTWARE.
 
-The software is provided "as is", without warranty of any kind, express or implied,
-including but not limited to the warranties of merchantability, fitness for a
-particular purpose and non-infringement. In no event shall the copyright holder be
-liable for any claim, damages or other liability arising from the use of the software.
+## Deutsch
 
-For licensing requests, contact SilasNet through the repository owner.
+Klang ist proprietäre und vertrauliche Software. Quellcode, Binärdateien, Installer, Dokumentation und Branding-Assets in diesem Repository sind ausschließliches Eigentum des Rechteinhabers. Es wird keine Lizenz gewährt – weder ausdrücklich noch stillschweigend – außer mit vorheriger schriftlicher Genehmigung des Rechteinhabers.
+
+Ohne vorherige schriftliche Genehmigung ist es NICHT gestattet:
+
+- dieses Repository oder Teile davon zu kopieren, zu vervielfältigen, zu spiegeln oder zu archivieren;
+- die Software zu verbreiten, zu veröffentlichen, unterzulizenzieren, zu verkaufen, zu vermieten, zu verleasen oder Dritten zugänglich zu machen;
+- die Software zu modifizieren, anzupassen, zu übersetzen, zusammenzuführen oder abgeleitete Werke zu erstellen;
+- die Software zu dekompilieren, zu disassemblieren oder den Quellcode zurückzugewinnen, soweit dies nicht zwingendes anwendbares Recht erlaubt;
+- die Software kommerziell oder privat zu nutzen, in Produktion zu betreiben, als Dienst zu hosten oder in ein anderes Produkt aufzunehmen;
+- den Namen Klang, das Logo, das Icon oder sonstige Branding-Assets zu verwenden.
+
+Jede Nutzung erfordert eine ausdrückliche, vorherige, schriftliche Lizenz des Rechteinhabers. Anfragen laufen über den Repository-Inhaber.
+
+Mit Klang gebündelte oder genutzte Drittanbieter-Komponenten bleiben unter ihren jeweiligen Open-Source-Lizenzen. Die vollständigen Pflichtangaben stehen in `THIRD-PARTY-NOTICES.md`. Nichts in dieser Datei beschränkt die Rechte aus diesen Drittanbieter-Lizenzen.
+
+Sprach- und Schreibmodelle sind nicht Teil dieses Repositories. Sie werden separat geladen und unterliegen eigenen Lizenzen.
+
+DIE SOFTWARE WIRD „WIE BESEHEN" BEREITGESTELLT, OHNE JEGLICHE GEWÄHRLEISTUNG – WEDER AUSDRÜCKLICH NOCH STILLSCHWEIGEND – EINSCHLIESSLICH, ABER NICHT BESCHRÄNKT AUF GEWÄHRLEISTUNGEN DER MARKTGÄNGIGKEIT, EIGNUNG FÜR EINEN BESTIMMTEN ZWECK UND NICHTVERLETZUNG VON RECHTEN DRITTER. DER RECHTSINHABER HAFTET UNTER KEINEN UMSTÄNDEN FÜR ANSPRÜCHE, SCHÄDEN ODER SONSTIGE HAFTUNG AUS DER NUTZUNG DER SOFTWARE.

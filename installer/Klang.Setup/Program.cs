@@ -39,7 +39,7 @@ internal static class Program
                 var root=Path.GetFullPath(Path.Combine(Path.GetTempPath(),"Klang-payload-check"))+Path.DirectorySeparatorChar;
                 if(!path.StartsWith(root,StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Unsafe payload path.");
             }
-            foreach(var required in new[]{"Klang.App.exe","Klang.App.dll","Klang.Transcription.dll","nemo_speech_asr_c.dll","whisper.dll","native/ffmpeg.exe","THIRD_PARTY_NOTICES.md"})
+            foreach(var required in new[]{"Klang.App.exe","Klang.App.dll","Klang.Transcription.dll","nemo_speech_asr_c.dll","whisper.dll","native/ffmpeg.exe","THIRD-PARTY-NOTICES.md"})
                 if(!archive.Entries.Any(entry=>entry.FullName.Replace('\\','/')==required))throw new InvalidDataException("Missing payload file "+required);
             File.WriteAllText(args[1],"Verified embedded payload for "+InstallRoot+" with "+archive.Entries.Count+" entries.");
             return;

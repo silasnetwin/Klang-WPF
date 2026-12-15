@@ -4,6 +4,25 @@ Klang is an independent Windows application by SilasNet and is not affiliated wi
 
 The `licenses` directory in the distribution contains upstream license texts. Native libraries remain separate and replaceable. Klang imposes no restriction on reverse engineering or replacing LGPL components for debugging modifications to those components.
 
+## NuGet packages of the solution
+
+Every direct `PackageReference` in the `.csproj` files, with license type. Transitive dependencies keep their own upstream licenses; audit them with `dotnet list Klang.slnx package --include-transitive`.
+
+| Package | Version | Used by | License |
+|---|---|---|---|
+| LLamaSharp | 0.27.0 | Klang.Enhancement | MIT |
+| LLamaSharp.Backend.Cpu | 0.27.0 | Klang.Enhancement | MIT |
+| LLamaSharp.Backend.Vulkan.Windows | 0.27.0 | Klang.Enhancement | MIT |
+| Microsoft.Data.Sqlite | 10.0.0 | Klang.Storage | MIT |
+| Microsoft.Extensions.DependencyInjection | 10.0.0 | Klang.App | MIT |
+| NAudio | 2.2.1 | Klang.Audio, Klang.Transcription | MIT |
+| org.k2fsa.sherpa.onnx | 1.13.8 | Klang.Meetings | Apache-2.0 |
+| PDFsharp-WPF | 6.2.2 | Klang.Meetings | MIT |
+| SQLitePCLRaw.bundle_e_sqlite3 | 3.0.5 | Klang.Storage | Apache-2.0 (bundled SQLite: public domain) |
+| Microsoft.NET.Test.Sdk | 17.14.1 | Klang.Tests (build/test only) | MIT |
+| xunit | 2.9.3 | Klang.Tests (build/test only) | Apache-2.0 |
+| xunit.runner.visualstudio | 3.1.4 | Klang.Tests (build/test only) | Apache-2.0 |
+
 | Component | Purpose | License / source |
 |---|---|---|
 | .NET 10, Windows Desktop runtime, Microsoft.Extensions.*, Microsoft.Data.Sqlite | Self-contained application runtime and infrastructure | MIT; https://github.com/dotnet/runtime, https://github.com/dotnet/wpf, https://github.com/dotnet/efcore |

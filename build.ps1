@@ -101,7 +101,7 @@ if($UpdateFeed) {
 }
 & (Join-Path $root 'scripts/package-dependencies.ps1') -Destination (Join-Path $dist 'Klang')
 & (Join-Path $root 'scripts/package-qwen.ps1') -Destination (Join-Path (Join-Path $dist 'Klang') 'qwen')
-Copy-Item -LiteralPath 'THIRD_PARTY_NOTICES.md' -Destination (Join-Path $dist 'Klang')
+Copy-Item -LiteralPath 'THIRD-PARTY-NOTICES.md' -Destination (Join-Path $dist 'Klang')
 Copy-Item -LiteralPath 'resources/licenses' -Destination (Join-Path $dist 'Klang') -Recurse -Force
 Copy-Item -LiteralPath 'third_party/NeMo-Speech.cpp/THIRD_PARTY_NOTICES.md' -Destination (Join-Path $dist 'Klang/NeMo-Speech-THIRD_PARTY_NOTICES.md') -Force
 $requiredRuntime=@('nemo_speech_asr_c.dll','nemo_speech_asr.dll','ggml.dll','ggml-base.dll','ggml-cpu.dll','abseil_dll.dll','libprotobuf.dll','vcomp140.dll')

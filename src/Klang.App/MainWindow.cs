@@ -1523,7 +1523,7 @@ public sealed partial class MainWindow : ThemedWindow
                 version,
                 Ui.Text("Built independently for Windows. Speech: whisper.cpp. Local writing: llama.cpp. Models are downloaded separately under their respective licenses.",14,true),
                 Ui.Row(
-                    Ui.Button("Third-party notices",()=>Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"THIRD_PARTY_NOTICES.md")){UseShellExecute=true})),
+                    Ui.Button("Third-party notices",()=>Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"THIRD-PARTY-NOTICES.md")){UseShellExecute=true})),
                     source)),
             Ui.CompactCard(
                 Ui.Text("Updates",20),

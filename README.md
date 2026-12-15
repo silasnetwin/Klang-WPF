@@ -237,11 +237,13 @@ Klang ist lokal-first: Es gibt kein Konto, keine Telemetrie und keine Cloud-Tran
 
 Hinweise für Mitwirkende stehen in [CONTRIBUTING.md](CONTRIBUTING.md). Sicherheitsrelevante Meldungen gehören in die [Sicherheitsrichtlinie](SECURITY.md). Beiträge sind derzeit autorisierten Mitwirkenden vorbehalten.
 
-## Lizenz
+## Lizenz / License
 
-Klang ist proprietäre Software von SilasNet. Alle Rechte sind vorbehalten. Ohne vorherige schriftliche Erlaubnis ist das Kopieren, Verändern, Weiterverbreiten, Unterlizenzieren oder kommerzielle Nutzen des Repositories oder der kompilierten Anwendung nicht gestattet. Die vollständigen Bedingungen stehen in [LICENSE](LICENSE).
+Klang ist proprietäre Software. **All Rights Reserved / Alle Rechte vorbehalten.** Copyright © 2026 Silas / Klang.
 
-Bestandteile von Drittanbietern – unter anderem whisper.cpp, llama.cpp, .NET, NAudio, SQLitePCLRaw, PDFsharp, sherpa-onnx und WeSpeaker – stehen unter ihren jeweiligen Lizenzen. Die vollständige Attribution steht in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md).
+Ohne vorherige schriftliche Genehmigung des Rechteinhabers ist jegliche Vervielfältigung, Verbreitung, Modifikation, Dekompilierung, Unterlizenzierung sowie kommerzielle oder private Nutzung des Quellcodes, der Binärdateien und der Branding-Assets untersagt. Die vollständigen Bedingungen (Englisch und Deutsch) stehen in [LICENSE](LICENSE).
+
+Third-party components remain under their respective open-source licenses; the complete attribution with package names, versions and license types is in [THIRD-PARTY-NOTICES.md](THIRD-PARTY-NOTICES.md).
 
 Sprach- und Schreibmodelle sind nicht Teil des Repositories; sie werden separat geladen und unterliegen eigenen Lizenzen.
 
