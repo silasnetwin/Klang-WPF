@@ -188,29 +188,58 @@ internal static class Ui
     }
     internal static WrapPanel Row(params UIElement[] elements) { var panel = new WrapPanel { Margin=new Thickness(0,Tokens.SpaceXs,0,Tokens.SpaceMd) }; foreach(var element in elements) panel.Children.Add(element); return panel; }
     internal static Border Card(params UIElement[] elements) => Panel(elements);
-    internal static Border Panel(params UIElement[] elements) { var panel = new Border { BorderThickness = new Thickness(1), Padding = Tokens.CardPadding, Margin = new Thickness(0,0,0,Tokens.SpaceLg), Child = Stack(elements) }; panel.SetResourceReference(Border.BackgroundProperty,"Card"); panel.SetResourceReference(Border.BorderBrushProperty,"Border"); panel.CornerRadius=new CornerRadius(Tokens.RadiusCard); return panel; }
+    internal static Border Panel(params UIElement[] elements)
+    {
+        // Elevated surface only: no hard outline, one calm radius and generous breathing room.
+        var panel = new Border { BorderThickness = new Thickness(0), Padding = new Thickness(24,20,24,20), Margin = new Thickness(0,0,0,16), Child = Stack(elements), CornerRadius = new CornerRadius(Tokens.RadiusHero) };
+        panel.SetResourceReference(Border.BackgroundProperty,"Card");
+        return panel;
+    }
     /// <summary>A tighter card for settings pages only; other pages keep the airy default.</summary>
     internal static Border CompactCard(params UIElement[] elements)
     {
         var panel = Panel(elements);
-        panel.Padding = new Thickness(14,10,14,10);
-        panel.Margin = new Thickness(0,0,0,8);
+        panel.Padding = new Thickness(18,14,18,14);
+        panel.Margin = new Thickness(0,0,0,10);
         return panel;
     }
-    internal static Border Hero(params UIElement[] elements) { var panel=Panel(elements); panel.Padding=new Thickness(Tokens.SpaceXl); panel.SetResourceReference(Border.BackgroundProperty,"AccentSoft"); panel.BorderThickness=new Thickness(0); panel.CornerRadius=new CornerRadius(Tokens.RadiusHero); return panel; }
+    internal static Border Hero(params UIElement[] elements) { var panel=Panel(elements); panel.Padding=new Thickness(28,26,28,26); panel.SetResourceReference(Border.BackgroundProperty,"AccentSoft"); panel.CornerRadius=new CornerRadius(Tokens.RadiusHero); return panel; }
+    /// <summary>Small uppercase label that groups a section without another container.</summary>
+    internal static TextBlock SectionLabel(string text)
+    {
+        var label = new TextBlock { Text = text.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2,2,0,10) };
+        label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+        return label;
+    }
     internal static Grid CompactSettingRow(string title, string? description, UIElement control)
     {
         var row = SettingRow(title, description, control);
-        row.Margin = new Thickness(0,0,0,6);
-        row.MinHeight = 40;
+        row.Margin = new Thickness(0,0,0,2);
+        row.MinHeight = 44;
         return row;
     }
     internal static Grid SettingRow(string title, string? description, UIElement control)
     {
         if(string.IsNullOrWhiteSpace(AutomationProperties.GetName(control)))AutomationProperties.SetName(control,title);
         if(description is not null&&string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(control)))AutomationProperties.SetHelpText(control,description);
-        var row = new Grid { Margin = new Thickness(0,0,0,Tokens.SpaceMd), MinHeight = 52 }; row.ColumnDefinitions.Add(new ColumnDefinition()); row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var copy=Stack(Text(title,14), Text(description??"",12,true)); copy.Margin=new Thickness(0,0,18,0); if(description is null) copy.Children.RemoveAt(1); row.Children.Add(copy); Grid.SetColumn(control,1); if(control is FrameworkElement element){element.VerticalAlignment=VerticalAlignment.Center;element.Margin=new Thickness(0);element.MaxWidth=320;} row.Children.Add(control); return row;
+        var row = new Grid { Margin = new Thickness(0,0,0,14), MinHeight = 56 };
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
+        var copy = new StackPanel { Margin = new Thickness(0,0,24,0), VerticalAlignment = VerticalAlignment.Center };
+        var titleBlock = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
+        titleBlock.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
+        copy.Children.Add(titleBlock);
+        if(description is not null)
+        {
+            var descriptionBlock = new TextBlock { Text = description, FontSize = 12, Margin = new Thickness(0,3,0,0), LineHeight = 17, TextWrapping = TextWrapping.Wrap };
+            descriptionBlock.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+            copy.Children.Add(descriptionBlock);
+        }
+        row.Children.Add(copy);
+        Grid.SetColumn(control,1);
+        if(control is FrameworkElement element){element.VerticalAlignment=VerticalAlignment.Center;element.Margin=new Thickness(0);element.MaxWidth=320;}
+        row.Children.Add(control);
+        return row;
     }
     internal static CheckBox Check(string title, bool value, Action<bool> set) { var check = new CheckBox { Content = title, IsChecked = value }; check.Checked += (_,_) => set(true); check.Unchecked += (_,_) => set(false); return check; }
     internal static ComboBox Choice<T>(IEnumerable<T> values, T selected, Action<T> set)

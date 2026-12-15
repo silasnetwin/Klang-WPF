@@ -461,6 +461,10 @@ public sealed partial class MainWindow : ThemedWindow
         lastPageName = name;
         pageScroll.VerticalScrollBarVisibility=ScrollBarVisibility.Auto;
         page.Content=destination;
+        // A short, shallow fade keeps navigation calm without delaying interaction.
+        if(SystemParameters.ClientAreaAnimation)
+            page.BeginAnimation(UIElement.OpacityProperty,new DoubleAnimation(.86,1,TimeSpan.FromMilliseconds(180)){EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}});
+        else page.Opacity=1;
         if (pageScrollOffsets.TryGetValue(cacheKey, out var scrollOffset)) pageScroll.ScrollToVerticalOffset(scrollOffset);
         else pageScroll.ScrollToTop();
         UpdateFooter();
