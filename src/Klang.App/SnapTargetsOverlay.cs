@@ -13,8 +13,7 @@ namespace Klang.App;
 public sealed class SnapTargetsOverlay : Window
 {
     internal const double ZoneThickness=56;
-    internal const double HorizontalZoneLength=260;
-    internal const double VerticalZoneLength=220;
+    internal const double ZoneLength=260;
     internal const double ZoneInset=24;
     internal const double ZoneCornerRadius=18;
     internal const double FadeInMilliseconds=180;
@@ -137,13 +136,13 @@ public sealed class SnapTargetsOverlay : Window
         layoutWidth=width;layoutHeight=height;
         root.Width=width;root.Height=height;
         var thickness=Math.Min(ZoneThickness,Math.Min(width,height)/3);
-        var horizontal=Math.Min(HorizontalZoneLength,Math.Max(thickness,width-ZoneInset*2));
-        var vertical=Math.Min(VerticalZoneLength,Math.Max(thickness,height-ZoneInset*2));
+        // Every zone previews the same wide pill, so side targets are horizontal capsules too.
+        var length=Math.Min(ZoneLength,Math.Max(thickness,width-ZoneInset*2));
         var radius=new CornerRadius(Math.Min(ZoneCornerRadius,thickness/2));
-        Place(OverlaySnapPosition.BottomCenter,(width-horizontal)/2,height-thickness-ZoneInset,horizontal,thickness,radius);
-        Place(OverlaySnapPosition.TopCenter,(width-horizontal)/2,ZoneInset,horizontal,thickness,radius);
-        Place(OverlaySnapPosition.LeftCenter,ZoneInset,(height-vertical)/2,thickness,vertical,radius);
-        Place(OverlaySnapPosition.RightCenter,width-thickness-ZoneInset,(height-vertical)/2,thickness,vertical,radius);
+        Place(OverlaySnapPosition.BottomCenter,(width-length)/2,height-thickness-ZoneInset,length,thickness,radius);
+        Place(OverlaySnapPosition.TopCenter,(width-length)/2,ZoneInset,length,thickness,radius);
+        Place(OverlaySnapPosition.LeftCenter,ZoneInset,(height-thickness)/2,length,thickness,radius);
+        Place(OverlaySnapPosition.RightCenter,width-length-ZoneInset,(height-thickness)/2,length,thickness,radius);
     }
 
     private void Place(OverlaySnapPosition position,double left,double top,double width,double height,CornerRadius radius)

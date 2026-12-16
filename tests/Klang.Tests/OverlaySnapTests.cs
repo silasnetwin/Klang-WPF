@@ -15,15 +15,15 @@ public sealed class OverlaySnapTests
     [Fact]
     public void SnapMarginsMatchTheDocumentedContract()
     {
-        Assert.Equal(18.0, OverlaySnapGeometry.EdgeMargin);
+        Assert.Equal(16.0, OverlaySnapGeometry.EdgeMargin);
         Assert.Equal(28.0, OverlaySnapGeometry.SeasonalTopBuffer);
     }
 
     [Theory]
-    [InlineData(OverlaySnapPosition.BottomCenter, 740.0, 938.0)]
-    [InlineData(OverlaySnapPosition.TopCenter, 740.0, 18.0)]
-    [InlineData(OverlaySnapPosition.LeftCenter, 18.0, 478.0)]
-    [InlineData(OverlaySnapPosition.RightCenter, 1462.0, 478.0)]
+    [InlineData(OverlaySnapPosition.BottomCenter, 740.0, 940.0)]
+    [InlineData(OverlaySnapPosition.TopCenter, 740.0, 16.0)]
+    [InlineData(OverlaySnapPosition.LeftCenter, 16.0, 478.0)]
+    [InlineData(OverlaySnapPosition.RightCenter, 1464.0, 478.0)]
     public void TargetOriginPlacesEachZoneAgainstItsEdge(OverlaySnapPosition position, double x, double y)
         => Assert.Equal(new Point(x, y), OverlaySnapGeometry.TargetOrigin(position, Screen, Pill, seasonalIcon: false));
 
@@ -33,8 +33,8 @@ public sealed class OverlaySnapTests
         var plainTop = OverlaySnapGeometry.TargetOrigin(OverlaySnapPosition.TopCenter, Screen, Pill, seasonalIcon: false);
         var seasonalTop = OverlaySnapGeometry.TargetOrigin(OverlaySnapPosition.TopCenter, Screen, Pill, seasonalIcon: true);
 
-        Assert.Equal(new Point(740, 18), plainTop);
-        Assert.Equal(new Point(740, 46), seasonalTop);
+        Assert.Equal(new Point(740, 16), plainTop);
+        Assert.Equal(new Point(740, 44), seasonalTop);
         Assert.Equal(28.0, seasonalTop.Y - plainTop.Y);
         Assert.Equal(plainTop.X, seasonalTop.X);
 
@@ -94,10 +94,10 @@ public sealed class OverlaySnapTests
     }
 
     [Theory]
-    [InlineData(OverlaySnapPosition.BottomCenter, 2660.0, 938.0)]
-    [InlineData(OverlaySnapPosition.TopCenter, 2660.0, 18.0)]
-    [InlineData(OverlaySnapPosition.LeftCenter, 1938.0, 478.0)]
-    [InlineData(OverlaySnapPosition.RightCenter, 3382.0, 478.0)]
+    [InlineData(OverlaySnapPosition.BottomCenter, 2660.0, 940.0)]
+    [InlineData(OverlaySnapPosition.TopCenter, 2660.0, 16.0)]
+    [InlineData(OverlaySnapPosition.LeftCenter, 1936.0, 478.0)]
+    [InlineData(OverlaySnapPosition.RightCenter, 3384.0, 478.0)]
     public void SecondMonitorKeepsCoordinatesInsideThatMonitor(OverlaySnapPosition position, double x, double y)
     {
         var secondMonitor = new Rect(1920, 0, 1920, 1040);

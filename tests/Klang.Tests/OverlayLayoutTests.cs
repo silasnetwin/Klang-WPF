@@ -13,31 +13,61 @@ using Size = System.Windows.Size;
 
 namespace Klang.Tests;
 
-/// <summary>Covers the horizontal/vertical pill layout helpers and the seasonal anchor.</summary>
+/// <summary>Covers the unified horizontal pill layout and the seasonal anchor invariant.</summary>
 public sealed class OverlayLayoutTests
 {
     private static readonly Rect Screen = new(0, 0, 1920, 1040);
 
+    [Fact]
+    public void EdgeMarginMatchesTheDocumentedContract()
+        => Assert.Equal(16d, OverlaySnapGeometry.EdgeMargin);
+
     [Theory]
-    [InlineData(OverlaySnapPosition.BottomCenter, false)]
-    [InlineData(OverlaySnapPosition.TopCenter, false)]
-    [InlineData(OverlaySnapPosition.LeftCenter, true)]
-    [InlineData(OverlaySnapPosition.RightCenter, true)]
-    public void OnlyTheSideZonesUseTheVerticalCapsule(OverlaySnapPosition position, bool vertical)
-        => Assert.Equal(vertical, OverlaySnapGeometry.IsVertical(position));
+    [InlineData(OverlaySnapPosition.BottomCenter)]
+    [InlineData(OverlaySnapPosition.TopCenter)]
+    [InlineData(OverlaySnapPosition.LeftCenter)]
+    [InlineData(OverlaySnapPosition.RightCenter)]
+    public void AllZonesUseTheHorizontalPill(OverlaySnapPosition position)
+    {
+        Assert.False(OverlaySnapGeometry.IsVertical(position));
+        Assert.Equal(new Size(OverlaySnapGeometry.HorizontalWindowWidth, OverlaySnapGeometry.HorizontalWindowHeight), OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: false));
+        Assert.Equal(new Size(OverlaySnapGeometry.HorizontalLiveWindowWidth, OverlaySnapGeometry.HorizontalWindowHeight), OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: true));
+    }
 
     [Fact]
-    public void VerticalWindowLeavesRoomForTheCapsuleAndItsShadow()
+    public void LiveTextOnlyWidensTheWindow()
     {
-        var compact = OverlaySnapGeometry.WindowSizeFor(OverlaySnapPosition.LeftCenter, livePanelVisible: false);
-        Assert.Equal(OverlaySnapGeometry.VerticalWindowWidth, compact.Width);
-        Assert.Equal(OverlaySnapGeometry.VerticalWindowHeight, compact.Height);
-        Assert.True(compact.Width > OverlaySnapGeometry.VerticalPillWidth + 16);
-        Assert.True(compact.Height > OverlaySnapGeometry.VerticalPillHeight + 16);
+        var compact = OverlaySnapGeometry.WindowSizeFor(OverlaySnapPosition.BottomCenter, livePanelVisible: false);
+        var live = OverlaySnapGeometry.WindowSizeFor(OverlaySnapPosition.BottomCenter, livePanelVisible: true);
 
-        var live = OverlaySnapGeometry.WindowSizeFor(OverlaySnapPosition.RightCenter, livePanelVisible: true);
-        Assert.Equal(compact.Width + OverlaySnapGeometry.PanelGap + OverlaySnapGeometry.LivePanelWidth, live.Width);
+        Assert.True(live.Width > compact.Width);
         Assert.Equal(compact.Height, live.Height);
+    }
+
+    [Theory]
+    [InlineData(OverlaySnapPosition.BottomCenter, 856.0, 940.0)]
+    [InlineData(OverlaySnapPosition.TopCenter, 856.0, 16.0)]
+    [InlineData(OverlaySnapPosition.LeftCenter, 16.0, 478.0)]
+    [InlineData(OverlaySnapPosition.RightCenter, 1696.0, 478.0)]
+    public void TargetOriginPlacesEachZoneAgainstItsEdge(OverlaySnapPosition position, double x, double y)
+        => Assert.Equal(new Point(x, y), OverlaySnapGeometry.TargetOrigin(position, Screen, OverlaySnapGeometry.WindowSizeFor(position, false), seasonalIcon: false));
+
+    [Fact]
+    public void SeasonalTopBufferLiftsOnlyTheTopCenter()
+    {
+        var size = OverlaySnapGeometry.WindowSizeFor(OverlaySnapPosition.TopCenter, false);
+        var plainTop = OverlaySnapGeometry.TargetOrigin(OverlaySnapPosition.TopCenter, Screen, size, seasonalIcon: false);
+        var seasonalTop = OverlaySnapGeometry.TargetOrigin(OverlaySnapPosition.TopCenter, Screen, size, seasonalIcon: true);
+
+        Assert.Equal(new Point(856, 16), plainTop);
+        Assert.Equal(new Point(856, 44), seasonalTop);
+        Assert.Equal(OverlaySnapGeometry.SeasonalTopBuffer, seasonalTop.Y - plainTop.Y);
+        Assert.Equal(plainTop.X, seasonalTop.X);
+
+        foreach (var position in new[] { OverlaySnapPosition.BottomCenter, OverlaySnapPosition.LeftCenter, OverlaySnapPosition.RightCenter })
+            Assert.Equal(
+                OverlaySnapGeometry.TargetOrigin(position, Screen, size, seasonalIcon: false),
+                OverlaySnapGeometry.TargetOrigin(position, Screen, size, seasonalIcon: true));
     }
 
     [Theory]
@@ -49,9 +79,9 @@ public sealed class OverlayLayoutTests
     [InlineData(OverlaySnapPosition.LeftCenter, true)]
     [InlineData(OverlaySnapPosition.RightCenter, false)]
     [InlineData(OverlaySnapPosition.RightCenter, true)]
-    public void WindowSizesStayInsideAStandardWorkingArea(OverlaySnapPosition position, bool livePanel)
+    public void WindowSizesStayInsideAStandardWorkingArea(OverlaySnapPosition position, bool liveText)
     {
-        var size = OverlaySnapGeometry.WindowSizeFor(position, livePanel);
+        var size = OverlaySnapGeometry.WindowSizeFor(position, liveText);
         Assert.InRange(size.Width, 1d, Screen.Width);
         Assert.InRange(size.Height, 1d, Screen.Height);
 
@@ -61,97 +91,36 @@ public sealed class OverlayLayoutTests
     }
 
     [Theory]
+    [InlineData(OverlaySnapPosition.BottomCenter, false)]
+    [InlineData(OverlaySnapPosition.TopCenter, false)]
+    [InlineData(OverlaySnapPosition.TopCenter, true)]
     [InlineData(OverlaySnapPosition.LeftCenter, false)]
-    [InlineData(OverlaySnapPosition.LeftCenter, true)]
     [InlineData(OverlaySnapPosition.RightCenter, false)]
-    [InlineData(OverlaySnapPosition.RightCenter, true)]
-    public void VerticalTargetOriginsKeepTheWindowAgainstItsEdge(OverlaySnapPosition position, bool livePanel)
+    public void NearestReturnsTheZoneForItsOwnOrigin(OverlaySnapPosition position, bool seasonalIcon)
     {
-        var size = OverlaySnapGeometry.WindowSizeFor(position, livePanel);
-        var origin = OverlaySnapGeometry.TargetOrigin(position, Screen, size, seasonalIcon: false);
-
-        Assert.InRange(origin.X, Screen.Left, Screen.Right - size.Width);
-        Assert.InRange(origin.Y, Screen.Top, Screen.Bottom - size.Height);
-        if (position == OverlaySnapPosition.LeftCenter) Assert.Equal(Screen.Left + OverlaySnapGeometry.EdgeMargin, origin.X);
-        else Assert.Equal(Screen.Right - size.Width - OverlaySnapGeometry.EdgeMargin, origin.X);
-    }
-
-    [Theory]
-    [InlineData(OverlaySnapPosition.LeftCenter)]
-    [InlineData(OverlaySnapPosition.RightCenter)]
-    public void LivePanelSitsEightPixelsBesideTheCapsuleOnTheRequestedSide(OverlaySnapPosition position)
-    {
-        var size = OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: true);
-        var origin = OverlaySnapGeometry.TargetOrigin(position, Screen, size, seasonalIcon: false);
-        var pillInset = (OverlaySnapGeometry.VerticalWindowWidth - OverlaySnapGeometry.VerticalPillWidth) / 2;
-        var capsule = new Rect(
-            position == OverlaySnapPosition.RightCenter ? origin.X + size.Width - OverlaySnapGeometry.VerticalWindowWidth + pillInset : origin.X + pillInset,
-            origin.Y,
-            OverlaySnapGeometry.VerticalPillWidth,
-            OverlaySnapGeometry.VerticalPillHeight);
-
-        var panel = OverlaySnapGeometry.PanelBounds(position, Screen, capsule, new Size(OverlaySnapGeometry.LivePanelWidth, 160));
-
-        if (position == OverlaySnapPosition.LeftCenter) Assert.Equal(capsule.Right + OverlaySnapGeometry.PanelGap, panel.Left);
-        else Assert.Equal(capsule.Left - OverlaySnapGeometry.PanelGap, panel.Right);
-        Assert.True(Screen.Contains(panel));
+        var size = OverlaySnapGeometry.WindowSizeFor(position, false);
+        var origin = OverlaySnapGeometry.TargetOrigin(position, Screen, size, seasonalIcon);
+        Assert.Equal(position, OverlaySnapGeometry.Nearest(origin, Screen, size, seasonalIcon));
     }
 
     [Fact]
-    public void LivePanelFlipsWhenTheRequestedSideHasNoRoom()
-    {
-        var workingArea = new Rect(0, 0, 500, 400);
-        var capsule = new Rect(20, 100, OverlaySnapGeometry.VerticalWindowWidth, OverlaySnapGeometry.VerticalWindowHeight);
-
-        var panel = OverlaySnapGeometry.PanelBounds(OverlaySnapPosition.RightCenter, workingArea, capsule, new Size(OverlaySnapGeometry.LivePanelWidth, 160));
-
-        Assert.Equal(capsule.Right + OverlaySnapGeometry.PanelGap, panel.Left);
-        Assert.True(workingArea.Contains(panel));
-    }
-
-    [Fact]
-    public void LivePanelClampsIntoANarrowWorkingArea()
-    {
-        var workingArea = new Rect(0, 0, 360, 300);
-        var capsule = new Rect(0, 50, OverlaySnapGeometry.VerticalWindowWidth, OverlaySnapGeometry.VerticalWindowHeight);
-
-        var panel = OverlaySnapGeometry.PanelBounds(OverlaySnapPosition.LeftCenter, workingArea, capsule, new Size(OverlaySnapGeometry.LivePanelWidth, 160));
-
-        Assert.Equal(workingArea.Right - OverlaySnapGeometry.LivePanelWidth, panel.Left);
-        Assert.True(workingArea.Contains(panel));
-    }
-
-    [Fact]
-    public void SeasonalDecorKeepsItsTopRightAnchorWhenTheOrientationChanges() => RunWithController(controller =>
+    public void SeasonalDecorKeepsItsTopRightAnchorAcrossTheLiveCard() => RunWithController(controller =>
     {
         controller.Settings.SeasonalPreview = "christmas";
         var overlay = new RecordingOverlay(controller);
         overlay.RefreshSeasonalDecor();
 
-        Assert.False(overlay.IsVerticalLayout);
-        Assert.True(overlay.SeasonalAnchoredTopRight);
-        var horizontalAnchor = overlay.SeasonalAnchorRight;
-        Assert.Equal(8, horizontalAnchor);
+        var anchor = overlay.SeasonalAnchorRight;
+        Assert.Equal(8, anchor);
 
-        overlay.ApplySnapPosition(OverlaySnapPosition.LeftCenter);
-        Assert.True(overlay.IsVerticalLayout);
-        Assert.Equal(OverlaySnapPosition.LeftCenter, overlay.LayoutSnapPosition);
-        Assert.True(overlay.SeasonalAnchoredTopRight);
-        Assert.Equal(horizontalAnchor, overlay.SeasonalAnchorRight);
-        Assert.Equal(OverlaySnapGeometry.VerticalWindowWidth, overlay.Width);
-        Assert.Equal(OverlaySnapGeometry.VerticalWindowHeight, overlay.Height);
+        overlay.ShowLivePartial("Hallo Welt");
+        Assert.Equal("Hallo Welt", overlay.LivePartialText);
+        Assert.True(overlay.IsLivePreviewVisible);
+        Assert.Equal(anchor, overlay.SeasonalAnchorRight);
 
-        overlay.ApplySnapPosition(OverlaySnapPosition.RightCenter);
-        Assert.True(overlay.IsVerticalLayout);
-        Assert.True(overlay.SeasonalAnchoredTopRight);
-        Assert.Equal(horizontalAnchor, overlay.SeasonalAnchorRight);
-
-        overlay.ApplySnapPosition(OverlaySnapPosition.BottomCenter);
-        Assert.False(overlay.IsVerticalLayout);
-        Assert.True(overlay.SeasonalAnchoredTopRight);
-        Assert.Equal(horizontalAnchor, overlay.SeasonalAnchorRight);
-        Assert.Equal(OverlaySnapGeometry.HorizontalWindowWidth, overlay.Width);
-        Assert.Equal(OverlaySnapGeometry.HorizontalWindowHeight, overlay.Height);
+        overlay.ClearLivePartial();
+        Assert.Equal("", overlay.LivePartialText);
+        Assert.Equal(anchor, overlay.SeasonalAnchorRight);
     });
 
     private static void RunWithController(Action<AppController> action) => RunOnStaThread(() =>
