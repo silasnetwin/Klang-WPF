@@ -71,6 +71,8 @@ public sealed partial class MainWindow : ThemedWindow
     private CheckBox? homeAutoInsertSwitch;
     private TextBlock? homeAutoInsertHint;
     private bool updatingHomeControls;
+    private CheckBox? livePreviewToggle;
+    private bool syncingLivePreviewToggle;
     private IReadOnlyList<HistoryEntry> homeHistoryItems = [];
     private int homeHistoryVersion;
     private int homeRenderedHistoryVersion = -1;
@@ -162,8 +164,9 @@ public sealed partial class MainWindow : ThemedWindow
         c.Audio.Level += AudioLevel;
         c.History.Changed += OnHistoryChanged;
         c.SettingsSaved += InvalidateSettingsPageCache;
+        c.ModelSelectionChanged += RefreshModelDependentPages;
         SourceInitialized += (_,_) => Theme.Apply(c.Settings.Theme);
-        Closed += (_,_) => { c.Machine.Changed -= MachineChanged; c.PropertyChanged -= ControllerChanged; c.Audio.Level -= AudioLevel; c.History.Changed -= OnHistoryChanged; c.SettingsSaved -= InvalidateSettingsPageCache; };
+        Closed += (_,_) => { c.Machine.Changed -= MachineChanged; c.PropertyChanged -= ControllerChanged; c.Audio.Level -= AudioLevel; c.History.Changed -= OnHistoryChanged; c.SettingsSaved -= InvalidateSettingsPageCache; c.ModelSelectionChanged -= RefreshModelDependentPages; };
         Navigate("DictationHome");
     }
     private UIElement BuildCompactHeader()
@@ -595,6 +598,25 @@ public sealed partial class MainWindow : ThemedWindow
         {
             pageCache.Remove(key); pageCacheStamp.Remove(key);
         }
+    }
+    /// <summary>
+    /// Rebuilds cached model-dependent pages after the pill menu or a settings toggle changed
+    /// the active model or the live-text choice. The home page is re-rendered when visible so
+    /// its model dropdown and realtime badge never show stale values.
+    /// </summary>
+    private void RefreshModelDependentPages()
+    {
+        if (!Dispatcher.CheckAccess()) { Dispatcher.BeginInvoke(RefreshModelDependentPages); return; }
+        InvalidateCachedPages("DictationHome");
+        InvalidateSettingsPageCache();
+        // The Dictation page may stay visible (unsaved edits), so sync its toggle in place.
+        if (livePreviewToggle is not null)
+        {
+            syncingLivePreviewToggle = true;
+            try { livePreviewToggle.IsChecked = c.Settings.ShowLiveTextInPill; }
+            finally { syncingLivePreviewToggle = false; }
+        }
+        if (currentPage == "DictationHome") Navigate("DictationHome");
     }
     /// <summary>Builds one page. Cached pages are reused; only data pages are refreshed in the background.</summary>
     private FrameworkElement BuildPage(string name)
@@ -1100,6 +1122,8 @@ public sealed partial class MainWindow : ThemedWindow
                 if (modelSelector.SelectedItem is not ModelDefinition model) return;
                 c.Settings.SpeechModel = model.Id;
                 c.Settings.UseCustomSpeechModel = true;
+                // A concrete choice replaces the hardware profile, like the Dictation page.
+                c.Settings.AutoQuality = false;
                 c.SaveDesktopPreferences();
             };
         }
@@ -1392,7 +1416,7 @@ public sealed partial class MainWindow : ThemedWindow
         }
         if (homeModelBadgeText is not null)
         {
-            var realtime = homeLiveModelAvailable && c.Settings.LivePreview;
+            var realtime = homeLiveModelAvailable && c.Settings.ShowLiveTextInPill;
             homeModelBadgeText.Text = realtime ? "Echtzeit" : "Lokal";
             homeModelBadgeText.ToolTip = realtime ? "Live-Vorschau läuft mit dem installierten Streaming-Modell." : "Erkennung läuft lokal mit dem gewählten Modell.";
         }
@@ -1821,7 +1845,8 @@ public sealed partial class MainWindow : ThemedWindow
             c.Settings.UseCustomSpeechModel=true;c.Settings.AutoQuality=false;c.SaveSettings();Navigate("Dictation");
         });
         if(!turboInstalled&&!turboActive)turboButton.ToolTip="large-v3-turbo.bin ist nicht lokal vorhanden.";
-        var livePreview=Ui.Check("",c.Settings.LivePreview,x=>{c.Settings.LivePreview=x;c.SaveSettings();});
+        var livePreview=Ui.Check("",c.Settings.ShowLiveTextInPill,x=>{if(syncingLivePreviewToggle)return;c.Settings.ShowLiveTextInPill=x;c.SaveSettings();c.NotifyModelSelectionChanged();});
+        livePreviewToggle=livePreview;
         var liveModelHint=Ui.Text("",12,true);
         Button? liveModelButton=null;
         liveModelButton=Ui.AsyncButton("Live-Modell jetzt herunterladen (~55 MB)",async()=>

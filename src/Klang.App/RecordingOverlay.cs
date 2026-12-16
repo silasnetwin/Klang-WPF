@@ -35,6 +35,12 @@ public sealed class RecordingOverlay : ThemedWindow
     private static readonly Color ErrorRed=Color.FromRgb(0xFF,0x6B,0x6B);
     private static readonly Color StopBase=Color.FromRgb(0x2E,0x2E,0x36);
     private static readonly Color StopHover=Color.FromRgb(0x3F,0x3F,0x4A);
+    // The pill menu keeps its own dark palette in both themes, like the pill itself.
+    private static readonly Color MenuSurface=Color.FromRgb(0x18,0x18,0x1B);
+    private static readonly Color MenuBorder=Color.FromRgb(0x2F,0x2F,0x35);
+    private static readonly Color MenuInk=Color.FromRgb(0xF5,0xF5,0xF7);
+    private static readonly Color MenuAccent=Color.FromRgb(0x0A,0x84,0xFF);
+    private static readonly Color MenuHover=Color.FromRgb(0x2A,0x2A,0x30);
     private readonly AppController controller;
     private readonly TextBlock caption=new(){FontSize=11,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap};
     private readonly TextBlock detail=new(){FontSize=10,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap,Margin=new Thickness(4,0,8,0),Visibility=Visibility.Collapsed};
@@ -794,7 +800,9 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         if(closed)return;
         if(string.IsNullOrWhiteSpace(text)){ClearLivePartial();return;}
+        // Keep the newest text even while hidden so re-enabling the setting shows it at once.
         livePartial=text;
+        if(!controller.Settings.ShowLiveTextInPill)return;
         if(!livePartialActive)
         {
             livePartialActive=true;
@@ -805,6 +813,17 @@ public sealed class RecordingOverlay : ThemedWindow
             PositionOverlay();
         }
         RenderLivePartial();
+    }
+    /// <summary>Applies the live-text setting immediately, also while a recording is running.</summary>
+    internal void ApplyLiveTextVisibility()
+    {
+        if(closed)return;
+        if(!controller.Settings.ShowLiveTextInPill)
+        {
+            if(livePartialActive){EndLivePartial(restoreChrome:expanded,keepText:true);PositionOverlay();}
+            return;
+        }
+        if(!string.IsNullOrWhiteSpace(livePartial))ShowLivePartial(livePartial);
     }
     /// <summary>Removes the live partial text and returns the pill to its single-line shape.</summary>
     public void ClearLivePartial()
@@ -864,9 +883,9 @@ public sealed class RecordingOverlay : ThemedWindow
         decorHost.Visibility=decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
     }
     /// <summary>Drops the live text and optionally restores the pill shape for the current state.</summary>
-    private void EndLivePartial(bool restoreChrome)
+    private void EndLivePartial(bool restoreChrome,bool keepText=false)
     {
-        livePartial="";
+        if(!keepText)livePartial="";
         if(!livePartialActive)return;
         livePartialActive=false;
         StopCursorBlink();
@@ -914,24 +933,78 @@ public sealed class RecordingOverlay : ThemedWindow
 
     private ContextMenu BuildContextMenu()
     {
-        var menu = new ContextMenu();
-        menu.Background = new SolidColorBrush(Color.FromRgb(0x1C,0x1C,0x1E));
-        menu.BorderBrush = new SolidColorBrush(Color.FromArgb(0x40,0xFF,0xFF,0xFF));
-        menu.BorderThickness = new Thickness(1);
-        menu.Padding = new Thickness(6);
-        menu.HasDropShadow = true;
+        var ink = new SolidColorBrush(MenuInk);
+        var menu = new ContextMenu
+        {
+            Background = new SolidColorBrush(MenuSurface),
+            BorderBrush = new SolidColorBrush(MenuBorder),
+            Foreground = ink,
+            BorderThickness = new Thickness(1),
+            Padding = new Thickness(6),
+            HasDropShadow = true
+        };
+        // The shared menu template paints check marks and the submenu chrome from these
+        // dynamic resources. Overriding them here keeps the pill menu dark in both themes.
+        menu.Resources["Accent"] = new SolidColorBrush(MenuAccent);
+        menu.Resources["SurfaceElevated"] = new SolidColorBrush(MenuSurface);
+        menu.Resources["Border"] = new SolidColorBrush(MenuBorder);
+        menu.Resources["Ink"] = ink;
+        menu.Resources["Line"] = new SolidColorBrush(MenuBorder);
+        menu.Resources["Hover"] = new SolidColorBrush(MenuHover);
+        menu.Resources["SurfaceSelected"] = new SolidColorBrush(MenuHover);
+        menu.Resources["TextSecondary"] = new SolidColorBrush(Color.FromRgb(0xA1, 0xA1, 0xA6));
 
         if (errorDetails is string message)
         {
-            var full=new MenuItem{Header=new TextBlock{Text=message,TextWrapping=TextWrapping.Wrap,MaxWidth=420,Foreground=Brushes.White},StaysOpenOnClick=true};
+            var full=new MenuItem{Header=new TextBlock{Text=message,TextWrapping=TextWrapping.Wrap,MaxWidth=420,Foreground=ink},StaysOpenOnClick=true};
             System.Windows.Automation.AutomationProperties.SetName(full,message);
             menu.Items.Add(full);
-            var copy=new MenuItem{Header="Fehlerdetails kopieren"};copy.Click+=(_,_)=>controller.Clipboard.SetText(message);menu.Items.Add(copy);
+            var copy=new MenuItem{Header="Fehlerdetails kopieren",Foreground=ink};copy.Click+=(_,_)=>controller.Clipboard.SetText(message);menu.Items.Add(copy);
             return menu;
         }
 
-        void Add(string text,string icon,Func<Task> action){var item=new MenuItem{Header=text,Icon=Ui.Icon(icon,14),Foreground=Brushes.White};item.Click+=async(_,_)=>{try{await action();}catch(Exception error){controller.Notify(error.Message);}};menu.Items.Add(item);}
-        void AddImmediate(string text,string icon,Action action){var item=new MenuItem{Header=text,Icon=Ui.Icon(icon,14),Foreground=Brushes.White};item.Click+=(_,_)=>action();menu.Items.Add(item);}
+        void Add(string text,string icon,Func<Task> action){var item=new MenuItem{Header=text,Icon=Ui.Icon(icon,14),Foreground=ink};item.Click+=async(_,_)=>{try{await action();}catch(Exception error){controller.Notify(error.Message);}};menu.Items.Add(item);}
+        void AddImmediate(string text,string icon,Action action){var item=new MenuItem{Header=text,Icon=Ui.Icon(icon,14),Foreground=ink};item.Click+=(_,_)=>action();menu.Items.Add(item);}
+
+        // Live controls come first and never cancel a running recording: they only change
+        // what the pill displays and which model is active.
+        var liveToggle = new MenuItem { Header = "Live-Text in Pill anzeigen", Foreground = ink, IsCheckable = true, IsChecked = controller.Settings.ShowLiveTextInPill };
+        liveToggle.Click += (_, _) => controller.SetShowLiveTextInPill(liveToggle.IsChecked);
+        menu.Items.Add(liveToggle);
+        menu.Items.Add(new Separator());
+
+        var liveModel = AppController.SelectLiveModel(controller.Models.Catalog.Where(model => AppController.IsLivePreviewModel(model) && controller.Models.IsInstalled(model)), controller.Settings.Language);
+        var useLive = new MenuItem { Header = "Live-Modell verwenden (Echtzeit)", Foreground = ink, Icon = Ui.Icon(Ui.MicSvgIcon, 14) };
+        if (liveModel is null)
+        {
+            useLive.IsEnabled = false;
+            useLive.ToolTip = "Kein Live-Modell installiert. Unter Diktat herunterladen.";
+        }
+        else
+        {
+            useLive.ToolTip = liveModel.Name;
+            useLive.Click += (_, _) => controller.ActivateModel(liveModel);
+        }
+        menu.Items.Add(useLive);
+
+        var standardMenu = new MenuItem { Header = "Standard-Modell wählen", Foreground = ink };
+        var standardModels = AppController.InstalledStandardModels(controller.Models.Catalog, controller.Models.IsInstalled);
+        var standardEntries = new List<(MenuItem Item, ModelDefinition Model)>();
+        void RefreshStandardChecks()
+        {
+            foreach (var (entry, model) in standardEntries) entry.IsChecked = model.Id == controller.EffectiveSpeechModel;
+        }
+        foreach (var model in standardModels)
+        {
+            var choice = new MenuItem { Header = model.Name, Foreground = ink, IsCheckable = true, Tag = model };
+            choice.Click += (_, _) => { controller.ActivateModel(model); RefreshStandardChecks(); };
+            standardEntries.Add((choice, model));
+            standardMenu.Items.Add(choice);
+        }
+        RefreshStandardChecks();
+        if (standardModels.Count == 0) standardMenu.Items.Add(new MenuItem { Header = "Keine Standard-Modelle installiert", Foreground = ink, IsEnabled = false });
+        menu.Items.Add(standardMenu);
+        menu.Items.Add(new Separator());
 
         if (controller.Busy || state is OperationState.Recording or OperationState.Transcribing or OperationState.Enhancing or OperationState.Inserting)
         {
@@ -949,9 +1022,10 @@ public sealed class RecordingOverlay : ThemedWindow
             }
         }
         menu.Items.Add(new Separator());
-        var settingsItem=new MenuItem{Header="Einstellungen…",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=Brushes.White};settingsItem.Click+=(_,_)=>{ dismiss.Stop(); controller.OpenWorkspace("General"); };menu.Items.Add(settingsItem);
-        var open=new MenuItem{Header="Klang öffnen",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=Brushes.White};open.Click+=(_,_)=>controller.OpenWorkspace("Overview");menu.Items.Add(open);
-        var reset=new MenuItem{Header="Position zurücksetzen",Icon=Ui.Icon(Ui.RetrySvgIcon,14),Foreground=Brushes.White};reset.Click+=(_,_)=>ResetPosition();menu.Items.Add(new Separator());menu.Items.Add(reset);
+
+        var settingsItem=new MenuItem{Header="Einstellungen…",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=ink};settingsItem.Click+=(_,_)=>{ dismiss.Stop(); controller.OpenWorkspace("General"); };menu.Items.Add(settingsItem);
+        var open=new MenuItem{Header="Klang öffnen",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=ink};open.Click+=(_,_)=>controller.OpenWorkspace("Overview");menu.Items.Add(open);
+        var reset=new MenuItem{Header="Position zurücksetzen",Icon=Ui.Icon(Ui.RetrySvgIcon,14),Foreground=ink};reset.Click+=(_,_)=>ResetPosition();menu.Items.Add(new Separator());menu.Items.Add(reset);
         return menu;
     }
 

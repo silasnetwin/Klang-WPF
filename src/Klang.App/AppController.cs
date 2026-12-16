@@ -946,7 +946,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     {
         StopLivePreview();
         LivePreview = "";
-        if (!Settings.LivePreview) return;
+        if (!Settings.ShowLiveTextInPill) return;
         if (StartLiveStreaming(sourcePath, token)) return;
         var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
         previewCts = cts;
@@ -977,6 +977,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                         var language = Speech is TranscriptionEngineRouter router ? router.LanguageFor(modelPath, Languages.SpeechCode(Settings.Language)) : Languages.SpeechCode(Settings.Language);
                         var result = await Speech.TranscribeAsync(snapshot, modelPath, language, VocabularyPrompt.Build(Settings.Language, KlangDictionary.PromptTerms(Settings.PromptVocabulary, Settings.VocabularyCorrections, Settings.TechVocabulary, Settings.BusinessVocabulary)), true, cts.Token).ConfigureAwait(false);
                         var text = (result.Text ?? "").Trim();
+                        if (!Settings.ShowLiveTextInPill) continue;
                         if (!string.IsNullOrWhiteSpace(text) && text != last)
                         {
                             last = text;
@@ -1035,30 +1036,108 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         }
     }
     /// <summary>The catalog entry of the live streaming model for a language, preferring DE.</summary>
-    public ModelDefinition? LiveSpeechModel(string? language)
+    public ModelDefinition? LiveSpeechModel(string? language) => SelectLiveModel(Models.Catalog, language);
+    /// <summary>
+    /// Picks the live preview model for a language: exact language suffix first, then German,
+    /// then any streaming entry. Pure catalog logic, so tests need no model files.
+    /// </summary>
+    internal static ModelDefinition? SelectLiveModel(IEnumerable<ModelDefinition> catalog, string? language)
     {
+        var models = catalog.Where(IsLivePreviewModel).ToArray();
         var code = (language ?? "").Trim().ToLowerInvariant();
         if (code == "gsw") code = "de";
         code = code.Split('-', '_')[0];
-        return Models.Catalog.FirstOrDefault(model => model.Engine == SherpaLiveStreamingOptions.EngineName && model.Id.EndsWith("-" + code, StringComparison.OrdinalIgnoreCase))
-            ?? Models.Catalog.FirstOrDefault(model => model.Engine == SherpaLiveStreamingOptions.EngineName && model.Id.EndsWith("-de", StringComparison.OrdinalIgnoreCase))
-            ?? Models.Catalog.FirstOrDefault(model => model.Engine == SherpaLiveStreamingOptions.EngineName);
+        return models.FirstOrDefault(model => code.Length != 0 && model.Id.EndsWith("-" + code, StringComparison.OrdinalIgnoreCase))
+            ?? models.FirstOrDefault(model => model.Id.EndsWith("-de", StringComparison.OrdinalIgnoreCase))
+            ?? models.FirstOrDefault();
+    }
+    /// <summary>True when the catalog entry feeds the preview-only live engine, not the final transcript.</summary>
+    internal static bool IsLivePreviewModel(ModelDefinition model) => model.Engine == SherpaLiveStreamingOptions.EngineName;
+    /// <summary>True when the catalog entry can produce the final transcript.</summary>
+    internal static bool IsStandardSpeechModel(ModelDefinition model) => model.Engine is "Whisper" or "NeMo-Speech.cpp" or "Qwen3-ASR";
+    /// <summary>Every installed model that can produce the final transcript, in catalog order.</summary>
+    internal static IReadOnlyList<ModelDefinition> InstalledStandardModels(IEnumerable<ModelDefinition> catalog, Func<ModelDefinition, bool> installed) =>
+        catalog.Where(model => IsStandardSpeechModel(model) && installed(model)).ToArray();
+    /// <summary>
+    /// Applies a model chosen in the pill menu. A live model only enables the preview text and
+    /// never replaces the speech model; a standard model becomes the active transcript model.
+    /// Returns true for a live choice.
+    /// </summary>
+    internal static bool ApplyModelChoice(AppSettings settings, ModelDefinition model)
+    {
+        if (IsLivePreviewModel(model))
+        {
+            settings.ShowLiveTextInPill = true;
+            return true;
+        }
+        settings.SpeechModel = model.Id;
+        settings.UseCustomSpeechModel = true;
+        // An explicit choice must win over the hardware profile, like the Dictation page does.
+        settings.AutoQuality = false;
+        return false;
     }
     /// <summary>True when at least one live streaming model is installed.</summary>
-    public bool LiveSpeechModelInstalled => Models.Catalog.Any(model => model.Engine == SherpaLiveStreamingOptions.EngineName && Models.IsInstalled(model));
-    private void ForwardLivePartial(string text)
+    public bool LiveSpeechModelInstalled => Models.Catalog.Any(model => IsLivePreviewModel(model) && Models.IsInstalled(model));
+    /// <summary>Applies the live-text choice from the pill menu immediately and persists it.</summary>
+    public void SetShowLiveTextInPill(bool enabled)
     {
-        Application.Current?.Dispatcher.BeginInvoke(() =>
+        Settings.ShowLiveTextInPill = enabled;
+        // Save directly: SaveDesktopPreferences would collapse an idle pill while its menu is open.
+        SettingsStore.Save(Settings);
+        NotifyModelSelectionChanged();
+        overlay?.ApplyLiveTextVisibility();
+    }
+    /// <summary>Activates a model from the pill menu without touching a running recording.</summary>
+    public void ActivateModel(ModelDefinition model)
+    {
+        ApplyModelChoice(Settings, model);
+        SettingsStore.Save(Settings);
+        NotifyModelSelectionChanged();
+        overlay?.ApplyLiveTextVisibility();
+    }
+    /// <summary>Raised after a model or live-preview choice changed outside the main window, so cached pages refresh.</summary>
+    public event Action? ModelSelectionChanged;
+    /// <summary>Refreshes model-dependent bindings and pages after a pill-menu or settings change.</summary>
+    public void NotifyModelSelectionChanged()
+    {
+        Changed(nameof(EffectiveSpeechModel));
+        Changed(nameof(EffectiveSpeechModelDefinition));
+        Changed(nameof(SpeechModelName));
+        Changed(nameof(SpeechEngineName));
+        Changed(nameof(ProcessingSummary));
+        ModelSelectionChanged?.Invoke();
+    }
+    private void ForwardLivePartial(string text) => MarshalLivePartial(text, liveEngine);
+    /// <summary>
+    /// Marshals a streaming partial to the overlay's WPF dispatcher. The visibility gate runs on
+    /// the UI thread, so a state or setting change between the engine event and the callback can
+    /// never show stale text. Internal so a fake engine can verify the marshalling in tests.
+    /// </summary>
+    internal void MarshalLivePartial(string text, ILiveStreamingTranscriptionEngine? engine)
+    {
+        var dispatcher = overlay?.Dispatcher ?? Application.Current?.Dispatcher;
+        void Apply()
         {
-            if (liveEngine is null || Machine.State != OperationState.Recording || string.IsNullOrWhiteSpace(text)) return;
+            if (!Settings.ShowLiveTextInPill) return;
+            if (engine is null || Machine.State != OperationState.Recording || string.IsNullOrWhiteSpace(text)) return;
             LivePreview = text;
             overlay?.ShowLivePartial(text);
-        });
+        }
+        if (dispatcher is null || dispatcher.CheckAccess()) Apply();
+        else dispatcher.BeginInvoke(new Action(Apply));
     }
+    /// <summary>Live feed read size: 3200 samples at 16 kHz are a 200 ms chunk (inside the 150-250 ms window).</summary>
+    internal const int LiveChunkSamples = 3200;
+    internal const int LiveSampleRate = 16000;
     /// <summary>
     /// Tails the microphone WAV while it is written and feeds 16 kHz mono chunks to the
     /// streaming engine. Stops quietly when the capture ends or the preview is cancelled.
     /// </summary>
+    /// <remarks>
+    /// The capture file is mono-mixed by <see cref="GrowingWaveFileReader"/> and resampled to
+    /// 16 kHz by <see cref="AudioFiles.Mono16k"/>, so the engine only ever receives mono 16 kHz
+    /// audio regardless of the main speech model.
+    /// </remarks>
     private async Task FeedLiveAudioAsync(string path, CancellationToken token)
     {
         GrowingWaveFileReader? wave = null;
@@ -1075,14 +1154,14 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             using (wave)
             {
                 var provider = AudioFiles.Mono16k(wave);
-                var buffer = new float[3200];
+                var buffer = new float[LiveChunkSamples];
                 while (!token.IsCancellationRequested)
                 {
                     var read = provider.Read(buffer, 0, buffer.Length);
                     if (read <= 0) { await Task.Delay(60, token).ConfigureAwait(false); continue; }
                     var chunk = new float[read];
                     Array.Copy(buffer, chunk, read);
-                    liveEngine?.AcceptWaveform(chunk, 16000);
+                    liveEngine?.AcceptWaveform(chunk, LiveSampleRate);
                 }
             }
         }

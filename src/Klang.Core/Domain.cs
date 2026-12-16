@@ -143,8 +143,18 @@ public sealed class AppSettings
     public bool ShowQuickActions {get;set;} = true;
     /// <summary>Opt-in brief confirmation inside the compact recording pill. Errors stay visible.</summary>
     public bool ShowSuccessConfirmation {get;set;}
-    /// <summary>Shows the live recognized text in the recording pill while speaking. On by default.</summary>
-    public bool LivePreview {get;set;}=true;
+    private bool showLiveTextInPill = true;
+    /// <summary>
+    /// Legacy alias of <see cref="ShowLiveTextInPill"/>: both names share one value so old
+    /// settings files and existing code keep working. Declared first so a file that contains
+    /// both properties resolves the canonical <see cref="ShowLiveTextInPill"/> last.
+    /// </summary>
+    public bool LivePreview { get => showLiveTextInPill; set => showLiveTextInPill = value; }
+    /// <summary>
+    /// Canonical setting: shows the live recognized text in the recording pill while speaking.
+    /// On by default. The preview only changes what the pill displays, never the final transcript.
+    /// </summary>
+    public bool ShowLiveTextInPill { get => showLiveTextInPill; set => showLiveTextInPill = value; }
     public bool SelectionActions { get; set; } = true;
     public bool RemoveFillers { get; set; }
     /// <summary>Optional birthday (month/day) for a small overlay easter egg. Not shown elsewhere.</summary>
