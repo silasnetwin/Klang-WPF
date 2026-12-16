@@ -3,7 +3,7 @@
 ; Compile:                  ISCC.exe /DAppVersion=0.1.3 installer\Klang.iss
 
 #ifndef AppVersion
-  #define AppVersion "0.1.3"
+  #define AppVersion "1.0.0"
 #endif
 #ifndef SourceDir
   #define SourceDir "..\dist\release\Klang"

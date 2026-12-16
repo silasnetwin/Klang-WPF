@@ -22,7 +22,7 @@ if(!$SkipTests)
 }
 
 # Self-contained publish: WPF runtime, embedded branding/seasonal resources, app content.
-& $dotnet publish src/Klang.App -c $Configuration -r $Runtime --self-contained true -o $output '-p:PublishTrimmed=false'
+& $dotnet publish src/Klang.App -c $Configuration -r $Runtime --self-contained true -o $output '-p:PublishTrimmed=false' '-p:DebugType=None' '-p:DebugSymbols=false'
 if($LASTEXITCODE -ne 0){throw 'dotnet publish failed.'}
 
 # Native / third-party runtime files that are produced by build.ps1.

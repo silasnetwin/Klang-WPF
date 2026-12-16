@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  Version 0.1.3 · Herausgeber: SilasNet · <a href="https://klang.silasnet.win">klang.silasnet.win</a> · <a href="https://github.com/silasnetwin/Klang-WPF">Quellcode</a>
+  Version 1.0.0 · Herausgeber: SilasNet · <a href="https://klang.silasnet.win">klang.silasnet.win</a> · <a href="https://github.com/silasnetwin/Klang-WPF">Quellcode</a>
 </p>
 
 ## Kurzüberblick
