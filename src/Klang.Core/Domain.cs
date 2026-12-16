@@ -108,6 +108,8 @@ public enum InsertionStrategy { Automatic, Clipboard, Unicode, Compatibility }
 public enum SpeechQuality { Fast, Balanced, Maximum }
 public enum OutputCasing { Normal, Lowercase, Uppercase }
 public enum ModelUnloadPolicy { Immediate, AfterTwoMinutes, AfterFiveMinutes, Never, AfterOneMinute, AfterFifteenMinutes }
+/// <summary>Snap zone of the floating recording pill inside a screen's working area.</summary>
+public enum OverlaySnapPosition { BottomCenter, TopCenter, LeftCenter, RightCenter }
 public sealed record Hotkey(uint Modifiers, uint Key)
 {
     public override string ToString() => $"{((Modifiers & 2) != 0 ? "Ctrl + " : "")}{((Modifiers & 4) != 0 ? "Shift + " : "")}{((Modifiers & 1) != 0 ? "Alt + " : "")}{((Modifiers & 8) != 0 ? "Win + " : "")}{KeyName(Key)}";
@@ -215,6 +217,8 @@ public sealed class AppSettings
     public int? OverlayPixelTop {get;set;}
     /// <summary>True only after the pill was dragged in the new floating mode; older pixel values are ignored.</summary>
     public bool OverlayPositionCustom {get;set;}
+    /// <summary>Preferred snap zone of the floating pill when no custom drag position is set.</summary>
+    public OverlaySnapPosition OverlaySnapPosition { get; set; } = OverlaySnapPosition.BottomCenter;
     public List<string> CustomWords { get; set; } = ["Klang", "SilasNet"];
     /// <summary>Names imported by the user from txt/csv/vcf. Kept entirely local.</summary>
     public List<string> ImportedNames { get; set; } = [];
@@ -294,6 +298,7 @@ public sealed class AppSettings
         if(string.IsNullOrWhiteSpace(LocalGrammarModel)||LocalGrammarModel.Length>120)LocalGrammarModel="qwen3.5:4b";
         if(Sounds is not ("Off" or "Minimal" or "Standard"))Sounds="Off";
         if(!double.IsFinite(OverlayLeft)||!double.IsFinite(OverlayTop))throw new InvalidDataException("Invalid overlay position.");
+        if(!Enum.IsDefined(OverlaySnapPosition))OverlaySnapPosition=OverlaySnapPosition.BottomCenter;
         if(!Enum.IsDefined(Quality)||!Enum.IsDefined(OutputCasing))throw new InvalidDataException("Invalid transcription preferences.");
         if(HistoryRetentionDays is <0 or >3650)throw new InvalidDataException("Choose a history retention period between 0 and 3650 days.");
         if (new[] { PlainHotkey, PushToTalkHotkey, EditHotkey }.Distinct().Count() != 3) throw new InvalidDataException("Each action needs a different shortcut.");

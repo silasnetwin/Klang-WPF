@@ -1705,6 +1705,15 @@ public sealed partial class MainWindow : ThemedWindow
     private UIElement General()
     {
         var appearance=Ui.Choice(new[]{"System","Light","Dark"},c.Settings.Theme,x=> { c.Settings.Theme=x; Theme.Apply(x); });
+        var overlayPosition=Ui.Choice(new[]{"Unten","Oben","Links","Rechts"},OverlayPositionLabel(c.Settings.OverlaySnapPosition),label=>
+        {
+            var position=OverlayPositionFromLabel(label);
+            if(c.Settings.OverlaySnapPosition==position)return;
+            c.Settings.OverlaySnapPosition=position;
+            c.SaveSettings();
+            // Drops an old dragged pixel position so the chosen snap zone applies immediately.
+            c.ResetOverlayPosition();
+        });
         var startup=Ui.Check("",c.Settings.LaunchAtLogin,x=>c.Settings.LaunchAtLogin=x);
         var updates=Ui.Check("",c.Settings.GithubUpdateChecks,x=>{c.Settings.GithubUpdateChecks=x;c.SaveDesktopPreferences();});
         var discord=Ui.Check("",c.Settings.DiscordRichPresence,x=>{c.Settings.DiscordRichPresence=x;c.ApplyDiscordPresence();});
@@ -1741,6 +1750,7 @@ public sealed partial class MainWindow : ThemedWindow
         });
 
         return Ui.Stack(Ui.CompactCard(Ui.Text("Darstellung & Start",18),Ui.CompactSettingRow("Erscheinungsbild","Windows folgen oder ein Design wählen.",appearance),
+            Ui.CompactSettingRow("Position der Aufnahmeleiste","Legt fest, wo die schwebende Pill standardmäßig erscheint. Ziehen bleibt weiterhin möglich.",overlayPosition),
             Ui.CompactSettingRow("Fenster im Vordergrund halten","Gilt für diese Fenstersitzung.",Ui.Check("",Topmost,x=>Topmost=x)),
             Ui.CompactSettingRow("Mit Windows starten","Hält Klang über das Infobereich-Symbol verfügbar.",startup),
             Ui.CompactSettingRow("Automatische Update-Prüfung","Optional GitHub-Releases suchen. Lädt oder installiert nie automatisch.",updates),Ui.Button("Update-Center",()=>Navigate("Updates"))),
@@ -1752,6 +1762,20 @@ public sealed partial class MainWindow : ThemedWindow
                 Ui.CompactSettingRow("Saison-Deko (Vorschau)","Zum Testen der fünf saisonalen Pill-Icons. Automatisch folgt dem Datum.", seasonal),
                 Ui.Row(Ui.Button("Intro erneut starten",()=>{ c.Settings.Onboarded=false; welcomeStep=0; Navigate("Welcome"); }))));
     }
+    private static string OverlayPositionLabel(OverlaySnapPosition position) => position switch
+    {
+        OverlaySnapPosition.TopCenter => "Oben",
+        OverlaySnapPosition.LeftCenter => "Links",
+        OverlaySnapPosition.RightCenter => "Rechts",
+        _ => "Unten"
+    };
+    private static OverlaySnapPosition OverlayPositionFromLabel(string label) => label switch
+    {
+        "Oben" => OverlaySnapPosition.TopCenter,
+        "Links" => OverlaySnapPosition.LeftCenter,
+        "Rechts" => OverlaySnapPosition.RightCenter,
+        _ => OverlaySnapPosition.BottomCenter
+    };
     private List<LanguageChoice> LanguageChoices()
     {
         var languages=c.SupportedLanguages().Select(x=>new LanguageChoice(x.Code,x.Name)).ToList();

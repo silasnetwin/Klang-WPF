@@ -6,6 +6,8 @@ using System.Windows.Media.Animation;
 using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using Klang.WindowsIntegration;
+using Point = System.Windows.Point;
+using Size = System.Windows.Size;
 namespace Klang.App;
 
 /// <summary>The visual states the floating pill can present.</summary>
@@ -74,6 +76,9 @@ public sealed class RecordingOverlay : ThemedWindow
     private bool positioning;
     private System.Drawing.Point dragStartCursor;
     private (int Left,int Top) dragStartWindow;
+    private SnapTargetsOverlay? snapTargets;
+    private DispatcherTimer? snapTimer;
+    private bool snapping;
     private bool notice;
     private bool expanded;
     private bool demoMode;
@@ -91,6 +96,8 @@ public sealed class RecordingOverlay : ThemedWindow
     internal int DecorZIndex=>System.Windows.Controls.Panel.GetZIndex(decorHost);
     internal int ControlsZIndex=>System.Windows.Controls.Panel.GetZIndex(compact);
     internal bool SeasonalDecorVisible=>decorHost.Visibility==Visibility.Visible&&decorHost.Content is not null;
+    /// <summary>The seasonal icon is painted above the pill and needs the extra top buffer while snapped.</summary>
+    internal bool SeasonalIconActive=>decorHost.Content is not null&&decorStyle.OffsetY<0;
     internal string LivePartialText=>livePartial;
     internal bool IsLivePreviewVisible=>livePartialActive&&liveRow.Visibility==Visibility.Visible;
     /// <summary>Right anchor of the seasonal icon relative to the pill's outer right edge (positive = outside the pill).</summary>
@@ -211,7 +218,7 @@ public sealed class RecordingOverlay : ThemedWindow
             System.Windows.Automation.AutomationProperties.SetName(timerText,"Aufnahmedauer "+text);
         },Dispatcher);timer.Stop();
         dismiss=new DispatcherTimer{Interval=TimeSpan.FromSeconds(7)};dismiss.Tick+=(_,_)=>{dismiss.Stop();if(!controller.Busy)Dismiss();};
-        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
+        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
         MaybePlaySeasonalSparkle();
     }
 
@@ -293,7 +300,7 @@ public sealed class RecordingOverlay : ThemedWindow
         demoMode=false;
         waveform.EndDemo();
     }
-    /// <summary>Moves the pill back to the default bottom-center position.</summary>
+    /// <summary>Drops a legacy dragged pixel position and returns the pill to its configured snap zone.</summary>
     internal void ResetPosition()
     {
         controller.Settings.OverlayPixelLeft=null;
@@ -387,6 +394,8 @@ public sealed class RecordingOverlay : ThemedWindow
         var handle=new WindowInteropHelper(this).Handle;
         if(handle==nint.Zero)return;
         e.Handled=true;
+        // A new grab takes over from a running snap animation.
+        StopSnapAnimation();
         dragStartCursor=System.Windows.Forms.Cursor.Position;
         dragStartWindow=WindowIntegration.WindowPosition(handle);
         dragMoved=false;pointerDown=true;
@@ -406,6 +415,9 @@ public sealed class RecordingOverlay : ThemedWindow
         var bounds=WindowIntegration.WindowBounds(handle);
         var width=Math.Max(1,bounds.Right-bounds.Left);var height=Math.Max(1,bounds.Bottom-bounds.Top);
         var (left,top)=ClampToDesktop(dragStartWindow.Left+dx,dragStartWindow.Top+dy,width,height);
+        // Show the drop targets first so the pill stays above them for the rest of the drag.
+        UpdateSnapTargets(cursor,left,top);
+        if(!pointerDown)return;
         WindowIntegration.MoveFloatingOverlay(handle,left,top,width,height);
     }
     private void EndPointer(object sender,System.Windows.Input.MouseButtonEventArgs e)
@@ -417,21 +429,11 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         pointerDown=false;
         try{ReleaseMouseCapture();}catch{}
+        // Drop targets disappear the moment the pointer is released, before the pill eases in.
+        HideSnapTargets();
         if(dragMoved)
         {
-            if(save)
-            {
-                var handle=new WindowInteropHelper(this).Handle;
-                if(handle!=nint.Zero)
-                {
-                    var (left,top)=WindowIntegration.WindowPosition(handle);
-                    controller.Settings.OverlayPixelLeft=left;
-                    controller.Settings.OverlayPixelTop=top;
-                    controller.Settings.OverlayPositionCustom=true;
-                    // Save directly: SaveSettings() would refresh the idle overlay and collapse it.
-                    controller.SettingsStore.Save(controller.Settings);
-                }
-            }
+            if(save)SnapToNearestZone();
             dragMoved=false;
             return;
         }
@@ -454,17 +456,94 @@ public sealed class RecordingOverlay : ThemedWindow
         return (Math.Clamp(left,minLeft,Math.Max(minLeft,maxRight-width)),
                 Math.Clamp(top,minTop,Math.Max(minTop,maxBottom-height)));
     }
+    /// <summary>Shows the click-through drop targets on the cursor's monitor and highlights the nearest zone.</summary>
+    private void UpdateSnapTargets(System.Drawing.Point cursor,int windowLeft,int windowTop)
+    {
+        var area=System.Windows.Forms.Screen.FromPoint(cursor).WorkingArea;
+        var scale=SnapTargetsOverlay.MonitorScale(area);
+        snapTargets??=new SnapTargetsOverlay();
+        snapTargets.ShowFor(area,scale);
+        var zone=OverlaySnapGeometry.Nearest(new Point(windowLeft/scale,windowTop/scale),SnapTargetsOverlay.ToDip(area,scale),new Size(Width,Height),SeasonalIconActive);
+        snapTargets.SetActive(zone);
+    }
+    private void HideSnapTargets()=>snapTargets?.HideOverlay();
+    /// <summary>Drops the pill into the nearest zone, remembers it, and eases the window there.</summary>
+    private void SnapToNearestZone()
+    {
+        var handle=new WindowInteropHelper(this).Handle;
+        if(handle==nint.Zero)return;
+        var area=System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position).WorkingArea;
+        var scale=SnapTargetsOverlay.MonitorScale(area);
+        var areaDip=SnapTargetsOverlay.ToDip(area,scale);
+        var windowSize=new Size(Width,Height);
+        var (left,top)=WindowIntegration.WindowPosition(handle);
+        var zone=OverlaySnapGeometry.Nearest(new Point(left/scale,top/scale),areaDip,windowSize,SeasonalIconActive);
+        var origin=OverlaySnapGeometry.TargetOrigin(zone,areaDip,windowSize,SeasonalIconActive);
+        controller.Settings.OverlaySnapPosition=zone;
+        controller.Settings.OverlayPositionCustom=false;
+        // Save directly: SaveSettings() would refresh the idle overlay and collapse it.
+        controller.SettingsStore.Save(controller.Settings);
+        AnimateWindowTo(handle,(int)Math.Round(origin.X*scale),(int)Math.Round(origin.Y*scale),
+            Math.Max(1,(int)Math.Ceiling(Width*scale)),Math.Max(1,(int)Math.Ceiling(Height*scale)));
+    }
+    /// <summary>Eases the Win32-positioned window into its zone over 170 ms (CubicEase EaseOut).</summary>
+    private void AnimateWindowTo(nint handle,int targetLeft,int targetTop,int width,int height)
+    {
+        StopSnapAnimation();
+        var (startLeft,startTop)=WindowIntegration.WindowPosition(handle);
+        if(!SystemParameters.ClientAreaAnimation||(startLeft==targetLeft&&startTop==targetTop))
+        {
+            WindowIntegration.MoveFloatingOverlay(handle,targetLeft,targetTop,width,height);
+            return;
+        }
+        snapping=true;
+        var clock=Stopwatch.StartNew();
+        const double duration=170;
+        var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
+        var timer=new DispatcherTimer(DispatcherPriority.Render){Interval=TimeSpan.FromMilliseconds(15)};
+        timer.Tick+=(_,_)=>
+        {
+            if(closed){timer.Stop();if(ReferenceEquals(snapTimer,timer))snapTimer=null;snapping=false;return;}
+            var progress=Math.Min(1,clock.Elapsed.TotalMilliseconds/duration);
+            var eased=ease.Ease(progress);
+            WindowIntegration.MoveFloatingOverlay(handle,
+                (int)Math.Round(startLeft+(targetLeft-startLeft)*eased),
+                (int)Math.Round(startTop+(targetTop-startTop)*eased),width,height);
+            if(progress<1)return;
+            timer.Stop();
+            if(ReferenceEquals(snapTimer,timer))snapTimer=null;
+            snapping=false;
+            WindowIntegration.MoveFloatingOverlay(handle,targetLeft,targetTop,width,height);
+        };
+        snapTimer=timer;
+        timer.Start();
+    }
+    private void StopSnapAnimation()
+    {
+        snapTimer?.Stop();
+        snapTimer=null;
+        snapping=false;
+    }
     private void PositionOverlay()
     {
         // SetWindowPos can raise SizeChanged synchronously; never re-enter while positioning.
-        if(closed||positioning||pointerDown)return;
+        if(closed||positioning||pointerDown||snapping)return;
         var handle=new WindowInteropHelper(this).Handle;
         if(handle==nint.Zero)return;
         positioning=true;
         try
         {
-            var custom=controller.Settings.OverlayPositionCustom;
-            WindowIntegration.PositionFloatingOverlay(handle,Width,Height,custom?controller.Settings.OverlayPixelLeft:null,custom?controller.Settings.OverlayPixelTop:null);
+            // Legacy custom pixels win only while the pill was never dropped into a snap zone.
+            if(controller.Settings.OverlayPositionCustom)
+            {
+                WindowIntegration.PositionFloatingOverlay(handle,Width,Height,controller.Settings.OverlayPixelLeft,controller.Settings.OverlayPixelTop);
+                return;
+            }
+            var area=System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
+            var scale=SnapTargetsOverlay.MonitorScale(area);
+            var origin=OverlaySnapGeometry.TargetOrigin(controller.Settings.OverlaySnapPosition,SnapTargetsOverlay.ToDip(area,scale),new Size(Width,Height),SeasonalIconActive);
+            WindowIntegration.MoveFloatingOverlay(handle,(int)Math.Round(origin.X*scale),(int)Math.Round(origin.Y*scale),
+                Math.Max(1,(int)Math.Ceiling(Width*scale)),Math.Max(1,(int)Math.Ceiling(Height*scale)));
         }
         finally{positioning=false;}
     }
