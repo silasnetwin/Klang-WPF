@@ -677,9 +677,33 @@ public sealed partial class MainWindow : ThemedWindow
     }
     private static string HomeAppName(string application)
     {
-        var name = application.Trim();
+        var name = (application ?? "").Trim();
         if (name.EndsWith(".exe", StringComparison.OrdinalIgnoreCase)) name = name[..^4];
-        return name.Length == 0 ? "Unbekannt" : name;
+        if (name.Length == 0) return "Unbekannt";
+        var known = name.ToLowerInvariant() switch
+        {
+            "chrome" or "google chrome" => "Chrome",
+            "msedge" or "edge" or "microsoft edge" => "Edge",
+            "firefox" => "Firefox",
+            "discord" => "Discord",
+            "discordcanary" or "discord canary" => "Discord Canary",
+            "code" or "vscode" or "visual studio code" => "VS Code",
+            "windowsterminal" or "terminal" or "wt" => "Terminal",
+            "notepad" or "notepad++" => "Editor",
+            _ => null
+        };
+        if (known is not null) return known;
+        // Generic fallback: split CamelCase/snake_case and capitalise the first letter.
+        var builder = new System.Text.StringBuilder(name.Length + 4);
+        for (var index = 0; index < name.Length; index++)
+        {
+            var character = name[index];
+            if (character is '_' or '-') { builder.Append(' '); continue; }
+            if (index > 0 && char.IsUpper(character) && (char.IsLower(name[index - 1]) || char.IsDigit(name[index - 1]))) builder.Append(' ');
+            builder.Append(character);
+        }
+        var result = builder.ToString().Trim();
+        return result.Length == 0 ? "Unbekannt" : char.ToUpperInvariant(result[0]) + result[1..];
     }
     private static string FormatHomeSavedTime(double minutes)
     {
@@ -718,7 +742,7 @@ public sealed partial class MainWindow : ThemedWindow
             FontSize = 30,
             FontWeight = FontWeights.SemiBold,
             Foreground = HomeStudioInk,
-            Margin = new Thickness(0, 0, 0, 2)
+            Margin = new Thickness(0, 4, 0, 10)
         };
         var question = new TextBlock
         {
@@ -726,7 +750,7 @@ public sealed partial class MainWindow : ThemedWindow
             FontSize = 19,
             FontWeight = FontWeights.SemiBold,
             Foreground = HomeStudioInk,
-            Margin = new Thickness(0, 0, 0, 8)
+            Margin = new Thickness(0, 0, 0, 10)
         };
         var subtitle = new TextBlock
         {
@@ -1058,7 +1082,6 @@ public sealed partial class MainWindow : ThemedWindow
         if (speechModels.Count > 0)
         {
             modelSelector = HomeComboBox(speechModels, speechModels.FirstOrDefault(model => model.Id == c.EffectiveSpeechModel) ?? speechModels[0]);
-            modelSelector.DisplayMemberPath = nameof(ModelDefinition.Name);
             AutomationProperties.SetName(modelSelector, "KI-Modell");
             modelSelector.SelectionChanged += (_, _) =>
             {
@@ -1110,7 +1133,7 @@ public sealed partial class MainWindow : ThemedWindow
         var languageSelector = HomeComboBox(languageChoices,
             languageChoices.FirstOrDefault(language => language.Code == c.Settings.Language)
             ?? languageChoices.First(language => language.Code == "auto"));
-        languageSelector.DisplayMemberPath = nameof(LanguageChoice.Name);
+        languageSelector.ItemTemplate = HomeComboTextTemplate(nameof(LanguageChoice.Name));
         AutomationProperties.SetName(languageSelector, "Sprache");
         languageSelector.SelectionChanged += (_, _) =>
         {
@@ -1156,13 +1179,25 @@ public sealed partial class MainWindow : ThemedWindow
         return HomeCard(HomeCardTitle("EINGABE"), rows);
     }
 
+    private static DataTemplate HomeComboTextTemplate(string path)
+    {
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new Binding(path));
+        text.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+        text.SetValue(TextBlock.TextWrappingProperty, TextWrapping.NoWrap);
+        text.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        return new DataTemplate { VisualTree = text };
+    }
+
     private static ComboBox HomeComboBox<T>(IEnumerable<T> items, T selected) => new()
     {
         ItemsSource = items,
         SelectedItem = selected,
         Width = 132,
-        Height = 30,
+        Height = 34,
+        MinHeight = 34,
         MinWidth = 0,
+        ItemTemplate = HomeComboTextTemplate("."),
         Padding = new Thickness(8, 0, 6, 0),
         Background = HomeArgb(0x14, 0xFF, 0xFF, 0xFF),
         BorderBrush = HomeStudioHairline,
@@ -1450,14 +1485,19 @@ public sealed partial class MainWindow : ThemedWindow
         var today = DateTime.Today;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var any = false;
-        if (lastText.Length > 0 && homeFeedFilter.Length == 0)
+        // Keep the footer link visible at normal window heights: at most five rows.
+        const int maxRows = 5;
+        var shown = 0;
+        if (lastText.Length > 0 && homeFeedFilter.Length == 0 && shown < maxRows)
         {
             list.Children.Add(BuildHomeRow(lastText, "gerade eben", null, true));
             seen.Add(lastText);
             any = true;
+            shown++;
         }
         foreach (var item in homeHistoryItems)
         {
+            if (shown >= maxRows) break;
             if (item.Timestamp.LocalDateTime.Date != today) continue;
             if (homeFeedFilter.Length > 0 && !string.Equals(item.Application, homeFeedFilter, StringComparison.OrdinalIgnoreCase)) continue;
             var text = item.Text.Trim();
@@ -1465,6 +1505,7 @@ public sealed partial class MainWindow : ThemedWindow
             if (any) list.Children.Add(HomeRowSeparator());
             list.Children.Add(BuildHomeRow(text, item.Timestamp.LocalDateTime.ToString("HH:mm"), string.IsNullOrWhiteSpace(item.Application) ? null : item.Application, false, item.WordCount));
             any = true;
+            shown++;
         }
         if (!any)
         {
