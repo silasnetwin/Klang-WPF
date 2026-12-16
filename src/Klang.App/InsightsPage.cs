@@ -727,8 +727,8 @@ public sealed partial class MainWindow
         titleRow.Children.Add(title);
         if(spark is not null)
         {
-            Grid.SetColumn(spark,1);
-            titleRow.Children.Add(spark);
+            // The 7-day spark already lives in the heatmap; keep the streak header readable.
+            spark.Visibility=Visibility.Collapsed;
         }
 
         var streakLeft=StudioText($"{GermanCount(profile.CurrentStreak)} {Plural(profile.CurrentStreak,"Tag","Tage")} Serie",13,insightsInk,FontWeights.SemiBold);
@@ -748,51 +748,7 @@ public sealed partial class MainWindow
         var range=StudioText($"{window.Start.ToString("dd.MM.yyyy",InsightsCulture)} – {window.End.ToString("dd.MM.yyyy",InsightsCulture)}",10,insightsNoteInk);
         range.Margin=new Thickness(0,2,0,0);
 
-        var divider=new Border{Height=1,Background=insightsBorder,Margin=new Thickness(0,14,0,10)};
-        var chartTitle=StudioText("Diktate im Zeitraum",12,insightsLabelInk,FontWeights.SemiBold);
-        var period=StudioChoice(new[]{"Letzte 7 Tage","Letzte 30 Tage"},"Letzte 7 Tage",142);
-        AutomationProperties.SetName(period,"Zeitraum");
-        var periodRow=new Grid{Margin=new Thickness(0,6,0,4)};
-        periodRow.ColumnDefinitions.Add(new ColumnDefinition());
-        periodRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        periodRow.Children.Add(chartTitle);
-        Grid.SetColumn(period,1);
-        periodRow.Children.Add(period);
-
-        var activitySummary=StudioText("",10.5,insightsNoteInk);
-        activitySummary.Margin=new Thickness(0,0,0,4);
-        var activityChartHost=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
-        void RefreshActivity()
-        {
-            var days=period.SelectedItem is "Letzte 30 Tage"?30:7;
-            var first=today.AddDays(1-days);
-            var dates=Enumerable.Range(0,days).Select(offset=>first.AddDays(offset));
-            var buckets=dates.GroupBy(day=>days==7?day:WeekStart(day)).Select(group=>
-            {
-                var daysInBucket=group.ToArray();
-                var savedDays=daysInBucket.Where(dailyByDate.ContainsKey).Select(day=>dailyByDate[day]).ToArray();
-                return new ActivityBucket(
-                    daysInBucket.Min(),
-                    daysInBucket.Max(),
-                    savedDays.Sum(day=>day.Words),
-                    savedDays.Sum(day=>day.Dictations),
-                    savedDays.Sum(day=>day.Seconds),
-                    savedDays.Length>0,
-                    days==7?daysInBucket[0].ToString("ddd",InsightsCulture)
-                        :daysInBucket[0].ToString("d MMM",InsightsCulture));
-            }).ToArray();
-            activityChartHost.Content=BuildActivityChart(buckets);
-            var saved=Enumerable.Range(0,days).Select(offset=>first.AddDays(offset)).Where(dailyByDate.ContainsKey).Select(day=>dailyByDate[day]).ToArray();
-            activitySummary.Text=$"Im Zeitraum: {GermanCount(saved.Sum(day=>day.Words))} Wörter · {GermanCount(saved.Sum(day=>day.Dictations))} Diktate · {saved.Length} Tage mit gespeicherter Aktivität";
-        }
-        period.SelectionChanged+=(_,_)=>RefreshActivity();
-        RefreshActivity();
-
-        var disclosure=StudioText(
-            "Balken zeigen Wörter pro Tag oder Woche; Zähler zeigen Diktate. Sprechtempo nur bei verfügbarer Aufnahmezeit. Vorläufige Schätzung: nur vollständige Diktate mit Zeitmessung zählen, fehlende Zeitdaten werden ausgeschlossen.",
-            10,insightsNoteInk,null,14);
-        disclosure.Margin=new Thickness(0,10,0,0);
-        return StudioCard(Ui.Stack(titleRow,streakRow,range,heatmap,divider,periodRow,activitySummary,activityChartHost,disclosure),new Thickness(20,18,20,16));
+        return StudioCard(Ui.Stack(titleRow,streakRow,range,heatmap),new Thickness(20,18,20,16));
     }
 
     private static FrameworkElement? BuildSevenDaySpark(IReadOnlyList<int> days)

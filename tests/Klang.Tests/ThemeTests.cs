@@ -97,13 +97,6 @@ public class ThemeTests
                     {DeliveryId="theme-test-dictation",ElapsedSeconds=3,ProcessingSeconds=1},
                     DeliveryOutcome.Confirmed,false);
                 window.Navigate("Insights");windowContent.UpdateLayout();
-                var activityPeriod=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Zeitraum");
-                var activityChart=Descendants(window).OfType<Grid>().Single(grid=>AutomationProperties.GetName(grid)=="Saved dictation words by day or week with measured average speaking speed");
-                Assert.Equal(7,activityChart.ColumnDefinitions.Count);
-                activityPeriod.SelectedItem="Letzte 30 Tage";windowContent.UpdateLayout();
-                activityChart=Descendants(window).OfType<Grid>().Single(grid=>AutomationProperties.GetName(grid)=="Saved dictation words by day or week with measured average speaking speed");
-                Assert.InRange(activityChart.ColumnDefinitions.Count,5,6);
-                activityPeriod.SelectedItem="Letzte 7 Tage";windowContent.UpdateLayout();
                 foreach (var destination in new[] { "DictationHome", "Meetings", "Files", "History", "Insights", "General" })
                 {
                     window.Navigate(destination);
