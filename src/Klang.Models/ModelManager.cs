@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Net;
 using System.Net.Http.Headers;
 using System.Security.Cryptography;
@@ -43,6 +44,12 @@ public sealed class ModelManager : IModelManager, IDisposable
         }
     }
     private static string ExtensionFor(string engine) => engine switch { "Whisper" => ".bin", "ONNX" => ".onnx", "Qwen3-ASR" => "", _ => ".gguf" };
+    /// <summary>A bundle that ships as one tar archive: it is unpacked after verification and the archive is removed.</summary>
+    private static bool IsArchiveBundle(ModelDefinition model) => model.IsBundle && model.Files.Count == 1 && model.Files[0].Path.EndsWith(".tar.bz2", StringComparison.OrdinalIgnoreCase);
+    /// <summary>The loose files a streaming live model needs after unpacking.</summary>
+    private static readonly string[] LiveModelFiles = ["encoder*.onnx", "decoder*.onnx", "joiner*.onnx", "tokens*.txt"];
+    private static bool HasLiveModelFiles(string directory) =>
+        Directory.Exists(directory) && LiveModelFiles.All(pattern => Directory.EnumerateFiles(directory, pattern, SearchOption.TopDirectoryOnly).Any());
     private string WritePathFor(ModelDefinition model) => Path.Combine(root, model.Id + (model.IsBundle ? "" : ExtensionFor(model.Engine)));
     private string? LegacyPathFor(ModelDefinition model)
     {
@@ -78,6 +85,7 @@ public sealed class ModelManager : IModelManager, IDisposable
         if (!Directory.Exists(directory)) return false;
         var marker = Path.Combine(directory, ".verified");
         if (!File.Exists(marker) || !File.ReadAllText(marker).Trim().Equals(BundleFingerprint(model), StringComparison.OrdinalIgnoreCase)) return false;
+        if (IsArchiveBundle(model)) return HasLiveModelFiles(directory);
         foreach (var file in model.Files)
         {
             var path = FilePathFor(model, file);
@@ -93,6 +101,24 @@ public sealed class ModelManager : IModelManager, IDisposable
             var directory = PathFor(model);
             var legacy = IsLegacy(directory);
             var marker = Path.Combine(directory, ".verified");
+            if (IsArchiveBundle(model))
+            {
+                // The verified archive is deleted after unpacking, so a finished install is
+                // checked through its unpacked files and the bundle marker. The archive hash
+                // can still vouch for an install whose marker write was interrupted.
+                var fingerprint = BundleFingerprint(model);
+                var markerValid = File.Exists(marker) && File.ReadAllText(marker).Trim().Equals(fingerprint, StringComparison.OrdinalIgnoreCase);
+                if (!HasLiveModelFiles(directory)) { if (!legacy) File.Delete(marker); return false; }
+                var archive = FilePathFor(model, model.Files[0], directory);
+                if (File.Exists(archive))
+                {
+                    await using var archiveStream = File.OpenRead(archive);
+                    if (!Convert.ToHexString(await SHA256.HashDataAsync(archiveStream, token)).Equals(model.Files[0].Sha256, StringComparison.OrdinalIgnoreCase)) { if (!legacy) File.Delete(marker); return false; }
+                }
+                else if (!markerValid) return false;
+                if (!legacy) await File.WriteAllTextAsync(marker, fingerprint, token);
+                return true;
+            }
             foreach (var file in model.Files)
             {
                 token.ThrowIfCancellationRequested();
@@ -119,6 +145,11 @@ public sealed class ModelManager : IModelManager, IDisposable
         {
             var directory = PathFor(model);
             if (!Directory.Exists(directory)) throw new InvalidDataException("The model is not installed. Download it again in Models.");
+            if (IsArchiveBundle(model))
+            {
+                if (await VerifyAsync(model, token)) return;
+                throw new InvalidDataException("The model is damaged. Delete and download it again in Models.");
+            }
             var bundleMarker = new FileInfo(Path.Combine(directory, ".verified"));
             var newest = model.Files.Max(file => new FileInfo(FilePathFor(model, file)).LastWriteTimeUtc);
             if (BundleInstalled(model) && bundleMarker.LastWriteTimeUtc >= newest) return;
@@ -291,8 +322,95 @@ public sealed class ModelManager : IModelManager, IDisposable
                 throw new IOException("Model verification failed. The damaged download was removed; please retry.");
             }
         }
+        if (IsArchiveBundle(model)) await ExtractArchiveAsync(model, directory, progress, token);
         await File.WriteAllTextAsync(Path.Combine(directory, ".verified"), BundleFingerprint(model), token);
         progress?.Report(new(model.Bytes, model.Bytes, "Ready offline"));
+    }
+    /// <summary>
+    /// Unpacks the already verified tar.bz2 into a temporary folder and moves only the
+    /// recognized model files into the model directory. The archive is removed on success.
+    /// A failure removes the temporary folder, every moved file and the archive, so no half
+    /// model stays behind and the next download starts from a clean directory.
+    /// </summary>
+    private async Task ExtractArchiveAsync(ModelDefinition model, string directory, IProgress<DownloadProgress>? progress, CancellationToken token)
+    {
+        var archive = FilePathFor(model, model.Files[0], directory);
+        var temporary = Path.Combine(directory, ".extract-" + Guid.NewGuid().ToString("N"));
+        var moved = new List<string>();
+        try
+        {
+            if (new DriveInfo(Path.GetPathRoot(root)!).AvailableFreeSpace < 128L * 1024 * 1024) throw new IOException("Not enough free disk space for this model.");
+            Directory.CreateDirectory(temporary);
+            progress?.Report(new(model.Bytes, model.Bytes, "Extracting"));
+            await RunTarAsync(archive, temporary, token);
+            token.ThrowIfCancellationRequested();
+            var safeRoot = Path.GetFullPath(temporary) + Path.DirectorySeparatorChar;
+            // Prefer the top-most, non-quantized file for each name; the archive may ship
+            // several epochs or int8 variants beside the fp32 model.
+            var sources = LiveModelFiles.Select(pattern => Directory.EnumerateFiles(temporary, pattern, SearchOption.AllDirectories)
+                .OrderBy(path => Path.GetRelativePath(temporary, path).Count(character => character is '\\' or '/'))
+                .ThenBy(path => Path.GetFileName(path).Contains("int8", StringComparison.OrdinalIgnoreCase))
+                .ThenBy(path => Path.GetFileName(path).Length)
+                .ThenBy(path => path, StringComparer.OrdinalIgnoreCase)
+                .FirstOrDefault()).ToArray();
+            if (sources.Any(source => source is null))
+                throw new InvalidDataException("Das Modellarchiv enthält nicht alle benötigten Dateien. Bitte den Download erneut starten.");
+            foreach (var source in sources)
+            {
+                var full = Path.GetFullPath(source!);
+                if (!full.StartsWith(safeRoot, StringComparison.OrdinalIgnoreCase))
+                    throw new InvalidDataException("Das Modellarchiv enthält einen ungültigen Pfad.");
+                var target = Path.Combine(directory, Path.GetFileName(full));
+                File.Move(full, target, true);
+                moved.Add(target);
+            }
+            File.Delete(archive);
+        }
+        catch
+        {
+            foreach (var target in moved) { try { File.Delete(target); } catch (IOException) { } catch (UnauthorizedAccessException) { } }
+            try { File.Delete(Path.Combine(directory, ".verified")); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            try { File.Delete(archive); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            throw;
+        }
+        finally
+        {
+            try { if (Directory.Exists(temporary)) Directory.Delete(temporary, true); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+        }
+    }
+    /// <summary>Runs tar.exe -xjf with argument lists, so no file name is ever interpreted by a shell.</summary>
+    private static async Task RunTarAsync(string archive, string destination, CancellationToken token)
+    {
+        var tar = Path.Combine(Environment.SystemDirectory, "tar.exe");
+        using var process = new Process
+        {
+            StartInfo = new ProcessStartInfo
+            {
+                FileName = File.Exists(tar) ? tar : "tar.exe",
+                UseShellExecute = false,
+                CreateNoWindow = true,
+                RedirectStandardError = true,
+                RedirectStandardOutput = true
+            }
+        };
+        process.StartInfo.ArgumentList.Add("-xjf");
+        process.StartInfo.ArgumentList.Add(archive);
+        process.StartInfo.ArgumentList.Add("-C");
+        process.StartInfo.ArgumentList.Add(destination);
+        if (!process.Start()) throw new IOException("Das Modellarchiv konnte nicht entpackt werden. Bitte den Download erneut starten.");
+        // Read both pipes while the process runs; a full buffer would otherwise block it.
+        var error = process.StandardError.ReadToEndAsync();
+        _ = process.StandardOutput.ReadToEndAsync();
+        try { await process.WaitForExitAsync(token); }
+        catch (OperationCanceledException)
+        {
+            // Wait for the killed process so the temporary folder is no longer locked when
+            // the caller cleans it up.
+            try { process.Kill(true); await process.WaitForExitAsync(CancellationToken.None); } catch (InvalidOperationException) { } catch (System.ComponentModel.Win32Exception) { }
+            throw;
+        }
+        await error;
+        if (process.ExitCode != 0) throw new IOException("Das Modellarchiv konnte nicht entpackt werden. Bitte den Download erneut starten.");
     }
     // Do not dispose the semaphore while a cancelled download is unwinding its finally block.
     public void Dispose() { http.Dispose(); }

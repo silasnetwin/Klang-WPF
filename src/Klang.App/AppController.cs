@@ -1002,9 +1002,14 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         SherpaLiveStreamingEngine? engine = null;
         try
         {
-            var model = Models.Catalog.FirstOrDefault(candidate => candidate.Engine == SherpaLiveStreamingOptions.EngineName && Models.IsInstalled(candidate));
-            if (model is null) return false;
-            engine = SherpaLiveStreamingEngine.TryCreate(Models.PathFor(model), Settings.QuietMode ? 1 : 2);
+            // The resolver prefers the folder whose name matches the dictation language
+            // (de -> DE model, en -> EN model) and falls back to any installed live model.
+            var directories = Models.Catalog
+                .Where(candidate => candidate.Engine == SherpaLiveStreamingOptions.EngineName && Models.IsInstalled(candidate))
+                .Select(Models.PathFor)
+                .ToArray();
+            if (directories.Length == 0) return false;
+            engine = SherpaLiveStreamingEngine.TryCreate(directories, Settings.Language, Settings.QuietMode ? 1 : 2);
             if (engine is null) return false;
             engine.PartialTranscriptChanged += ForwardLivePartial;
             engine.Start();
@@ -1029,6 +1034,18 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             return false;
         }
     }
+    /// <summary>The catalog entry of the live streaming model for a language, preferring DE.</summary>
+    public ModelDefinition? LiveSpeechModel(string? language)
+    {
+        var code = (language ?? "").Trim().ToLowerInvariant();
+        if (code == "gsw") code = "de";
+        code = code.Split('-', '_')[0];
+        return Models.Catalog.FirstOrDefault(model => model.Engine == SherpaLiveStreamingOptions.EngineName && model.Id.EndsWith("-" + code, StringComparison.OrdinalIgnoreCase))
+            ?? Models.Catalog.FirstOrDefault(model => model.Engine == SherpaLiveStreamingOptions.EngineName && model.Id.EndsWith("-de", StringComparison.OrdinalIgnoreCase))
+            ?? Models.Catalog.FirstOrDefault(model => model.Engine == SherpaLiveStreamingOptions.EngineName);
+    }
+    /// <summary>True when at least one live streaming model is installed.</summary>
+    public bool LiveSpeechModelInstalled => Models.Catalog.Any(model => model.Engine == SherpaLiveStreamingOptions.EngineName && Models.IsInstalled(model));
     private void ForwardLivePartial(string text)
     {
         Application.Current?.Dispatcher.BeginInvoke(() =>

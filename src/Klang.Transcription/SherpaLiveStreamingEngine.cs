@@ -112,6 +112,57 @@ public sealed class SherpaLiveStreamingEngine : ILiveStreamingTranscriptionEngin
         return null;
     }
 
+    /// <summary>Creates an engine from installed live model folders, preferring the given language.</summary>
+    public static SherpaLiveStreamingEngine? TryCreate(IEnumerable<string> candidateDirectories, string language, int numThreads = 2)
+        => ResolveModelDirectory(candidateDirectories, language) is { } directory ? TryCreate(directory, numThreads) : null;
+
+    /// <summary>
+    /// Chooses the installed live model folder for a language. A folder qualifies when it holds
+    /// tokens.txt plus the transducer graphs; a folder whose name carries the language code
+    /// (for example <c>kroko-live-de</c>) wins over the first complete folder. Pure file-system
+    /// logic without the native runtime, so tests can cover it.
+    /// </summary>
+    internal static string? ResolveModelDirectory(IEnumerable<string> candidateDirectories, string language)
+    {
+        if (candidateDirectories is null) return null;
+        var wanted = LiveLanguage(language);
+        string? first = null;
+        foreach (var candidate in candidateDirectories)
+        {
+            if (string.IsNullOrWhiteSpace(candidate)) continue;
+            if (!HasTransducerFiles(candidate)) continue;
+            first ??= candidate;
+            if (wanted.Length != 0 && DirectoryTokens(candidate).Contains(wanted, StringComparer.OrdinalIgnoreCase)) return candidate;
+        }
+        return first;
+    }
+
+    /// <summary>A folder is a live model when tokens.txt and the three transducer graphs are present.</summary>
+    private static bool HasTransducerFiles(string directory)
+    {
+        try { return SherpaLiveStreamingOptions.Discover(directory) is { Encoder: not null, Decoder: not null, Joiner: not null }; }
+        catch (Exception error) when (error is IOException or UnauthorizedAccessException or ArgumentException or NotSupportedException) { return false; }
+    }
+
+    /// <summary>Maps a settings language to the base code used in model folder names.</summary>
+    private static string LiveLanguage(string? language)
+    {
+        var code = (language ?? "").Trim().ToLowerInvariant();
+        // Swiss German is recognized by the German models.
+        if (code == "gsw") return "de";
+        return code.Split('-', '_')[0];
+    }
+
+    private static IEnumerable<string> DirectoryTokens(string directory)
+    {
+        try
+        {
+            var name = Path.GetFileName(Path.TrimEndingDirectorySeparator(Path.GetFullPath(directory)));
+            return name.Split(['-', '_', '.', ' '], StringSplitOptions.RemoveEmptyEntries);
+        }
+        catch (Exception error) when (error is IOException or ArgumentException or NotSupportedException or System.Security.SecurityException) { return []; }
+    }
+
     public void Start()
     {
         lock (gate)
