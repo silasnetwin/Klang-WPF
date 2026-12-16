@@ -21,6 +21,11 @@ public sealed partial class MainWindow
     /// <summary>Raised when the share button in the Insights header is pressed; the shell can open a share surface.</summary>
     public event Action? ShareRequested;
 
+    // The share event is wired once; the latest profile is kept in a field so a
+    // rebuilt Insights page never leaves a stale handler behind.
+    private InsightsProfileData? insightShareProfile;
+    private bool insightShareWired;
+
     private sealed record ActivityBucket(DateOnly Start,DateOnly End,long Words,long Dictations,double Seconds,bool HasData,string Label);
     private sealed record HeatmapWindow(DateOnly Start,DateOnly End,DateOnly GridStart,int Weeks);
     private sealed record CategoryChoice(string Label,string Value) { public override string ToString()=>Label; }
@@ -338,6 +343,7 @@ public sealed partial class MainWindow
     {
         var snapshot=c.History.Insights();
         var count=snapshot.Lifetime.Sum(x=>Math.Max(0,x.Dictations));
+        insightShareProfile=null;
         if(count==0)
         {
             var empty=Ui.Stack(
@@ -353,6 +359,12 @@ public sealed partial class MainWindow
         }
 
         var profile=InsightsProfileBuilder.Build(snapshot,c.Settings,c.History.Search(),DateTime.Now);
+        insightShareProfile=profile;
+        if(!insightShareWired)
+        {
+            insightShareWired=true;
+            ShareRequested+=ShareInsights;
+        }
         var usage=InsightUsagePanel(snapshot,profile);
         var voice=InsightVoicePanel(profile);
         var host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
@@ -405,6 +417,7 @@ public sealed partial class MainWindow
             Margin=new Thickness(0)
         };
         var share=InsightShareButton(()=>ShareRequested?.Invoke());
+        if(insightShareProfile is null)share.Visibility=Visibility.Collapsed;
         var row=new Grid{Margin=new Thickness(0,0,0,12)};
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
@@ -412,6 +425,13 @@ public sealed partial class MainWindow
         Grid.SetColumn(share,1);
         row.Children.Add(share);
         return row;
+    }
+
+    /// <summary>Opens the share carousel for the most recently built Insights profile.</summary>
+    private void ShareInsights()
+    {
+        if(insightShareProfile is not { } profile||Window.GetWindow(this) is not { } owner)return;
+        new ShareCarouselWindow(profile){Owner=owner}.ShowDialog();
     }
 
     private static Button InsightShareButton(Action share)
