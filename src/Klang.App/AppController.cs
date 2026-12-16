@@ -188,6 +188,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private string livePreview="";
     public string LivePreview { get => livePreview; private set { livePreview=value; Changed(); } }
     private CancellationTokenSource? previewCts;
+    private ILiveStreamingTranscriptionEngine? liveEngine;
+    private CancellationTokenSource? liveFeedCts;
     public event PropertyChangedEventHandler? PropertyChanged;
     public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, IClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null,NoteRepository? notes=null,DiscordPresence? discordPresence=null)
     {
@@ -944,6 +946,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     {
         StopLivePreview();
         LivePreview = "";
+        if (!Settings.LivePreview) return;
+        if (StartLiveStreaming(sourcePath, token)) return;
         var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
         previewCts = cts;
         _ = Task.Run(async () =>
@@ -989,12 +993,109 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             }
         }, CancellationToken.None);
     }
+    /// <summary>
+    /// Starts the streaming preview from the microphone capture file. Returns false when no
+    /// streaming model is installed, so the snapshot preview stays as the fallback.
+    /// </summary>
+    private bool StartLiveStreaming(string sourcePath, CancellationToken token)
+    {
+        SherpaLiveStreamingEngine? engine = null;
+        try
+        {
+            var model = Models.Catalog.FirstOrDefault(candidate => candidate.Engine == SherpaLiveStreamingOptions.EngineName && Models.IsInstalled(candidate));
+            if (model is null) return false;
+            engine = SherpaLiveStreamingEngine.TryCreate(Models.PathFor(model), Settings.QuietMode ? 1 : 2);
+            if (engine is null) return false;
+            engine.PartialTranscriptChanged += ForwardLivePartial;
+            engine.Start();
+            if (!engine.IsAvailable)
+            {
+                engine.PartialTranscriptChanged -= ForwardLivePartial;
+                engine.Dispose();
+                return false;
+            }
+            liveFeedCts = CancellationTokenSource.CreateLinkedTokenSource(token);
+            liveEngine = engine;
+            var feedToken = liveFeedCts.Token;
+            var microphonePath = sourcePath + ".mic.wav";
+            _ = Task.Run(() => FeedLiveAudioAsync(microphonePath, feedToken), CancellationToken.None);
+            return true;
+        }
+        catch (Exception error)
+        {
+            SafeLog.Write("LiveStreaming", error);
+            if (ReferenceEquals(liveEngine, engine)) liveEngine = null;
+            if (engine is not null) { engine.PartialTranscriptChanged -= ForwardLivePartial; engine.Dispose(); }
+            return false;
+        }
+    }
+    private void ForwardLivePartial(string text)
+    {
+        Application.Current?.Dispatcher.BeginInvoke(() =>
+        {
+            if (liveEngine is null || Machine.State != OperationState.Recording || string.IsNullOrWhiteSpace(text)) return;
+            LivePreview = text;
+            overlay?.ShowLivePartial(text);
+        });
+    }
+    /// <summary>
+    /// Tails the microphone WAV while it is written and feeds 16 kHz mono chunks to the
+    /// streaming engine. Stops quietly when the capture ends or the preview is cancelled.
+    /// </summary>
+    private async Task FeedLiveAudioAsync(string path, CancellationToken token)
+    {
+        GrowingWaveFileReader? wave = null;
+        try
+        {
+            // The capture file appears right after the microphone starts; a short wait keeps
+            // the first words from being lost to a race with the WasapiCapture setup.
+            for (var attempt = 0; attempt < 50 && !token.IsCancellationRequested && wave is null; attempt++)
+            {
+                if (File.Exists(path)) wave = GrowingWaveFileReader.TryOpen(path);
+                if (wave is null) await Task.Delay(100, token).ConfigureAwait(false);
+            }
+            if (wave is null) return;
+            using (wave)
+            {
+                var provider = AudioFiles.Mono16k(wave);
+                var buffer = new float[3200];
+                while (!token.IsCancellationRequested)
+                {
+                    var read = provider.Read(buffer, 0, buffer.Length);
+                    if (read <= 0) { await Task.Delay(60, token).ConfigureAwait(false); continue; }
+                    var chunk = new float[read];
+                    Array.Copy(buffer, chunk, read);
+                    liveEngine?.AcceptWaveform(chunk, 16000);
+                }
+            }
+        }
+        catch (OperationCanceledException) { }
+        catch (ObjectDisposedException) { }
+        catch (Exception error) { SafeLog.Write("LiveStreaming", error); }
+    }
+    private void StopLiveStreaming()
+    {
+        try { liveFeedCts?.Cancel(); } catch (Exception error) { SafeLog.Write("LiveStreaming", error); }
+        liveFeedCts?.Dispose();
+        liveFeedCts = null;
+        var engine = liveEngine;
+        liveEngine = null;
+        if (engine is null) return;
+        engine.PartialTranscriptChanged -= ForwardLivePartial;
+        try { engine.Stop(); } catch (Exception error) { SafeLog.Write("LiveStreaming", error); }
+        // Hybrid finalization: the streamed text is deliberately discarded. The installed
+        // speech model transcribes the finished recording, so the inserted text never
+        // depends on the preview model.
+        engine.Dispose();
+    }
     private void StopLivePreview()
     {
         try { previewCts?.Cancel(); previewCts?.Dispose(); } catch { }
         previewCts = null;
+        StopLiveStreaming();
         LivePreview = "";
         overlay?.ShowLivePreview(null);
+        overlay?.ClearLivePartial();
     }
     private void DeleteRecording() {
         StopLivePreview();
@@ -1007,7 +1108,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         Settings.Validate(); return File.WriteAllTextAsync(Path.Combine(Brand.DataRoot, "smoke-test.json"), System.Text.Json.JsonSerializer.Serialize(result));
     }
     [System.Runtime.InteropServices.DllImport("psapi.dll",SetLastError=true)] private static extern bool EmptyWorkingSet(nint process);
-    public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
+    public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); StopLiveStreaming(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
     public async Task StopSafelyAsync() { shuttingDown=true;modelUnloadTimer?.Stop();preparation?.Cancel();operation?.Cancel();await startupSignal.Task;Cancel();await idleSignal.Task;await preparationTask;await Audio.StopAsync();await Task.Run(()=>Speech.UnloadAsync(CancellationToken.None));try{await Enhancement.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadWriting",error);}ducker.Dispose();feedback.Dispose(); }
     public Task PrepareQualityAsync() => preparationTask=PrepareQualityCoreAsync();
     private async Task PrepareQualityCoreAsync()

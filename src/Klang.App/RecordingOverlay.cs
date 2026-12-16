@@ -20,6 +20,10 @@ public sealed class RecordingOverlay : ThemedWindow
     internal const double ActiveWidth=168, ActiveHeight=36;
     internal const double ErrorWidth=168, ErrorHeight=36;
     internal const double StopButtonSize=24;
+    // Live partial text: the window widens, the pill becomes a two-line card.
+    internal const double LiveWindowWidth=440;
+    internal const double LivePillMaxWidth=420;
+    private const double LivePillHeight=72, LiveTextHeight=36, LiveTextMaxWidth=390;
     private static readonly Color Surface=Color.FromRgb(0x16,0x16,0x1A);
     private static readonly Color Slate=Color.FromRgb(0x38,0x38,0x40);
     private static readonly Color RecRed=Color.FromRgb(0xEF,0x44,0x44);
@@ -45,6 +49,13 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly Button stopButton;
     private readonly Grid statusRow=new();
     private readonly Grid recordingRow=new();
+    private readonly Grid liveRow=new();
+    private readonly TextBlock liveText=new(){FontSize=14,FontStyle=FontStyles.Italic,Foreground=new SolidColorBrush(Color.FromRgb(0xF5,0xF5,0xF7)),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=LiveTextMaxWidth,MaxHeight=LiveTextHeight,LineHeight=18,LineStackingStrategy=LineStackingStrategy.BlockLineHeight,VerticalAlignment=VerticalAlignment.Bottom};
+    private readonly TextBlock liveCursor=new(){Text="|",FontSize=14,FontStyle=FontStyles.Italic,Foreground=new SolidColorBrush(Color.FromRgb(0xF5,0xF5,0xF7)),VerticalAlignment=VerticalAlignment.Bottom};
+    private readonly System.Windows.Documents.InlineUIContainer liveCursorHost=new();
+    private readonly ScrollViewer liveScroll=new(){HorizontalScrollBarVisibility=ScrollBarVisibility.Hidden,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,MaxHeight=0,Focusable=false,IsTabStop=false,VerticalAlignment=VerticalAlignment.Center};
+    private string livePartial="";
+    private bool livePartialActive;
     private readonly Border pill;
     private readonly Grid pillLayer=new();
     private readonly Grid compact = new();
@@ -80,6 +91,10 @@ public sealed class RecordingOverlay : ThemedWindow
     internal int DecorZIndex=>System.Windows.Controls.Panel.GetZIndex(decorHost);
     internal int ControlsZIndex=>System.Windows.Controls.Panel.GetZIndex(compact);
     internal bool SeasonalDecorVisible=>decorHost.Visibility==Visibility.Visible&&decorHost.Content is not null;
+    internal string LivePartialText=>livePartial;
+    internal bool IsLivePreviewVisible=>livePartialActive&&liveRow.Visibility==Visibility.Visible;
+    /// <summary>Right anchor of the seasonal icon relative to the pill's outer right edge (positive = outside the pill).</summary>
+    internal double SeasonalAnchorRight=>-decorHost.Margin.Right-pill.Padding.Right-pill.BorderThickness.Right;
     public RecordingOverlay(AppController controller)
     {
         this.controller=controller;Width=SafeWidth;Height=SafeHeight;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;Topmost=true;ShowActivated=false;ShowInTaskbar=false;WindowStartupLocation=WindowStartupLocation.Manual;
@@ -92,13 +107,20 @@ public sealed class RecordingOverlay : ThemedWindow
         compact.HorizontalAlignment=HorizontalAlignment.Center;
         compact.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         compact.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        compact.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         statusRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         statusRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         statusRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
         Grid.SetColumn(statusIcon,0);statusRow.Children.Add(statusIcon);
         Grid.SetColumn(caption,1);statusRow.Children.Add(caption);
         Grid.SetColumn(detail,2);statusRow.Children.Add(detail);
-        Grid.SetRow(statusRow,0);compact.Children.Add(statusRow);
+        Grid.SetRow(statusRow,1);compact.Children.Add(statusRow);
+
+        liveCursorHost.Child=liveCursor;
+        liveScroll.Content=liveText;
+        liveRow.Children.Add(liveScroll);
+        liveRow.Visibility=Visibility.Collapsed;
+        Grid.SetRow(liveRow,0);compact.Children.Add(liveRow);
 
         recDot.RenderTransform=recDotScale;recHalo.RenderTransform=recHaloScale;
         recBadge=new Grid{Width=14,Height=14,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
@@ -148,7 +170,7 @@ public sealed class RecordingOverlay : ThemedWindow
         Grid.SetColumn(cancelButton,2);recordingRow.Children.Add(cancelButton);
         Grid.SetColumn(stopButton,3);recordingRow.Children.Add(stopButton);
         recordingRow.Visibility=Visibility.Collapsed;
-        Grid.SetRow(recordingRow,1);compact.Children.Add(recordingRow);
+        Grid.SetRow(recordingRow,2);compact.Children.Add(recordingRow);
 
         pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(3),Padding=new Thickness(0),BorderThickness=new Thickness(1),SnapsToDevicePixels=true,Opacity=0,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
         pillLayer.Children.Add(decorHost);System.Windows.Controls.Panel.SetZIndex(decorHost,0);
@@ -312,6 +334,17 @@ public sealed class RecordingOverlay : ThemedWindow
     private void SetExpanded(bool value)
     {
         expanded=value;
+        if(livePartialActive)
+        {
+            if(value)
+            {
+                compact.BeginAnimation(OpacityProperty,null);
+                compact.Opacity=1;
+                ApplyLiveChrome();
+                return;
+            }
+            EndLivePartial(restoreChrome:false);
+        }
         var width=value?ActiveWidth:IdleWidth;
         var height=value?ActiveHeight:IdleHeight;
         var duration=SystemParameters.ClientAreaAnimation?TimeSpan.FromMilliseconds(180):TimeSpan.Zero;
@@ -592,6 +625,8 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     private void UseCompact()
     {
+        EndLivePartial(restoreChrome:false);
+        BeginAnimation(FrameworkElement.WidthProperty,null);
         StopOpacityAnimation();
         Width=SafeWidth;Height=SafeHeight;
         pill.Margin=new Thickness(0);
@@ -673,6 +708,127 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         // Keep the taskbar widget compact; preview text is intentionally not expanded into a wide overlay.
         if(state!=OperationState.Recording || string.IsNullOrWhiteSpace(text)) return;
+    }
+
+    /// <summary>Streams partial recognition text into a two-line live card above the recording controls.</summary>
+    public void ShowLivePartial(string text)
+    {
+        if(closed)return;
+        if(string.IsNullOrWhiteSpace(text)){ClearLivePartial();return;}
+        livePartial=text;
+        if(!livePartialActive)
+        {
+            livePartialActive=true;
+            liveRow.Visibility=Visibility.Visible;
+            StartCursorBlink();
+            ApplyLiveChrome();
+            AnimateWindowWidth(LiveWindowWidth);
+            PositionOverlay();
+        }
+        RenderLivePartial();
+    }
+    /// <summary>Removes the live partial text and returns the pill to its single-line shape.</summary>
+    public void ClearLivePartial()
+    {
+        if(closed)return;
+        var wasActive=livePartialActive;
+        EndLivePartial(restoreChrome:true);
+        if(wasActive)PositionOverlay();
+    }
+    private void RenderLivePartial()
+    {
+        liveText.Text=livePartial;
+        // The blinking caret rides at the end of the newest words; setting Text reset the inlines.
+        if(liveCursorHost.Parent is null)liveText.Inlines.Add(liveCursorHost);
+        // Follow the newest words: keep the text end in view after every update.
+        liveScroll.ScrollToRightEnd();
+        liveScroll.ScrollToEnd();
+    }
+    private void StartCursorBlink()
+    {
+        if(!SystemParameters.ClientAreaAnimation){liveCursor.Opacity=1;return;}
+        liveCursor.BeginAnimation(OpacityProperty,new DoubleAnimation(1,0,TimeSpan.FromMilliseconds(900)){AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever});
+    }
+    private void StopCursorBlink()
+    {
+        liveCursor.BeginAnimation(OpacityProperty,null);
+        liveCursor.Opacity=1;
+    }
+    /// <summary>Turns the pill into the two-line live card and grows it with a 200 ms ease-out.</summary>
+    private void ApplyLiveChrome()
+    {
+        pill.MaxWidth=LivePillMaxWidth;
+        pill.VerticalAlignment=VerticalAlignment.Bottom;
+        pill.Background=new SolidColorBrush(Surface);
+        pill.BorderBrush=new SolidColorBrush(Slate);
+        pill.BorderThickness=new Thickness(1);
+        pill.Effect=CreateShadow();
+        var animated=IsVisible&&SystemParameters.ClientAreaAnimation;
+        var duration=animated?TimeSpan.FromMilliseconds(200):TimeSpan.Zero;
+        var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
+        pill.CornerRadius=new CornerRadius(16);
+        pill.Padding=new Thickness(12,5,12,5);
+        // The window animates its width; the pill widens in one step and is revealed by it.
+        pill.BeginAnimation(FrameworkElement.WidthProperty,null);
+        pill.Width=LivePillMaxWidth;
+        if(animated)
+        {
+            pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(LivePillHeight,duration){EasingFunction=ease});
+            liveScroll.BeginAnimation(FrameworkElement.MaxHeightProperty,new DoubleAnimation(LiveTextHeight,duration){EasingFunction=ease});
+        }
+        else
+        {
+            pill.BeginAnimation(FrameworkElement.HeightProperty,null);pill.Height=LivePillHeight;
+            liveScroll.BeginAnimation(FrameworkElement.MaxHeightProperty,null);liveScroll.MaxHeight=LiveTextHeight;
+        }
+        SeatSeasonalDecor();
+        decorHost.Visibility=decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
+    }
+    /// <summary>Drops the live text and optionally restores the pill shape for the current state.</summary>
+    private void EndLivePartial(bool restoreChrome)
+    {
+        livePartial="";
+        if(!livePartialActive)return;
+        livePartialActive=false;
+        StopCursorBlink();
+        liveText.Text="";
+        liveRow.Visibility=Visibility.Collapsed;
+        liveScroll.BeginAnimation(FrameworkElement.MaxHeightProperty,null);
+        liveScroll.MaxHeight=0;
+        pill.MaxWidth=double.PositiveInfinity;
+        pill.VerticalAlignment=VerticalAlignment.Center;
+        pill.Background=new SolidColorBrush(Color.FromArgb(0xF2,Surface.R,Surface.G,Surface.B));
+        pill.BorderBrush=new SolidColorBrush(Slate);
+        pill.BorderThickness=new Thickness(1);
+        pill.Effect=CreateShadow();
+        AnimateWindowWidth(SafeWidth);
+        if(restoreChrome)SetExpanded(expanded);
+    }
+    /// <summary>Eases the window between the compact safe width and the live card width.</summary>
+    private void AnimateWindowWidth(double target)
+    {
+        if(!IsVisible||!SystemParameters.ClientAreaAnimation)
+        {
+            BeginAnimation(FrameworkElement.WidthProperty,null);
+            Width=target;
+            return;
+        }
+        var from=Width;
+        if(Math.Abs(from-target)<.5)
+        {
+            BeginAnimation(FrameworkElement.WidthProperty,null);
+            Width=target;
+            return;
+        }
+        var animation=new DoubleAnimation(from,target,TimeSpan.FromMilliseconds(200)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}};
+        animation.Completed+=(_,_)=>
+        {
+            if(closed)return;
+            BeginAnimation(FrameworkElement.WidthProperty,null);
+            Width=target;
+            PositionOverlay();
+        };
+        BeginAnimation(FrameworkElement.WidthProperty,animation);
     }
 
     internal ContextMenu? CreateOverlayContextMenu() => BuildContextMenu(); // legacy hook for tests

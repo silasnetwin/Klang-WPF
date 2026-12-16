@@ -141,6 +141,8 @@ public sealed class AppSettings
     public bool ShowQuickActions {get;set;} = true;
     /// <summary>Opt-in brief confirmation inside the compact recording pill. Errors stay visible.</summary>
     public bool ShowSuccessConfirmation {get;set;}
+    /// <summary>Shows the live recognized text in the recording pill while speaking. On by default.</summary>
+    public bool LivePreview {get;set;}=true;
     public bool SelectionActions { get; set; } = true;
     public bool RemoveFillers { get; set; }
     /// <summary>Optional birthday (month/day) for a small overlay easter egg. Not shown elsewhere.</summary>

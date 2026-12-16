@@ -366,6 +366,15 @@ public class ThemeTests
                     overlay.RefreshSeasonalDecor();overlay.UpdateLayout();
                     Assert.True(overlay.SeasonalDecorVisible);
                     Assert.True(overlay.DecorZIndex<overlay.ControlsZIndex);
+                    // The live two-line pill keeps the seasonal anchor invariant.
+                    overlay.ShowLivePartial("Hallo Welt");
+                    overlay.UpdateLayout();
+                    Assert.Equal("Hallo Welt",overlay.LivePartialText);
+                    Assert.True(overlay.IsLivePreviewVisible);
+                    Assert.Equal(8,overlay.SeasonalAnchorRight);
+                    overlay.ClearLivePartial();
+                    overlay.UpdateLayout();
+                    Assert.Equal("",overlay.LivePartialText);
                     settings.SeasonalPreview=seasonalBefore;
                     overlay.RefreshSeasonalDecor();overlay.UpdateLayout();
                     
