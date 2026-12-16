@@ -289,8 +289,8 @@ public partial class App : Application
             if(e.Args.Contains("--smoke-home-data"))
             {
                 window.Navigate("Insights");content.UpdateLayout();
-                var savings=Controls<TextBlock>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Estimated time saved value");
-                if(savings?.Text!="Vorläufige Schätzung"||!Controls<TextBlock>(window).Any(x=>x.Text.Contains("vollständige Diktate",StringComparison.OrdinalIgnoreCase)))
+                var preliminary=Controls<TextBlock>(window).Any(x=>x.Text.Contains("Vorläufige Schätzung",StringComparison.OrdinalIgnoreCase));
+                if(!preliminary||!Controls<TextBlock>(window).Any(x=>x.Text.Contains("vollständige Diktate",StringComparison.OrdinalIgnoreCase)))
                     throw new InvalidOperationException("Insights did not disclose that limited timing data produces a preliminary savings estimate.");
                 window.Navigate("DictationHome");
             }

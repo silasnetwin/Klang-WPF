@@ -286,17 +286,37 @@ public static class InsightsProfileBuilder
 
     private static string CategoryFor(string? application)
     {
-        var surface = WritingContext.Detect(application ?? "");
-        return surface switch
+        // Explicit process-name rules first: Detect alone reports Neutral for browsers and
+        // most AI tools, which must not turn them into "Dokumente".
+        var app = AppName(application);
+        if (Matches(app, "chrome", "edge", "firefox", "brave", "opera",
+                "chatgpt", "claude", "cursor", "opencode", "codex", "perplexity")) return "KI-Prompts";
+        if (Matches(app, "whatsapp", "telegram", "discord", "signal")) return "Persönliche Nachrichten";
+        if (Matches(app, "outlook", "thunderbird", "mail", "gmail")) return "E-Mails";
+        if (Matches(app, "slack", "teams")) return "Arbeitsnachrichten";
+        if (Matches(app, "word", "notion", "obsidian", "notepad", "onenote")) return "Dokumente";
+        if (Matches(app, "code", "devenv", "rider", "windowsterminal", "cmd", "powershell")) return "Sonstige Aufgaben";
+        // Remaining apps keep the writing-context hint; unknown apps are not documents.
+        return WritingContext.Detect(application ?? "") switch
         {
             WritingSurface.Prompt => "KI-Prompts",
             WritingSurface.Email => "E-Mails",
             WritingSurface.Chat => IsWorkChat(application) ? "Arbeitsnachrichten" : "Persönliche Nachrichten",
-            WritingSurface.Code => "Sonstige Aufgaben",
-            WritingSurface.Terminal => "Sonstige Aufgaben",
-            _ => "Dokumente"
+            _ => "Sonstige Aufgaben"
         };
     }
+
+    /// <summary>Executable name without path or .exe, lower case.</summary>
+    private static string AppName(string? application)
+    {
+        var name = (application ?? "").Trim().ToLowerInvariant();
+        var separator = name.LastIndexOfAny(['\\', '/']);
+        if (separator >= 0) name = name[(separator + 1)..];
+        return name.EndsWith(".exe", StringComparison.Ordinal) ? name[..^4] : name;
+    }
+
+    private static bool Matches(string application, params string[] names) =>
+        names.Any(name => application.Contains(name, StringComparison.Ordinal));
 
     private static bool IsWorkChat(string? application) =>
         application?.Trim().ToLowerInvariant() is "slack.exe" or "teams.exe" or "ms-teams.exe";

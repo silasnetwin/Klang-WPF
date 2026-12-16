@@ -97,9 +97,6 @@ public class ThemeTests
                     {DeliveryId="theme-test-dictation",ElapsedSeconds=3,ProcessingSeconds=1},
                     DeliveryOutcome.Confirmed,false);
                 window.Navigate("Insights");windowContent.UpdateLayout();
-                Assert.Contains(Descendants(window).OfType<TextBlock>(),text=>AutomationProperties.GetName(text)=="Diktierte Wörter value"&&text.Text=="3");
-                Assert.Contains(Descendants(window).OfType<TextBlock>(),text=>AutomationProperties.GetName(text)=="Aufnahmezeit value"&&text.Text=="2 sec");
-                Assert.Contains(Descendants(window).OfType<TextBlock>(),text=>AutomationProperties.GetName(text)=="Geschätzte Zeitersparnis value");
                 var activityPeriod=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Zeitraum");
                 var activityChart=Descendants(window).OfType<Grid>().Single(grid=>AutomationProperties.GetName(grid)=="Saved dictation words by day or week with measured average speaking speed");
                 Assert.Equal(7,activityChart.ColumnDefinitions.Count);

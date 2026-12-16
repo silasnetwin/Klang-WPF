@@ -12,7 +12,16 @@ public sealed partial class MainWindow : ThemedWindow
 {
     private sealed record HistoryDisplayRow(HistoryEntry Entry,DateOnly GroupDate)
     {
-        public string DisplayText=>Entry.ToString();
+        public string DisplayText=>Entry.Text;
+        public string MetaText=>$"{Entry.Timestamp.LocalDateTime.ToString("dd.MM.yyyy HH:mm",HomeCulture)} · {HomeAppName(Entry.Application)}";
+    }
+
+    /// <summary>Minimal command for template-created buttons that act on their bound row.</summary>
+    private sealed class RelayCommand(Action<object?> execute) : ICommand
+    {
+        public event EventHandler? CanExecuteChanged { add { } remove { } }
+        public bool CanExecute(object? parameter)=>true;
+        public void Execute(object? parameter)=>execute(parameter);
     }
 
     /// <summary>Raised after the Welcome flow has saved its final step.</summary>
@@ -133,8 +142,8 @@ public sealed partial class MainWindow : ThemedWindow
         page.HorizontalContentAlignment=HorizontalAlignment.Stretch;
         page.Focusable=false; page.IsTabStop=false;page.VerticalContentAlignment=VerticalAlignment.Stretch;
         pageScroll.Content=page; pageScroll.Margin=new Thickness(0,2,0,10); pageScroll.HorizontalAlignment=HorizontalAlignment.Stretch; pageScroll.HorizontalContentAlignment=HorizontalAlignment.Stretch; Grid.SetRow(pageScroll,1); content.Children.Add(pageScroll);
-        var surface=new Border{CornerRadius=new CornerRadius(20),Child=content,Margin=new Thickness(0,8,8,8)};
-        surface.SetResourceReference(Border.BackgroundProperty,"Surface");
+        // Seamless frame: no inner card, so the main surface reaches the title bar and the sidebar.
+        var surface=new Border{CornerRadius=new CornerRadius(0),Child=content,Margin=new Thickness(0),Background=Brushes.Transparent};
         Grid.SetRow(surface,1);Grid.SetColumn(surface,1);layout.Children.Add(surface);
         Content=layout;
         // Hidden developer entry point: Ctrl+Shift+D toggles the Dev Dashboard in About.
@@ -705,6 +714,7 @@ public sealed partial class MainWindow : ThemedWindow
         var result = builder.ToString().Trim();
         return result.Length == 0 ? "Unbekannt" : char.ToUpperInvariant(result[0]) + result[1..];
     }
+    private static string HomeWordCount(long count) => count.ToString("N0", HomeCulture) + (count == 1 ? " Wort" : " Wörter");
     private static string FormatHomeSavedTime(double minutes)
     {
         if (!double.IsFinite(minutes) || minutes <= 0) return "0 Sek";
@@ -852,7 +862,7 @@ public sealed partial class MainWindow : ThemedWindow
             Background = Brushes.Transparent,
             BorderThickness = new Thickness(0),
             Padding = new Thickness(0),
-            Margin = new Thickness(2, 4, 0, 0),
+            Margin = new Thickness(0, 10, 0, 16),
             MinHeight = 0,
             HorizontalAlignment = HorizontalAlignment.Left,
             Cursor = System.Windows.Input.Cursors.Hand,
@@ -1044,7 +1054,7 @@ public sealed partial class MainWindow : ThemedWindow
                 HorizontalAlignment = HorizontalAlignment.Center,
                 Margin = new Thickness(0, 4, 0, 0)
             };
-            var column = new StackPanel { ToolTip = $"{day:D} · {dayWords:N0} Wörter" };
+            var column = new StackPanel { ToolTip = $"{day:D} · {HomeWordCount(dayWords)}" };
             column.Children.Add(plot);
             column.Children.Add(label);
             AutomationProperties.SetName(column, column.ToolTip?.ToString() ?? "Tag");
@@ -1055,9 +1065,11 @@ public sealed partial class MainWindow : ThemedWindow
 
     private FrameworkElement BuildHomeSelectors()
     {
-        var micChoices = new List<DeviceChoice> { new(null, "Windows default") };
+        var micChoices = new List<DeviceChoice> { new(null, "Windows-Standard") };
         micChoices.AddRange(c.Audio.Microphones().Select(device => new DeviceChoice(device.Id, device.Name)));
         var micSelector = HomeComboBox(micChoices, micChoices.FirstOrDefault(device => device.Id == c.Settings.MicrophoneId) ?? micChoices[0]);
+        // Wide enough for "Windows-Standard" and typical device names without clipping.
+        micSelector.Width = 165;
         AutomationProperties.SetName(micSelector, "Mikrofon");
         micSelector.SelectionChanged += (_, _) =>
         {
@@ -1106,6 +1118,7 @@ public sealed partial class MainWindow : ThemedWindow
             };
         }
         homeModelSelector = modelSelector;
+        modelSelector.Width = 165;
         homeLiveModelAvailable = c.LiveSpeechModelInstalled;
         var badgeText = new TextBlock { Text = "Lokal", FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = HomeStudioAccentInk };
         homeModelBadgeText = badgeText;
@@ -1563,7 +1576,7 @@ public sealed partial class MainWindow : ThemedWindow
         };
         metaRow.Children.Add(appName);
         var wordCount = words ?? InsightsMetrics.WordCount(text);
-        metaRow.Children.Add(new TextBlock { Text = "• " + wordCount.ToString("N0", HomeCulture) + " Wörter", FontSize = 10.5, Foreground = HomeStudioTertiary, VerticalAlignment = VerticalAlignment.Center });
+        metaRow.Children.Add(new TextBlock { Text = "• " + HomeWordCount(wordCount), FontSize = 10.5, Foreground = HomeStudioTertiary, VerticalAlignment = VerticalAlignment.Center });
         body.Children.Add(metaRow);
         Grid.SetColumn(body, 1);
         row.Children.Add(body);
@@ -1631,9 +1644,10 @@ public sealed partial class MainWindow : ThemedWindow
         StrokeThickness = 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
         Fill = Brushes.Transparent, Width = size, Height = size, Stretch = Stretch.Uniform
     };
+    private const string PencilGeometry = "M 2,12 L 2.6,9.4 L 9.4,2.6 L 11.4,4.6 L 4.6,11.4 Z M 8.8,3.2 L 10.8,5.2";
     private static FrameworkElement PencilGlyph(double size) => new System.Windows.Shapes.Path
     {
-        Data = Geometry.Parse("M 2,12 L 2.6,9.4 L 9.4,2.6 L 11.4,4.6 L 4.6,11.4 Z M 8.8,3.2 L 10.8,5.2"),
+        Data = Geometry.Parse(PencilGeometry),
         Stroke = HomeStudioSecondary, StrokeThickness = 1.3,
         StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round, StrokeLineJoin = PenLineJoin.Round,
         Fill = Brushes.Transparent, Width = size, Height = size, Stretch = Stretch.Uniform
@@ -2094,19 +2108,67 @@ public sealed partial class MainWindow : ThemedWindow
                 item.Focus();
             }
         };
-        // Mini-card template per entry
+        // Compact mini-card per entry: friendly meta line, transcript, and direct row actions.
+        var copyRow=new RelayCommand(parameter=>
+        {
+            if(parameter is not HistoryDisplayRow row)return;
+            try{c.Clipboard.SetText(row.Entry.Text);}
+            catch(Exception error){c.Notify("Konnte nicht kopieren: "+error.Message);}
+        });
+        var editRow=new RelayCommand(parameter=>{ if(parameter is HistoryDisplayRow row) c.OpenTextEditor(row.Entry.Text); });
+        static FrameworkElementFactory RowIcon(string geometry,double thickness)
+        {
+            var path=new FrameworkElementFactory(typeof(System.Windows.Shapes.Path));
+            path.SetValue(System.Windows.Shapes.Path.DataProperty,Geometry.Parse(geometry));
+            path.SetValue(System.Windows.Shapes.Shape.StrokeProperty,new DynamicResourceExtension("TextSecondary"));
+            path.SetValue(System.Windows.Shapes.Shape.StrokeThicknessProperty,thickness);
+            path.SetValue(System.Windows.Shapes.Shape.StrokeStartLineCapProperty,PenLineCap.Round);
+            path.SetValue(System.Windows.Shapes.Shape.StrokeEndLineCapProperty,PenLineCap.Round);
+            path.SetValue(System.Windows.Shapes.Shape.StrokeLineJoinProperty,PenLineJoin.Round);
+            path.SetValue(System.Windows.Shapes.Shape.FillProperty,Brushes.Transparent);
+            path.SetValue(FrameworkElement.WidthProperty,14d);
+            path.SetValue(FrameworkElement.HeightProperty,14d);
+            path.SetValue(System.Windows.Shapes.Shape.StretchProperty,Stretch.Uniform);
+            return path;
+        }
+        FrameworkElementFactory RowAction(string name,string geometry,double thickness,ICommand command)
+        {
+            var button=new FrameworkElementFactory(typeof(Button));
+            button.SetValue(FrameworkElement.StyleProperty,FindResource("IconButton"));
+            button.SetValue(FrameworkElement.WidthProperty,26d);
+            button.SetValue(FrameworkElement.HeightProperty,26d);
+            button.SetValue(Control.PaddingProperty,new Thickness(0));
+            button.SetValue(FrameworkElement.ToolTipProperty,name);
+            button.SetValue(AutomationProperties.NameProperty,name);
+            button.SetValue(Button.CommandProperty,command);
+            button.SetBinding(Button.CommandParameterProperty,new Binding());
+            button.AppendChild(RowIcon(geometry,thickness));
+            return button;
+        }
+        var actions=new FrameworkElementFactory(typeof(StackPanel));
+        actions.SetValue(StackPanel.OrientationProperty,Orientation.Horizontal);
+        actions.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
+        actions.SetValue(FrameworkElement.MarginProperty,new Thickness(12,0,0,0));
+        actions.SetValue(DockPanel.DockProperty,Dock.Right);
+        var copyRowButton=RowAction("Kopieren","M 9,9 H 22 V 22 H 9 Z M 5,15 H 4 A 2,2 0 0 1 2,13 V 4 A 2,2 0 0 1 4,2 H 13 A 2,2 0 0 1 15,4 V 5",2d,copyRow);
+        var editRowButton=RowAction("Text bearbeiten",PencilGeometry,1.3d,editRow);
+        editRowButton.SetValue(FrameworkElement.MarginProperty,new Thickness(2,0,0,0));
+        actions.AppendChild(copyRowButton);
+        actions.AppendChild(editRowButton);
         var cardBorder = new FrameworkElementFactory(typeof(Border));
         cardBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
-        cardBorder.SetValue(Border.PaddingProperty, new Thickness(14,14,20,14));
+        cardBorder.SetValue(Border.PaddingProperty, new Thickness(16,12,20,12));
         cardBorder.SetValue(Border.MarginProperty, new Thickness(0,0,0,8));
         cardBorder.SetResourceReference(Border.BackgroundProperty, "Card");
         cardBorder.SetResourceReference(Border.BorderBrushProperty, "Border");
         cardBorder.SetValue(Border.BorderThicknessProperty, new Thickness(1));
+        var card = new FrameworkElementFactory(typeof(DockPanel));
+        card.AppendChild(actions);
         var stack = new FrameworkElementFactory(typeof(StackPanel));
         var meta = new FrameworkElementFactory(typeof(TextBlock));
-        meta.SetBinding(TextBlock.TextProperty, new Binding("Entry.CreatedUtc") { StringFormat = "{}{0:dd.MM.yyyy HH:mm}" });
+        meta.SetBinding(TextBlock.TextProperty, new Binding(nameof(HistoryDisplayRow.MetaText)));
         meta.SetValue(TextBlock.FontSizeProperty, 11d);
-        meta.SetValue(TextBlock.MarginProperty, new Thickness(0,0,0,6));
+        meta.SetValue(TextBlock.MarginProperty, new Thickness(0,0,0,4));
         meta.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
         var rowText=new FrameworkElementFactory(typeof(TextBlock));
         rowText.SetBinding(TextBlock.TextProperty,new Binding(nameof(HistoryDisplayRow.DisplayText)));
@@ -2115,11 +2177,19 @@ public sealed partial class MainWindow : ThemedWindow
         rowText.SetValue(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis);
         rowText.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
         rowText.SetValue(TextBlock.FontSizeProperty, 13d);
-        rowText.SetValue(TextBlock.LineHeightProperty, 20d);
+        rowText.SetValue(TextBlock.LineHeightProperty, 18d);
         stack.AppendChild(meta);
         stack.AppendChild(rowText);
-        cardBorder.AppendChild(stack);
+        card.AppendChild(stack);
+        cardBorder.AppendChild(card);
         list.ItemTemplate=new DataTemplate{VisualTree=cardBorder};
+        // Keep the themed selection visuals, but drop the tall default item chrome.
+        var itemStyle=new Style(typeof(ListBoxItem));
+        if(list.TryFindResource(typeof(ListBoxItem)) is Style baseItemStyle)itemStyle.BasedOn=baseItemStyle;
+        itemStyle.Setters.Add(new Setter(FrameworkElement.MinHeightProperty,0d));
+        itemStyle.Setters.Add(new Setter(FrameworkElement.MarginProperty,new Thickness(0)));
+        itemStyle.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(2)));
+        list.ItemContainerStyle=itemStyle;
         var groupText=new FrameworkElementFactory(typeof(TextBlock));
         groupText.SetBinding(TextBlock.TextProperty,new Binding("Name"){StringFormat="{}{0:dddd, d. MMMM}"});
         groupText.SetValue(TextBlock.FontWeightProperty,FontWeights.SemiBold);

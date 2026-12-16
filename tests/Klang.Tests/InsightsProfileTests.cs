@@ -50,7 +50,7 @@ public sealed class InsightsProfileTests
     // ------------------------------------------------------------ categories
 
     [Theory]
-    [InlineData("chrome.exe", "Dokumente")]
+    [InlineData("chrome.exe", "KI-Prompts")]
     [InlineData("discord.exe", "Persönliche Nachrichten")]
     [InlineData("outlook.exe", "E-Mails")]
     [InlineData("code.exe", "Sonstige Aufgaben")]

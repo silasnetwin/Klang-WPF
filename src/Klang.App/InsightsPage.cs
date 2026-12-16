@@ -353,8 +353,7 @@ public sealed partial class MainWindow
                     StudioText("Aktivität und Zeitersparnis werden aus gespeicherten Aggregatdaten berechnet. Keine Beispielwerte, keine Schätzungen ohne Messung.",12.5,insightsLabelInk,null,18)),
                 StudioPanel(
                     StudioText("Deine Daten",16,insightsInk,FontWeights.SemiBold),
-                    StudioText("Insights brauchen keinen Textverlauf. Meetings und Datei-Transkriptionen sind ausgenommen; gespeicherte Transkripte bleiben in den Datenschutz-Einstellungen optional.",12,insightsLabelInk,null,17)),
-                InsightFooter());
+                    StudioText("Insights brauchen keinen Textverlauf. Meetings und Datei-Transkriptionen sind ausgenommen; gespeicherte Transkripte bleiben in den Datenschutz-Einstellungen optional.",12,insightsLabelInk,null,17)));
             return InsightPageRoot(empty);
         }
 
@@ -369,7 +368,7 @@ public sealed partial class MainWindow
         var voice=InsightVoicePanel(profile);
         var host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
         var tabs=InsightTabs(host,usage,voice);
-        var root=Ui.Stack(InsightHeader(),tabs,host,InsightFooter());
+        var root=Ui.Stack(InsightHeader(),tabs,host);
         return InsightPageRoot(root);
     }
 
@@ -574,7 +573,7 @@ public sealed partial class MainWindow
                 Seconds:group.Sum(x=>ValidSeconds(x.RecordingSeconds))));
         var topRow=InsightCardRow(720,3,14,InsightWpmCard(profile),InsightCorrectionsCard(profile),InsightWordsCard(profile));
         var bottomRow=InsightCardRow(760,2,14,InsightAppsCard(profile),InsightActivityCard(dailyByDate,profile,today));
-        return Ui.Stack(topRow,bottomRow,InsightDetailsCard(snapshot));
+        return Ui.Stack(topRow,bottomRow);
     }
 
     private static Border InsightWpmCard(InsightsProfileData profile)
