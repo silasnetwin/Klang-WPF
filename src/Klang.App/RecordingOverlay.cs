@@ -17,14 +17,21 @@ public sealed class RecordingOverlay : ThemedWindow
 {
     // The window is a transparent safe zone around the pill. The soft shadow and the
     // seasonal hat must never touch the window edge.
-    internal const double SafeWidth=208, SafeHeight=84;
+    internal const double SafeWidth=OverlaySnapGeometry.HorizontalWindowWidth, SafeHeight=OverlaySnapGeometry.HorizontalWindowHeight;
     internal const double IdleWidth=30, IdleHeight=6;
     internal const double ActiveWidth=168, ActiveHeight=36;
     internal const double ErrorWidth=168, ErrorHeight=36;
     internal const double StopButtonSize=24;
     // Live partial text: the window widens, the pill becomes a two-line card.
-    internal const double LiveWindowWidth=440;
+    internal const double LiveWindowWidth=OverlaySnapGeometry.HorizontalLiveWindowWidth;
     internal const double LivePillMaxWidth=420;
+    // The side zones replace the horizontal card with a compact vertical capsule.
+    internal const double VerticalWidth=OverlaySnapGeometry.VerticalPillWidth, VerticalHeight=OverlaySnapGeometry.VerticalPillHeight;
+    internal const double VerticalWindowWidth=OverlaySnapGeometry.VerticalWindowWidth, VerticalWindowHeight=OverlaySnapGeometry.VerticalWindowHeight;
+    internal const double LivePanelMaxWidth=OverlaySnapGeometry.LivePanelWidth;
+    private const double VerticalCornerRadius=20, VerticalPillPadding=5;
+    private const double LivePanelMaxHeight=160;
+    private const double ShapeAnimationMilliseconds=180;
     private const double LivePillHeight=72, LiveTextHeight=36, LiveTextMaxWidth=390;
     private static readonly Color Surface=Color.FromRgb(0x16,0x16,0x1A);
     private static readonly Color Slate=Color.FromRgb(0x38,0x38,0x40);
@@ -51,8 +58,12 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly ScaleTransform recDotScale=new(1,1);
     private readonly ScaleTransform recHaloScale=new(1,1);
     private readonly Grid recBadge;
+    private readonly StackPanel recCluster=new(){Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
     private readonly TextBlock timerText=new(){FontSize=10,FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(Color.FromRgb(0xC8,0xCC,0xD2)),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0),MinWidth=24,Text="0:00"};
-    private readonly SolidColorBrush stopFill=new(StopBase);
+    private SolidColorBrush stopFill=new(StopBase);
+    private SolidColorBrush stopHover=new(StopHover);
+    private readonly Border stopGlyph=new(){Width=8,Height=8,CornerRadius=new CornerRadius(2),Background=new SolidColorBrush(Color.FromRgb(0xF5,0xF5,0xF7))};
+    private readonly StackPanel actionsPanel=new(){Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
     private readonly Button cancelButton;
     private readonly Button stopButton;
     private readonly Grid statusRow=new();
@@ -62,10 +73,13 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly TextBlock liveCursor=new(){Text="|",FontSize=14,FontStyle=FontStyles.Italic,Foreground=new SolidColorBrush(Color.FromRgb(0xF5,0xF5,0xF7)),VerticalAlignment=VerticalAlignment.Bottom};
     private readonly System.Windows.Documents.InlineUIContainer liveCursorHost=new();
     private readonly ScrollViewer liveScroll=new(){HorizontalScrollBarVisibility=ScrollBarVisibility.Hidden,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,MaxHeight=0,Focusable=false,IsTabStop=false,VerticalAlignment=VerticalAlignment.Center};
+    private readonly Grid livePanelBody=new();
+    private readonly Border livePanel=new(){Visibility=Visibility.Collapsed,IsHitTestVisible=false,MaxWidth=LivePanelMaxWidth,MaxHeight=LivePanelMaxHeight,CornerRadius=new CornerRadius(14),BorderThickness=new Thickness(1),Padding=new Thickness(10,6,10,6),VerticalAlignment=VerticalAlignment.Center};
     private string livePartial="";
     private bool livePartialActive;
     private readonly Border pill;
     private readonly Grid pillLayer=new();
+    private readonly Grid pillHost=new(){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,10),Height=ActiveHeight};
     private readonly Grid compact = new();
     private readonly TranslateTransform slide=new(0,6);
     private readonly Stopwatch clock=new();
@@ -87,6 +101,10 @@ public sealed class RecordingOverlay : ThemedWindow
     private bool snapping;
     private bool notice;
     private bool expanded;
+    private bool vertical;
+    private bool layoutReady;
+    private bool suppressPosition;
+    private OverlaySnapPosition orientationPosition;
     private bool demoMode;
     private bool simulation;
     private bool paused;
@@ -105,7 +123,11 @@ public sealed class RecordingOverlay : ThemedWindow
     /// <summary>The seasonal icon is painted above the pill and needs the extra top buffer while snapped.</summary>
     internal bool SeasonalIconActive=>decorHost.Content is not null&&decorStyle.OffsetY<0;
     internal string LivePartialText=>livePartial;
-    internal bool IsLivePreviewVisible=>livePartialActive&&liveRow.Visibility==Visibility.Visible;
+    internal bool IsLivePreviewVisible=>livePartialActive&&(vertical?livePanel.Visibility==Visibility.Visible:liveRow.Visibility==Visibility.Visible);
+    internal bool IsVerticalLayout=>vertical;
+    internal OverlaySnapPosition LayoutSnapPosition=>orientationPosition;
+    /// <summary>The seasonal icon keeps its top-right corner of the pill in both orientations.</summary>
+    internal bool SeasonalAnchoredTopRight=>decorHost.HorizontalAlignment==HorizontalAlignment.Right&&decorHost.VerticalAlignment==VerticalAlignment.Top;
     /// <summary>Right anchor of the seasonal icon relative to the pill's outer right edge (positive = outside the pill).</summary>
     internal double SeasonalAnchorRight=>-decorHost.Margin.Right-pill.Padding.Right-pill.BorderThickness.Right;
     public RecordingOverlay(AppController controller)
@@ -138,7 +160,6 @@ public sealed class RecordingOverlay : ThemedWindow
         recDot.RenderTransform=recDotScale;recHalo.RenderTransform=recHaloScale;
         recBadge=new Grid{Width=14,Height=14,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         recBadge.Children.Add(recHalo);recBadge.Children.Add(recDot);
-        var recCluster=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
         recCluster.Children.Add(recBadge);recCluster.Children.Add(timerText);
 
         cancelButton=new Button
@@ -161,8 +182,8 @@ public sealed class RecordingOverlay : ThemedWindow
         {
             Width=StopButtonSize,Height=StopButtonSize,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
             Background=Brushes.Transparent,BorderThickness=new Thickness(0),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
-            Content=new Border{Width=8,Height=8,CornerRadius=new CornerRadius(2),Background=new SolidColorBrush(Color.FromRgb(0xF5,0xF5,0xF7))},
-            ToolTip="Aufnahme stoppen",Template=FlatButtonTemplate(stopFill,new SolidColorBrush(StopHover),StopButtonSize/2)
+            Content=stopGlyph,
+            ToolTip="Aufnahme stoppen",Template=FlatButtonTemplate(stopFill,stopHover,StopButtonSize/2)
         };
         System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme stoppen");
         ToolTipService.SetShowOnDisabled(stopButton,true);
@@ -174,14 +195,8 @@ public sealed class RecordingOverlay : ThemedWindow
             Dispatcher.BeginInvoke(()=>controller.ToggleDictation(),DispatcherPriority.Input);
         };
 
-        recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-        recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        Grid.SetColumn(recCluster,0);recordingRow.Children.Add(recCluster);
-        Grid.SetColumn(waveform,1);recordingRow.Children.Add(waveform);
-        Grid.SetColumn(cancelButton,2);recordingRow.Children.Add(cancelButton);
-        Grid.SetColumn(stopButton,3);recordingRow.Children.Add(stopButton);
+        actionsPanel.Children.Add(cancelButton);
+        actionsPanel.Children.Add(stopButton);
         recordingRow.Visibility=Visibility.Collapsed;
         Grid.SetRow(recordingRow,2);compact.Children.Add(recordingRow);
 
@@ -191,10 +206,13 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.Child=pillLayer;
         compact.Opacity=0;
         RenderOptions.SetEdgeMode(pill, EdgeMode.Unspecified);
-        var pillHost=new Grid{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,10),Height=ActiveHeight};
         pillHost.Children.Add(pill);
+        livePanel.Background=new SolidColorBrush(Surface);
+        livePanel.BorderBrush=new SolidColorBrush(Slate);
+        livePanel.Child=livePanelBody;
         var root=new Grid{ClipToBounds=false,SnapsToDevicePixels=true};
         root.Children.Add(pillHost);
+        root.Children.Add(livePanel);
         Content=root;
         statusIcon.Foreground=new SolidColorBrush(Color.FromRgb(0xC8,0xCC,0xD2));
         SetStatusIcon(Ui.Icon(Ui.MicSvgIcon,12));
@@ -353,23 +371,207 @@ public sealed class RecordingOverlay : ThemedWindow
             {
                 compact.BeginAnimation(OpacityProperty,null);
                 compact.Opacity=1;
-                ApplyLiveChrome();
+                if(vertical)ApplyVerticalLiveChrome();else ApplyLiveChrome();
                 return;
             }
             EndLivePartial(restoreChrome:false);
         }
-        var width=value?ActiveWidth:IdleWidth;
-        var height=value?ActiveHeight:IdleHeight;
-        var duration=SystemParameters.ClientAreaAnimation?TimeSpan.FromMilliseconds(180):TimeSpan.Zero;
-        var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
-        pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(width,duration){EasingFunction=ease});
-        pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(height,duration){EasingFunction=ease});
-        compact.BeginAnimation(OpacityProperty,new DoubleAnimation(value?1:0,duration){EasingFunction=ease});
-        pill.CornerRadius=new CornerRadius(value?18:3);
-        pill.Padding=value?new Thickness(10,4,10,4):new Thickness(0);
+        var width=value?(vertical?VerticalWidth:ActiveWidth):(vertical?IdleHeight:IdleWidth);
+        var height=value?(vertical?VerticalHeight:ActiveHeight):(vertical?IdleWidth:IdleHeight);
+        var animated=IsVisible&&SystemParameters.ClientAreaAnimation;
+        AnimatePillShape(width,height,value?(vertical?VerticalCornerRadius:18):3,animated);
+        var duration=animated?TimeSpan.FromMilliseconds(ShapeAnimationMilliseconds):TimeSpan.Zero;
+        compact.BeginAnimation(OpacityProperty,new DoubleAnimation(value?1:0,duration){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
+        pill.Padding=value?(vertical?new Thickness(VerticalPillPadding):new Thickness(10,4,10,4)):new Thickness(0);
         SeatSeasonalDecor();
         decorHost.Visibility=value&&decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
     }
+
+    private static readonly DependencyProperty CornerProgressProperty=DependencyProperty.RegisterAttached("CornerProgress",typeof(double),typeof(RecordingOverlay),new PropertyMetadata(0d,OnCornerProgressChanged));
+    private static void OnCornerProgressChanged(DependencyObject target,DependencyPropertyChangedEventArgs args)
+    {
+        if(target is Border border)border.CornerRadius=new CornerRadius((double)args.NewValue);
+    }
+    /// <summary>Eases the capsule between the horizontal card and the vertical pill (180 ms ease-out).</summary>
+    private void AnimatePillShape(double width,double height,double radius,bool animated)
+    {
+        if(!animated)
+        {
+            pill.BeginAnimation(FrameworkElement.WidthProperty,null);
+            pill.BeginAnimation(FrameworkElement.HeightProperty,null);
+            pill.BeginAnimation(CornerProgressProperty,null);
+            pill.Width=width;pill.Height=height;pill.CornerRadius=new CornerRadius(radius);
+            return;
+        }
+        var duration=TimeSpan.FromMilliseconds(ShapeAnimationMilliseconds);
+        var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
+        pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(pill.Width,width,duration){EasingFunction=ease});
+        pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(pill.Height,height,duration){EasingFunction=ease});
+        pill.BeginAnimation(CornerProgressProperty,new DoubleAnimation(pill.CornerRadius.TopLeft,radius,duration){EasingFunction=ease});
+    }
+    /// <summary>Switches the pill between the horizontal card and the vertical side capsule.</summary>
+    private void ApplyOrientation(OverlaySnapPosition position,bool animate)
+    {
+        var wantVertical=OverlaySnapGeometry.IsVertical(position);
+        var changed=position!=orientationPosition||wantVertical!=vertical;
+        orientationPosition=position;
+        if(layoutReady&&!changed){SeatSeasonalDecor();return;}
+        vertical=wantVertical;layoutReady=true;
+        ConfigureLayout(vertical);
+        if(livePartialActive)
+        {
+            if(vertical)ApplyVerticalLiveChrome();
+            else
+            {
+                livePanel.Visibility=Visibility.Collapsed;
+                AttachLiveText(toPanel:false);
+                liveRow.Visibility=Visibility.Visible;
+                ApplyLiveChrome();
+                UpdateWindowSize();
+            }
+        }
+        else
+        {
+            var width=expanded?(vertical?VerticalWidth:ActiveWidth):(vertical?IdleHeight:IdleWidth);
+            var height=expanded?(vertical?VerticalHeight:ActiveHeight):(vertical?IdleWidth:IdleHeight);
+            AnimatePillShape(width,height,expanded?(vertical?VerticalCornerRadius:18):3,animate&&IsVisible&&SystemParameters.ClientAreaAnimation);
+            if(expanded)pill.Padding=vertical?new Thickness(VerticalPillPadding):new Thickness(10,4,10,4);
+            SeatSeasonalDecor();
+            decorHost.Visibility=expanded&&decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
+            UpdateWindowSize();
+        }
+    }
+    /// <summary>Rearranges the recording controls for the horizontal card or the vertical capsule.</summary>
+    private void ConfigureLayout(bool verticalLayout)
+    {
+        recordingRow.RowDefinitions.Clear();
+        recordingRow.ColumnDefinitions.Clear();
+        recordingRow.Children.Clear();
+        recordingRow.Children.Add(recCluster);
+        recordingRow.Children.Add(waveform);
+        recordingRow.Children.Add(actionsPanel);
+
+        actionsPanel.Children.Clear();
+        if(verticalLayout)
+        {
+            recordingRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+            recordingRow.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
+            recordingRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+            recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            Grid.SetRow(recCluster,0);Grid.SetColumn(recCluster,0);
+            Grid.SetRow(waveform,1);Grid.SetColumn(waveform,0);
+            Grid.SetRow(actionsPanel,2);Grid.SetColumn(actionsPanel,0);
+            actionsPanel.Orientation=Orientation.Vertical;
+            actionsPanel.Margin=new Thickness(0,2,0,0);
+            actionsPanel.Children.Add(stopButton);
+            actionsPanel.Children.Add(cancelButton);
+            stopButton.Margin=new Thickness(0);
+            cancelButton.Margin=new Thickness(0,2,0,0);
+            recCluster.HorizontalAlignment=HorizontalAlignment.Center;
+            recCluster.Margin=new Thickness(0,0,0,2);
+            timerText.Margin=new Thickness(4,0,0,0);
+            timerText.MinWidth=22;
+            waveform.Margin=new Thickness(0);
+            waveform.RenderTransformOrigin=new Point(.5,.5);
+            waveform.RenderTransform=new RotateTransform(90);
+            compact.RowDefinitions[0].Height=GridLength.Auto;
+            compact.RowDefinitions[1].Height=new GridLength(1,GridUnitType.Star);
+            compact.RowDefinitions[2].Height=GridLength.Auto;
+            Grid.SetRow(statusRow,1);
+            Grid.SetRow(recordingRow,1);
+            statusRow.RowDefinitions.Clear();statusRow.ColumnDefinitions.Clear();
+            statusRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            statusRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+            statusRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+            statusRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+            Grid.SetRow(statusIcon,0);Grid.SetColumn(statusIcon,0);
+            Grid.SetRow(caption,1);Grid.SetColumn(caption,0);
+            Grid.SetRow(detail,2);Grid.SetColumn(detail,0);
+            statusIcon.Margin=new Thickness(0,0,0,2);
+            caption.FontSize=10;caption.TextWrapping=TextWrapping.Wrap;caption.TextTrimming=TextTrimming.None;caption.TextAlignment=TextAlignment.Center;caption.MaxWidth=VerticalWidth-2*VerticalPillPadding-2;
+            detail.FontSize=9;detail.TextWrapping=TextWrapping.Wrap;detail.MaxWidth=VerticalWidth-2*VerticalPillPadding-2;detail.Margin=new Thickness(0,1,0,0);
+            statusRow.VerticalAlignment=VerticalAlignment.Center;
+            pillHost.Width=VerticalWindowWidth;
+            pillHost.Height=VerticalHeight;
+            pillHost.HorizontalAlignment=orientationPosition==OverlaySnapPosition.RightCenter?HorizontalAlignment.Right:HorizontalAlignment.Left;
+            pillHost.VerticalAlignment=VerticalAlignment.Bottom;
+            pillHost.Margin=new Thickness(0,0,0,20);
+            var panelOnLeft=orientationPosition==OverlaySnapPosition.RightCenter;
+            var panelInset=(VerticalWindowWidth-VerticalWidth)/2+VerticalWidth+OverlaySnapGeometry.PanelGap;
+            livePanel.HorizontalAlignment=panelOnLeft?HorizontalAlignment.Right:HorizontalAlignment.Left;
+            livePanel.Margin=panelOnLeft?new Thickness(0,0,panelInset,0):new Thickness(panelInset,0,0,0);
+            pill.Background=new SolidColorBrush(Surface);
+        }
+        else
+        {
+            recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            Grid.SetRow(recCluster,0);Grid.SetColumn(recCluster,0);
+            Grid.SetRow(waveform,0);Grid.SetColumn(waveform,1);
+            Grid.SetRow(actionsPanel,0);Grid.SetColumn(actionsPanel,2);
+            actionsPanel.Orientation=Orientation.Horizontal;
+            actionsPanel.Margin=new Thickness(0);
+            actionsPanel.Children.Add(cancelButton);
+            actionsPanel.Children.Add(stopButton);
+            cancelButton.Margin=new Thickness(2,0,2,0);
+            stopButton.Margin=new Thickness(0);
+            recCluster.HorizontalAlignment=HorizontalAlignment.Stretch;
+            recCluster.Margin=new Thickness(0);
+            timerText.Margin=new Thickness(6,0,0,0);
+            timerText.MinWidth=24;
+            waveform.Margin=new Thickness(3,0,3,0);
+            waveform.RenderTransform=null;
+            compact.RowDefinitions[0].Height=GridLength.Auto;
+            compact.RowDefinitions[1].Height=GridLength.Auto;
+            compact.RowDefinitions[2].Height=GridLength.Auto;
+            Grid.SetRow(statusRow,1);
+            Grid.SetRow(recordingRow,2);
+            statusRow.RowDefinitions.Clear();statusRow.ColumnDefinitions.Clear();
+            statusRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            statusRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            statusRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            Grid.SetRow(statusIcon,0);Grid.SetColumn(statusIcon,0);
+            Grid.SetRow(caption,0);Grid.SetColumn(caption,1);
+            Grid.SetRow(detail,0);Grid.SetColumn(detail,2);
+            statusIcon.Margin=new Thickness(0,0,5,0);
+            caption.FontSize=11;caption.TextWrapping=TextWrapping.NoWrap;caption.TextTrimming=TextTrimming.CharacterEllipsis;caption.TextAlignment=TextAlignment.Left;caption.MaxWidth=double.PositiveInfinity;
+            detail.FontSize=10;detail.TextWrapping=TextWrapping.NoWrap;detail.MaxWidth=96;detail.Margin=new Thickness(4,0,8,0);
+            statusRow.VerticalAlignment=VerticalAlignment.Center;
+            pillHost.Width=double.NaN;
+            pillHost.Height=ActiveHeight;
+            pillHost.HorizontalAlignment=HorizontalAlignment.Center;
+            pillHost.VerticalAlignment=VerticalAlignment.Bottom;
+            pillHost.Margin=new Thickness(0,0,0,10);
+            pill.Background=new SolidColorBrush(Color.FromArgb(0xF2,Surface.R,Surface.G,Surface.B));
+        }
+        ApplyStopStyle(verticalLayout);
+    }
+    /// <summary>Rebuilds the stop chrome with fresh brushes; a template-sealed brush can no longer be changed.</summary>
+    private void ApplyStopStyle(bool verticalLayout)
+    {
+        stopFill=new SolidColorBrush(verticalLayout?Color.FromRgb(0xF5,0xF5,0xF7):StopBase);
+        stopHover=new SolidColorBrush(verticalLayout?Color.FromRgb(0xE4,0xE4,0xEA):StopHover);
+        stopButton.Template=FlatButtonTemplate(stopFill,stopHover,StopButtonSize/2);
+        stopGlyph.Background=new SolidColorBrush(verticalLayout?RecRed:Color.FromRgb(0xF5,0xF5,0xF7));
+    }
+    /// <summary>Sizes the transparent window for the current orientation and live panel.</summary>
+    private void UpdateWindowSize()
+    {
+        var size=OverlaySnapGeometry.WindowSizeFor(orientationPosition,livePartialActive);
+        var previous=suppressPosition;
+        suppressPosition=true;
+        try
+        {
+            BeginAnimation(FrameworkElement.WidthProperty,null);
+            Width=size.Width;
+            Height=size.Height;
+        }
+        finally{suppressPosition=previous;}
+    }
+    /// <summary>Test hook: applies a snap zone without persisting it.</summary>
+    internal void ApplySnapPosition(OverlaySnapPosition position)=>ApplyOrientation(position,animate:false);
+
     internal static string FormatElapsed(TimeSpan elapsed)
     {
         if(elapsed.TotalDays>=1)return $"{(int)elapsed.TotalDays}d {elapsed.Hours:00}:{elapsed.Minutes:00}:{elapsed.Seconds:00}";
@@ -418,14 +620,20 @@ public sealed class RecordingOverlay : ThemedWindow
         dragMoved=true;
         var handle=new WindowInteropHelper(this).Handle;
         if(handle==nint.Zero)return;
-        var bounds=WindowIntegration.WindowBounds(handle);
-        var width=Math.Max(1,bounds.Right-bounds.Left);var height=Math.Max(1,bounds.Bottom-bounds.Top);
-        var (left,top)=ClampToDesktop(dragStartWindow.Left+dx,dragStartWindow.Top+dy,width,height);
+        var area=System.Windows.Forms.Screen.FromPoint(cursor).WorkingArea;
+        var scale=SnapTargetsOverlay.MonitorScale(area);
+        var areaDip=SnapTargetsOverlay.ToDip(area,scale);
+        var (left,top)=ClampToDesktop(dragStartWindow.Left+dx,dragStartWindow.Top+dy,DeviceWidth(scale),DeviceHeight(scale));
         // Show the drop targets first so the pill stays above them for the rest of the drag.
-        UpdateSnapTargets(cursor,left,top);
+        var zone=UpdateSnapTargets(area,scale,areaDip,left,top);
         if(!pointerDown)return;
+        ApplyOrientation(zone,animate:true);
+        var width=DeviceWidth(scale);var height=DeviceHeight(scale);
+        (left,top)=ClampToDesktop(dragStartWindow.Left+dx,dragStartWindow.Top+dy,width,height);
         WindowIntegration.MoveFloatingOverlay(handle,left,top,width,height);
     }
+    private int DeviceWidth(double scale)=>Math.Max(1,(int)Math.Ceiling(Width*scale));
+    private int DeviceHeight(double scale)=>Math.Max(1,(int)Math.Ceiling(Height*scale));
     private void EndPointer(object sender,System.Windows.Input.MouseButtonEventArgs e)
     {
         if(!pointerDown)return;
@@ -463,14 +671,13 @@ public sealed class RecordingOverlay : ThemedWindow
                 Math.Clamp(top,minTop,Math.Max(minTop,maxBottom-height)));
     }
     /// <summary>Shows the click-through drop targets on the cursor's monitor and highlights the nearest zone.</summary>
-    private void UpdateSnapTargets(System.Drawing.Point cursor,int windowLeft,int windowTop)
+    private OverlaySnapPosition UpdateSnapTargets(System.Drawing.Rectangle area,double scale,Rect areaDip,int windowLeft,int windowTop)
     {
-        var area=System.Windows.Forms.Screen.FromPoint(cursor).WorkingArea;
-        var scale=SnapTargetsOverlay.MonitorScale(area);
         snapTargets??=new SnapTargetsOverlay();
         snapTargets.ShowFor(area,scale);
-        var zone=OverlaySnapGeometry.Nearest(new Point(windowLeft/scale,windowTop/scale),SnapTargetsOverlay.ToDip(area,scale),new Size(Width,Height),SeasonalIconActive);
+        var zone=OverlaySnapGeometry.Nearest(new Point(windowLeft/scale,windowTop/scale),areaDip,new Size(Width,Height),SeasonalIconActive);
         snapTargets.SetActive(zone);
+        return zone;
     }
     private void HideSnapTargets()=>snapTargets?.HideOverlay();
     /// <summary>Drops the pill into the nearest zone, remembers it, and eases the window there.</summary>
@@ -484,13 +691,16 @@ public sealed class RecordingOverlay : ThemedWindow
         var windowSize=new Size(Width,Height);
         var (left,top)=WindowIntegration.WindowPosition(handle);
         var zone=OverlaySnapGeometry.Nearest(new Point(left/scale,top/scale),areaDip,windowSize,SeasonalIconActive);
-        var origin=OverlaySnapGeometry.TargetOrigin(zone,areaDip,windowSize,SeasonalIconActive);
         controller.Settings.OverlaySnapPosition=zone;
         controller.Settings.OverlayPositionCustom=false;
         // Save directly: SaveSettings() would refresh the idle overlay and collapse it.
         controller.SettingsStore.Save(controller.Settings);
+        suppressPosition=true;
+        try{ApplyOrientation(zone,animate:true);}finally{suppressPosition=false;}
+        var size=new Size(Width,Height);
+        var origin=OverlaySnapGeometry.TargetOrigin(zone,areaDip,size,SeasonalIconActive);
         AnimateWindowTo(handle,(int)Math.Round(origin.X*scale),(int)Math.Round(origin.Y*scale),
-            Math.Max(1,(int)Math.Ceiling(Width*scale)),Math.Max(1,(int)Math.Ceiling(Height*scale)));
+            Math.Max(1,(int)Math.Ceiling(size.Width*scale)),Math.Max(1,(int)Math.Ceiling(size.Height*scale)));
     }
     /// <summary>Eases the Win32-positioned window into its zone over 170 ms (CubicEase EaseOut).</summary>
     private void AnimateWindowTo(nint handle,int targetLeft,int targetTop,int width,int height)
@@ -533,12 +743,13 @@ public sealed class RecordingOverlay : ThemedWindow
     private void PositionOverlay()
     {
         // SetWindowPos can raise SizeChanged synchronously; never re-enter while positioning.
-        if(closed||positioning||pointerDown||snapping)return;
+        if(closed||positioning||pointerDown||snapping||suppressPosition)return;
         var handle=new WindowInteropHelper(this).Handle;
         if(handle==nint.Zero)return;
         positioning=true;
         try
         {
+            ApplyOrientation(controller.Settings.OverlaySnapPosition,animate:false);
             // Legacy custom pixels win only while the pill was never dropped into a snap zone.
             if(controller.Settings.OverlayPositionCustom)
             {
@@ -547,11 +758,31 @@ public sealed class RecordingOverlay : ThemedWindow
             }
             var area=System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
             var scale=SnapTargetsOverlay.MonitorScale(area);
-            var origin=OverlaySnapGeometry.TargetOrigin(controller.Settings.OverlaySnapPosition,SnapTargetsOverlay.ToDip(area,scale),new Size(Width,Height),SeasonalIconActive);
+            var areaDip=SnapTargetsOverlay.ToDip(area,scale);
+            var origin=OverlaySnapGeometry.TargetOrigin(controller.Settings.OverlaySnapPosition,areaDip,new Size(Width,Height),SeasonalIconActive);
+            SeatLivePanel(areaDip,origin);
             WindowIntegration.MoveFloatingOverlay(handle,(int)Math.Round(origin.X*scale),(int)Math.Round(origin.Y*scale),
                 Math.Max(1,(int)Math.Ceiling(Width*scale)),Math.Max(1,(int)Math.Ceiling(Height*scale)));
         }
         finally{positioning=false;}
+    }
+    /// <summary>Keeps the side live panel inside the working area and 8 px beside the capsule.</summary>
+    private void SeatLivePanel(Rect workingArea,Point origin)
+    {
+        if(!vertical||!livePartialActive)return;
+        var pillInset=(VerticalWindowWidth-VerticalWidth)/2;
+        var capsule=new Rect(orientationPosition==OverlaySnapPosition.RightCenter?origin.X+Width-VerticalWindowWidth+pillInset:origin.X+pillInset,origin.Y,VerticalWidth,Height);
+        var panel=OverlaySnapGeometry.PanelBounds(orientationPosition,workingArea,capsule,new Size(LivePanelMaxWidth,Height));
+        if(orientationPosition==OverlaySnapPosition.RightCenter)
+        {
+            livePanel.HorizontalAlignment=HorizontalAlignment.Right;
+            livePanel.Margin=new Thickness(0,0,Math.Max(0,origin.X+Width-panel.Right),0);
+        }
+        else
+        {
+            livePanel.HorizontalAlignment=HorizontalAlignment.Left;
+            livePanel.Margin=new Thickness(Math.Max(0,panel.X-origin.X),0,0,0);
+        }
     }
     private void OnDisplaySettingsChanged(object? sender, EventArgs e)
     {
@@ -713,9 +944,10 @@ public sealed class RecordingOverlay : ThemedWindow
         EndLivePartial(restoreChrome:false);
         BeginAnimation(FrameworkElement.WidthProperty,null);
         StopOpacityAnimation();
-        Width=SafeWidth;Height=SafeHeight;
+        ApplyOrientation(controller.Settings.OverlaySnapPosition,animate:false);
+        UpdateWindowSize();
         pill.Margin=new Thickness(0);
-        pill.Background=new SolidColorBrush(Color.FromArgb(0xF2,Surface.R,Surface.G,Surface.B));
+        pill.Background=new SolidColorBrush(vertical?Surface:Color.FromArgb(0xF2,Surface.R,Surface.G,Surface.B));
         pill.BorderBrush=new SolidColorBrush(Slate);
         pill.BorderThickness=new Thickness(1);
         pill.Effect=CreateShadow();
@@ -723,7 +955,7 @@ public sealed class RecordingOverlay : ThemedWindow
         waveform.Visibility=Visibility.Visible;
         statusIcon.Visibility=Visibility.Visible;
         caption.Foreground=Brushes.White;detail.Foreground=new SolidColorBrush(Color.FromRgb(0xC8,0xCC,0xD2));
-        detail.MaxWidth=96;
+        detail.MaxWidth=vertical?44:96;
         if(IsVisible&&!pointerDown)PositionOverlay();
     }
     private static System.Windows.Media.Effects.DropShadowEffect CreateShadow()=>new(){Color=Colors.Black,BlurRadius=10,ShadowDepth=2,Direction=270,Opacity=.45};
@@ -741,7 +973,7 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         caption.Text=title;caption.ToolTip=tooltip??title;
         caption.Foreground=foreground=="OverlayError"?new SolidColorBrush(ErrorRed):Brushes.White;
-        detail.Text=description;detail.ToolTip=description;detail.Visibility=string.IsNullOrWhiteSpace(description)?Visibility.Collapsed:Visibility.Visible;
+        detail.Text=description;detail.ToolTip=description;detail.Visibility=vertical||string.IsNullOrWhiteSpace(description)?Visibility.Collapsed:Visibility.Visible;
         pill.ToolTip = tooltip ?? (string.IsNullOrWhiteSpace(description) ? title : title + " — " + description);
         System.Windows.Automation.AutomationProperties.SetName(caption,title);System.Windows.Automation.AutomationProperties.SetName(detail,description);
     }
@@ -806,11 +1038,19 @@ public sealed class RecordingOverlay : ThemedWindow
         if(!livePartialActive)
         {
             livePartialActive=true;
-            liveRow.Visibility=Visibility.Visible;
             StartCursorBlink();
-            ApplyLiveChrome();
-            AnimateWindowWidth(LiveWindowWidth);
-            PositionOverlay();
+            if(vertical)
+            {
+                ApplyVerticalLiveChrome();
+                PositionOverlay();
+            }
+            else
+            {
+                liveRow.Visibility=Visibility.Visible;
+                ApplyLiveChrome();
+                AnimateWindowWidth(LiveWindowWidth);
+                PositionOverlay();
+            }
         }
         RenderLivePartial();
     }
@@ -855,6 +1095,10 @@ public sealed class RecordingOverlay : ThemedWindow
     /// <summary>Turns the pill into the two-line live card and grows it with a 200 ms ease-out.</summary>
     private void ApplyLiveChrome()
     {
+        livePanel.Visibility=Visibility.Collapsed;
+        AttachLiveText(toPanel:false);
+        liveText.MaxWidth=LiveTextMaxWidth;
+        liveText.MaxHeight=LiveTextHeight;
         pill.MaxWidth=LivePillMaxWidth;
         pill.VerticalAlignment=VerticalAlignment.Bottom;
         pill.Background=new SolidColorBrush(Surface);
@@ -864,6 +1108,7 @@ public sealed class RecordingOverlay : ThemedWindow
         var animated=IsVisible&&SystemParameters.ClientAreaAnimation;
         var duration=animated?TimeSpan.FromMilliseconds(200):TimeSpan.Zero;
         var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
+        pill.BeginAnimation(CornerProgressProperty,null);
         pill.CornerRadius=new CornerRadius(16);
         pill.Padding=new Thickness(12,5,12,5);
         // The window animates its width; the pill widens in one step and is revealed by it.
@@ -882,6 +1127,32 @@ public sealed class RecordingOverlay : ThemedWindow
         SeatSeasonalDecor();
         decorHost.Visibility=decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
     }
+    /// <summary>Keeps the capsule vertical and moves the live text into the dark-glass side panel.</summary>
+    private void ApplyVerticalLiveChrome()
+    {
+        liveRow.Visibility=Visibility.Collapsed;
+        AttachLiveText(toPanel:true);
+        liveText.MaxWidth=LivePanelMaxWidth-20;
+        liveText.MaxHeight=LivePanelMaxHeight-12;
+        liveScroll.BeginAnimation(FrameworkElement.MaxHeightProperty,null);
+        liveScroll.MaxHeight=LivePanelMaxHeight-12;
+        livePanel.Visibility=Visibility.Visible;
+        pill.MaxWidth=double.PositiveInfinity;
+        pill.VerticalAlignment=VerticalAlignment.Center;
+        AnimatePillShape(VerticalWidth,VerticalHeight,VerticalCornerRadius,IsVisible&&SystemParameters.ClientAreaAnimation);
+        pill.Padding=new Thickness(VerticalPillPadding);
+        SeatSeasonalDecor();
+        decorHost.Visibility=decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
+        UpdateWindowSize();
+    }
+    /// <summary>Moves the shared live text between the horizontal card and the vertical side panel.</summary>
+    private void AttachLiveText(bool toPanel)
+    {
+        var target=toPanel?(System.Windows.Controls.Panel)livePanelBody:(System.Windows.Controls.Panel)liveRow;
+        if(ReferenceEquals(liveScroll.Parent,target))return;
+        if(liveScroll.Parent is System.Windows.Controls.Panel owner)owner.Children.Remove(liveScroll);
+        target.Children.Add(liveScroll);
+    }
     /// <summary>Drops the live text and optionally restores the pill shape for the current state.</summary>
     private void EndLivePartial(bool restoreChrome,bool keepText=false)
     {
@@ -890,16 +1161,29 @@ public sealed class RecordingOverlay : ThemedWindow
         livePartialActive=false;
         StopCursorBlink();
         liveText.Text="";
-        liveRow.Visibility=Visibility.Collapsed;
-        liveScroll.BeginAnimation(FrameworkElement.MaxHeightProperty,null);
-        liveScroll.MaxHeight=0;
-        pill.MaxWidth=double.PositiveInfinity;
-        pill.VerticalAlignment=VerticalAlignment.Center;
-        pill.Background=new SolidColorBrush(Color.FromArgb(0xF2,Surface.R,Surface.G,Surface.B));
-        pill.BorderBrush=new SolidColorBrush(Slate);
-        pill.BorderThickness=new Thickness(1);
-        pill.Effect=CreateShadow();
-        AnimateWindowWidth(SafeWidth);
+        if(vertical)
+        {
+            livePanel.Visibility=Visibility.Collapsed;
+            AttachLiveText(toPanel:false);
+            liveScroll.BeginAnimation(FrameworkElement.MaxHeightProperty,null);
+            liveScroll.MaxHeight=0;
+            liveText.MaxWidth=LiveTextMaxWidth;
+            liveText.MaxHeight=LiveTextHeight;
+            UpdateWindowSize();
+        }
+        else
+        {
+            liveRow.Visibility=Visibility.Collapsed;
+            liveScroll.BeginAnimation(FrameworkElement.MaxHeightProperty,null);
+            liveScroll.MaxHeight=0;
+            pill.MaxWidth=double.PositiveInfinity;
+            pill.VerticalAlignment=VerticalAlignment.Center;
+            pill.Background=new SolidColorBrush(Color.FromArgb(0xF2,Surface.R,Surface.G,Surface.B));
+            pill.BorderBrush=new SolidColorBrush(Slate);
+            pill.BorderThickness=new Thickness(1);
+            pill.Effect=CreateShadow();
+            AnimateWindowWidth(SafeWidth);
+        }
         if(restoreChrome)SetExpanded(expanded);
     }
     /// <summary>Eases the window between the compact safe width and the live card width.</summary>
