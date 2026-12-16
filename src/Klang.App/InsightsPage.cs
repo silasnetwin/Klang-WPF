@@ -1,30 +1,65 @@
 using System.Globalization;
 using System.Windows.Automation;
 using System.Windows.Controls.Primitives;
+using System.Windows.Input;
+using System.Windows.Media.Effects;
 using Klang.Core;
+using ShapeEllipse = System.Windows.Shapes.Ellipse;
+using ShapeLine = System.Windows.Shapes.Line;
+using ShapePath = System.Windows.Shapes.Path;
+
+using Brush = System.Windows.Media.Brush;
+using Point = System.Windows.Point;
+using Size = System.Windows.Size;
+using Cursors = System.Windows.Input.Cursors;
+using ButtonBase = System.Windows.Controls.Primitives.ButtonBase;
 
 namespace Klang.App;
 
 public sealed partial class MainWindow
 {
+    /// <summary>Raised when the share button in the Insights header is pressed; the shell can open a share surface.</summary>
+    public event Action? ShareRequested;
+
     private sealed record ActivityBucket(DateOnly Start,DateOnly End,long Words,long Dictations,double Seconds,bool HasData,string Label);
     private sealed record HeatmapWindow(DateOnly Start,DateOnly End,DateOnly GridStart,int Weeks);
     private sealed record CategoryChoice(string Label,string Value) { public override string ToString()=>Label; }
+    private sealed record TabVisual(Button Button,Border Underline,TextBlock Label);
 
-    // Studio surfaces for the Insights dashboard: graphite cards, a hairline border and
-    // light ink that stays readable on them in both themes.
-    private static readonly SolidColorBrush insightsSurface=FrozenBrush(0x24,0x24,0x28);
-    private static readonly SolidColorBrush insightsBorder=FrozenBrush(0x32,0x32,0x38);
+    private const string EyeGeometry="M1,8 C3.5,4.2 6,2.6 8,2.6 C10,2.6 12.5,4.2 15,8 C12.5,11.8 10,13.4 8,13.4 C6,13.4 3.5,11.8 1,8 Z M8,5.6 A2.4,2.4 0 1 0 8,10.4 A2.4,2.4 0 1 0 8,5.6";
+    private const string EyeOffGeometry="M1,8 C3.5,4.2 6,2.6 8,2.6 C10,2.6 12.5,4.2 15,8 C12.5,11.8 10,13.4 8,13.4 C6,13.4 3.5,11.8 1,8 Z M2.5,2.5 L13.5,13.5";
+
+    private static readonly CultureInfo InsightsCulture=CultureInfo.GetCultureInfo("de-DE");
+
+    // The studio palette: graphite surfaces, a single teal accent and light ink that keeps
+    // its contrast on the dark cards in both application themes.
+    private static readonly SolidColorBrush insightsPage=FrozenBrush(0x1C,0x1C,0x1E);
+    private static readonly SolidColorBrush insightsSurface=FrozenBrush(0x24,0x24,0x26);
+    private static readonly SolidColorBrush insightsSurfaceAlt=FrozenBrush(0x28,0x28,0x2B);
+    private static readonly SolidColorBrush insightsBorder=FrozenBrush(0x33,0x33,0x38);
+    private static readonly SolidColorBrush insightsBorderStrong=FrozenBrush(0x48,0x48,0x4A);
     private static readonly SolidColorBrush insightsInk=FrozenBrush(0xF5,0xF5,0xF7);
     private static readonly SolidColorBrush insightsLabelInk=FrozenBrush(0xA1,0xA1,0xA6);
     private static readonly SolidColorBrush insightsNoteInk=FrozenBrush(0x8E,0x8E,0x93);
-    private static readonly SolidColorBrush insightsAccent=FrozenBrush(0x0A,0x84,0xFF);
-    private static readonly SolidColorBrush insightsAccentInk=FrozenBrush(0x8F,0xCB,0xFF);
+    private static readonly SolidColorBrush insightsDarkInk=FrozenBrush(0x0B,0x0B,0x0D);
+    private static readonly SolidColorBrush insightsTeal=FrozenBrush(0x2D,0xD4,0xBF);
+    private static readonly SolidColorBrush insightsTealDeep=FrozenBrush(0x0D,0x94,0x88);
+    private static readonly SolidColorBrush insightsTrack=FrozenBrush(0x2E,0x2E,0x33);
     private static readonly SolidColorBrush insightsHeatEmpty=FrozenBrush(0x2E,0x2E,0x33);
-    private static readonly SolidColorBrush insightsBarTrack=FrozenAlpha(0x26);
-    private static readonly SolidColorBrush[] insightsHeatLevels=[FrozenAlpha(0x33),FrozenAlpha(0x59),FrozenAlpha(0x80),FrozenAlpha(0xA6),FrozenAlpha(0xCC)];
+    private static readonly SolidColorBrush[] insightsHeatLevels=[FrozenTealAlpha(0x33),FrozenTealAlpha(0x59),FrozenTealAlpha(0x80),FrozenTealAlpha(0xA6),FrozenTealAlpha(0xCC)];
+    private static readonly LinearGradientBrush insightsTealGradient=CreateTealGradient();
 
-    private static readonly CategoryChoice[] CategoryChoices =
+    private static readonly (string Label,string Canonical,string German)[] InsightAppCategories=
+    [
+        ("SONSTIGE AUFGABEN","Other tasks","Sonstige Aufgaben"),
+        ("KI-PROMPTS","AI prompts","KI-Prompts"),
+        ("PERSÖNLICHE NACHRICHTEN","Personal messages","Persönliche Nachrichten"),
+        ("DOKUMENTE","Documents","Dokumente"),
+        ("E-MAILS","Emails","E-Mails"),
+        ("ARBEITSNACHRICHTEN","Work messages","Arbeitsnachrichten")
+    ];
+
+    private static readonly CategoryChoice[] CategoryChoices=
     [
         new("Nicht kategorisiert",""),
         ..InsightsMetrics.Categories.Select(category=>new CategoryChoice(CategoryLabel(category),category))
@@ -37,64 +72,34 @@ public sealed partial class MainWindow
         return brush;
     }
 
-    private static SolidColorBrush FrozenAlpha(byte alpha)
+    private static SolidColorBrush FrozenTealAlpha(byte alpha)
     {
-        var brush=new SolidColorBrush(Color.FromArgb(alpha,0x0A,0x84,0xFF));
+        var brush=new SolidColorBrush(Color.FromArgb(alpha,0x2D,0xD4,0xBF));
         brush.Freeze();
         return brush;
     }
 
-    /// <summary>The one dark studio card used for the dashboard metrics and activity surfaces.</summary>
-    private static Border InsightPanel(UIElement child) => new()
+    private static LinearGradientBrush CreateTealGradient()
     {
-        Background=insightsSurface,
-        BorderBrush=insightsBorder,
-        BorderThickness=new Thickness(1),
-        CornerRadius=new CornerRadius(12),
-        Padding=new Thickness(18,16,18,16),
-        Child=child
-    };
-
-    /// <summary>A quiet, theme-aware card for the supporting sections below the dashboard.</summary>
-    private static Border QuietPanel(params UIElement[] elements)
-    {
-        var panel=new Border
-        {
-            BorderThickness=new Thickness(1),
-            CornerRadius=new CornerRadius(12),
-            Padding=new Thickness(18,16,18,16),
-            Margin=new Thickness(0,0,0,12),
-            Child=Ui.Stack(elements)
-        };
-        panel.SetResourceReference(Border.BackgroundProperty,"Card");
-        panel.SetResourceReference(Border.BorderBrushProperty,"Border");
-        return panel;
+        var brush=new LinearGradientBrush(Color.FromRgb(0x0D,0x94,0x88),Color.FromRgb(0x2D,0xD4,0xBF),new Point(0,0),new Point(1,0));
+        brush.Freeze();
+        return brush;
     }
 
-    /// <summary>A label/value row for the quiet details card, keeping the established automation names.</summary>
-    private static Grid QuietMetricRow(string label,string value,string note)
+    private static LinearGradientBrush CreateIllustrationBackground()
     {
-        var row=new Grid{Margin=new Thickness(0,0,0,10)};
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        var copy=new StackPanel{Margin=new Thickness(0,0,16,0),VerticalAlignment=VerticalAlignment.Center};
-        var title=new TextBlock{Text=label,FontSize=12,FontWeight=FontWeights.SemiBold,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,2)};
-        title.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
-        var hint=new TextBlock{Text=note,FontSize=11,TextWrapping=TextWrapping.Wrap,LineHeight=15,Margin=new Thickness(0)};
-        hint.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        copy.Children.Add(title);
-        copy.Children.Add(hint);
-        row.Children.Add(copy);
-        var amount=new TextBlock{Text=value,FontSize=15,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextAlignment=TextAlignment.Right,Margin=new Thickness(0)};
-        amount.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
-        AutomationProperties.SetName(amount,label+" value");
-        Grid.SetColumn(amount,1);
-        row.Children.Add(amount);
-        return row;
+        var brush=new LinearGradientBrush(Color.FromArgb(0x38,0x0D,0x94,0x88),Color.FromArgb(0x08,0x24,0x24,0x26),new Point(0,0),new Point(1,1));
+        brush.Freeze();
+        return brush;
     }
 
-    private static TextBlock InsightText(string text,double size,SolidColorBrush ink,FontWeight? weight=null)
-        => new()
+    private static string GermanCount(long value)=>value.ToString("N0",InsightsCulture);
+
+    private static string Plural(int count,string singular,string plural)=>count==1?singular:plural;
+
+    private static TextBlock StudioText(string text,double size,Brush ink,FontWeight? weight=null,double lineHeight=0)
+    {
+        var block=new TextBlock
         {
             Text=text,
             FontSize=size,
@@ -103,281 +108,68 @@ public sealed partial class MainWindow
             TextWrapping=TextWrapping.Wrap,
             Margin=new Thickness(0)
         };
-
-    /// <summary>A text-only action that stays a real, keyboard reachable button.</summary>
-    private static Button InsightLink(string text,Action action,string? automationName=null)
-    {
-        var button=new Button
-        {
-            Content=text,
-            Background=Brushes.Transparent,
-            BorderThickness=new Thickness(0),
-            Padding=new Thickness(0),
-            Margin=new Thickness(0),
-            MinWidth=0,
-            MinHeight=0,
-            FontSize=11,
-            FontWeight=FontWeights.SemiBold,
-            Foreground=insightsAccentInk,
-            HorizontalAlignment=HorizontalAlignment.Left,
-            HorizontalContentAlignment=HorizontalAlignment.Left
-        };
-        AutomationProperties.SetName(button,automationName??text);
-        button.Click+=(_,_)=>action();
-        return button;
+        if(lineHeight>0)block.LineHeight=lineHeight;
+        return block;
     }
 
-    private static Button InsightArrow(string glyph,string automationName)
-    {
-        var button=new Button
+    private static TextBlock StudioLabel(string text)
+        => new()
         {
-            Content=glyph,
-            Width=26,
-            Height=26,
-            MinWidth=26,
-            MinHeight=26,
-            Padding=new Thickness(0),
-            Margin=new Thickness(4,0,0,0),
-            FontSize=15,
+            Text=text,
+            FontSize=10,
             FontWeight=FontWeights.SemiBold,
-            Background=Brushes.Transparent,
+            Foreground=insightsLabelInk,
+            TextWrapping=TextWrapping.Wrap,
+            Margin=new Thickness(0)
+        };
+
+    private static Border StudioCard(UIElement child,Thickness? padding=null,SolidColorBrush? background=null)
+        => new()
+        {
+            Background=background??insightsSurface,
             BorderBrush=insightsBorder,
             BorderThickness=new Thickness(1),
-            Foreground=insightsLabelInk,
-            HorizontalContentAlignment=HorizontalAlignment.Center,
-            VerticalContentAlignment=VerticalAlignment.Center
+            CornerRadius=new CornerRadius(16),
+            Padding=padding??new Thickness(20,18,20,18),
+            Margin=new Thickness(0,0,0,12),
+            Child=child
         };
-        AutomationProperties.SetName(button,automationName);
-        return button;
-    }
 
-    /// <summary>A slim proportional bar in the Klang accent blue.</summary>
-    private static Grid InsightBar(int percent)
+    private static Border StudioPanel(params UIElement[] elements)=>StudioCard(Ui.Stack(elements));
+
+    /// <summary>Equal cards that collapse to one column below the given width.</summary>
+    private static Grid InsightCardRow(double stackWidth,int wideColumns,double gap,params FrameworkElement[] items)
     {
-        percent=Math.Clamp(percent,0,100);
-        var bar=new Grid{Height=6,Margin=new Thickness(0,6,0,0)};
-        bar.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(percent,GridUnitType.Star)});
-        bar.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(100-percent,GridUnitType.Star)});
-        var track=new Border{CornerRadius=new CornerRadius(3),Background=insightsBarTrack};
-        Grid.SetColumnSpan(track,2);
-        bar.Children.Add(track);
-        if(percent>0)bar.Children.Add(new Border{CornerRadius=new CornerRadius(3),Background=insightsAccent});
-        return bar;
-    }
-
-    private static StackPanel InsightStat(string label,string value,string? automationName=null)
-    {
-        var valueBlock=new TextBlock{Text=value,FontSize=13,FontWeight=FontWeights.SemiBold,Foreground=insightsInk,Margin=new Thickness(0)};
-        if(automationName is not null)AutomationProperties.SetName(valueBlock,automationName);
-        var labelBlock=new TextBlock{Text=label,FontSize=10.5,Foreground=insightsNoteInk,Margin=new Thickness(0,1,0,0)};
-        var panel=new StackPanel{Margin=new Thickness(0,0,20,8)};
-        panel.Children.Add(valueBlock);
-        panel.Children.Add(labelBlock);
-        return panel;
-    }
-
-    private static string SavingsHeadline(SavingsEstimate estimate) => estimate.MeasuredDictations==0?"Nicht verfügbar"
-        :InsightsMetrics.HasEnoughSavingsData(estimate)?FormatSignedDuration(estimate.SavedSeconds)
-        :"Vorläufige Schätzung";
-
-    private static string SavingsDetail(SavingsEstimate estimate) => estimate.MeasuredDictations==0
-        ?"Noch keine vollständigen Zeitdaten verfügbar"
-        :InsightsMetrics.HasEnoughSavingsData(estimate)
-            ?"Verglichen mit deiner gespeicherten Tippgeschwindigkeit"
-            :$"Nur {estimate.MeasuredDictations:N0} vollständige Diktate ({estimate.MeasuredWords:N0} Wörter); diese Schätzung ist vorläufig";
-
-    private UIElement Insights()
-    {
-        var snapshot=c.History.Insights();
-        var count=snapshot.Lifetime.Sum(x=>Math.Max(0,x.Dictations));
-        if(count==0)
-        {
-            var empty=Ui.Stack(
-                InsightHeader(null),
-                Ui.Hero(Ui.Text("Insights starten mit deinem ersten Diktat",26),Ui.Text("Aktivität und Zeitersparnis werden aus gespeicherten Aggregatdaten berechnet. Keine Beispielwerte.",14,true)),
-                QuietPanel(Ui.Text("Deine Daten",17),Ui.Text("Insights brauchen keinen Textverlauf. Meetings und Datei-Transkriptionen sind ausgenommen; gespeicherte Transkripte bleiben in den Datenschutz-Einstellungen optional.",12,true)),
-                InsightFooter());
-            return InsightPageRoot(empty);
-        }
-
-        var words=snapshot.Lifetime.Sum(x=>Math.Max(0,x.Words));
-        var seconds=snapshot.Lifetime.Sum(x=>ValidSeconds(x.RecordingSeconds));
-        var avgWords=count>0?(double)words/count:0;
-        var avgSeconds=count>0?seconds/count:0;
-        var overallRate=seconds>0?words*60d/seconds:(double?)null;
-        var today=DateOnly.FromDateTime(DateTime.Today);
-        var estimate=TimeSavings.Calculate(snapshot.Savings,SavingsRange.For("All time",today),c.Settings.TypingWordsPerMinute);
-        var dailyByDate=snapshot.Daily
-            .GroupBy(x=>x.Day)
-            .ToDictionary(group=>group.Key,group=>(
-                Words:group.Sum(x=>Math.Max(0,x.Words)),
-                Dictations:group.Sum(x=>Math.Max(0,x.Dictations)),
-                Seconds:group.Sum(x=>ValidSeconds(x.RecordingSeconds))));
-        var streaks=InsightsMetrics.Streaks(snapshot.Daily.Where(day=>day.Dictations>0).Select(day=>day.Day),today);
-        var hourlyTotals=snapshot.HourlyActivity
-            .Where(item=>item.Hour is >=0 and <24&&item.Dictations>0)
-            .GroupBy(item=>item.Hour)
-            .Select(group=>(Hour:group.Key,Dictations:group.Sum(item=>item.Dictations)))
-            .OrderByDescending(item=>item.Dictations)
-            .ThenBy(item=>item.Hour)
-            .ToArray();
-        var activeHour=hourlyTotals.FirstOrDefault();
-        var hourCoverage=hourlyTotals.Sum(item=>item.Dictations);
-
-        var voice=VoiceMetrics.Summarize(c.History.VoiceDays(),new SavingsRange(DateOnly.MinValue,today));
-        var verifiedDictations=snapshot.Verified.Sum(x=>Math.Max(0,x.Dictations));
-        var improvedOutputs=snapshot.Verified.Sum(x=>Math.Max(0,x.Improved));
-        var processingCount=snapshot.Verified.Sum(x=>Math.Max(0,x.ProcessingCount));
-        var processingSeconds=snapshot.Verified.Sum(x=>ValidSeconds(x.ProcessingSeconds));
-        var insertionAverage=voice.InsertionCount>0?voice.InsertionSeconds/voice.InsertionCount:(double?)null;
-        var timingTotal=snapshot.Savings.Sum(x=>Math.Max(0,x.TotalDictations));
-        var timingMeasured=snapshot.Savings.Sum(x=>Math.Max(0,x.MeasuredDictations));
-
-        var period=Ui.Choice(new[]{"Letzte 7 Tage","Letzte 30 Tage"},"Letzte 7 Tage",static _=>{});
-        period.MinWidth=142;
-        period.Height=30;
-        period.FontSize=12;
-        period.VerticalAlignment=VerticalAlignment.Center;
-        AutomationProperties.SetName(period,"Zeitraum");
-
-        FrameworkElement? savingsTarget=null;
-        var detailsLink=InsightLink("Details",()=>savingsTarget?.BringIntoView(),"Details zur Zeitersparnis");
-        var (wordsCard,_)=InsightKpi("Diktierte Wörter",words.ToString("N0",CultureInfo.CurrentCulture),"Erfolgreich eingefügte Diktate","Diktierte Wörter value");
-        var (rateCard,_)=InsightKpi("Sprechtempo",overallRate is double rate?$"{rate:N0} WPM":"—",overallRate.HasValue?"Wörter pro Minute aus Aufnahmezeit":"Aufnahmezeit nicht verfügbar","Sprechtempo value");
-        var (dictationsCard,_)=InsightKpi("Diktate",count.ToString("N0",CultureInfo.CurrentCulture),$"Ø {avgWords:N1} Wörter pro Diktat · ohne Meetings","Diktate value");
-        var (savingsCard,savingsMetric)=InsightKpi("Geschätzte Zeitersparnis",SavingsHeadline(estimate),
-            estimate.MeasuredDictations==0?"Noch keine vollständigen Zeitdaten":"Gegenüber deiner Tippgeschwindigkeit","Geschätzte Zeitersparnis value",detailsLink);
-
-        var savingsHeadline=new TextBlock{Text=SavingsHeadline(estimate),FontSize=22,FontWeight=FontWeights.Bold,TextWrapping=TextWrapping.Wrap,LineHeight=28,Margin=new Thickness(0,0,0,2)};
-        savingsHeadline.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
-        AutomationProperties.SetName(savingsHeadline,"Estimated time saved value");
-        var savingsDetailText=new TextBlock{Text=SavingsDetail(estimate),FontSize=11,TextWrapping=TextWrapping.Wrap,LineHeight=15,Margin=new Thickness(0)};
-        savingsDetailText.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        var savingsSection=BuildSavingsCard(snapshot,savingsHeadline,savingsDetailText,savingsMetric);
-        savingsTarget=savingsSection;
-
-        var detailsCard=QuietPanel(
-            Ui.Text("Weitere Messwerte",15),
-            QuietMetricRow("Durchschnittliches Sprechtempo",overallRate is double averageRate?$"{averageRate:N0} WPM":"—",overallRate.HasValue?"Gewichtet über Wörter und Aufnahmezeit":"Aufnahmedauer nicht verfügbar"),
-            QuietMetricRow("Aufnahmezeit",seconds>0?FormatLongDuration(seconds):"—",avgSeconds>0?$"Durchschnitt {FormatShortDuration(avgSeconds)} pro Diktat":"Aufnahmedauer nicht verfügbar"),
-            QuietMetricRow("Aktuelle Serie",$"{streaks.Current:N0} Tage","Aufeinanderfolgende Diktat-Tage bis heute oder gestern"),
-            QuietMetricRow("Längste Serie",$"{streaks.Longest:N0} Tage","Längste zusammenhängende Serie in den gespeicherten Daten"),
-            QuietMetricRow("Aktivste Stunde",hourlyTotals.Length==0?"Nicht verfügbar":$"{activeHour.Hour:00}:00–{(activeHour.Hour+1)%24:00}:00",
-                hourlyTotals.Length==0?"Ältere Aktivität enthält keine Stunden-Daten":$"Basierend auf {hourCoverage:N0} Diktaten mit erfasster Stunde; ältere Daten können fehlen"));
-
-        var privacyCard=QuietPanel(
-            Ui.Text("Daten & Datenschutz",15),
-            Ui.Text($"Basierend auf erfolgreich eingefügten Diktaten auf diesem PC. Der Transkript-Verlauf ist {(c.Settings.StoreHistory?"an":"aus")} und wird getrennt von diesen Aggregatwerten gespeichert. Tage ohne gespeicherte Aktivität haben keinen Balken; fehlende Aufnahmezeit ergibt kein Sprechtempo.",12,true));
-
-        var root=Ui.Stack(
-            InsightHeader(period),
-            InsightKpiGrid(wordsCard,rateCard,dictationsCard,savingsCard),
-            InsightColumns(InsightDesktopUsage(snapshot),InsightActivityCard(dailyByDate,streaks,period,today)),
-            InsightBottomStrip(count,verifiedDictations,processingCount,processingSeconds,insertionAverage,timingMeasured,timingTotal,improvedOutputs,dailyByDate,today),
-            savingsSection,
-            detailsCard,
-            privacyCard,
-            InsightFooter());
-        return InsightPageRoot(root);
-    }
-
-    /// <summary>Owns the page headline: the shared page header is hidden while Insights is open.</summary>
-    private FrameworkElement InsightPageRoot(FrameworkElement root)
-    {
-        // The currentPage guard keeps a background prefetch of Insights from collapsing the
-        // header while the user is reading another page.
-        void CollapseHeader(){ if(pageHeader is not null&&currentPage=="Insights")pageHeader.Visibility=Visibility.Collapsed; }
-        CollapseHeader();
-        root.Loaded+=(_,_)=>CollapseHeader();
-        return root;
-    }
-
-    private static FrameworkElement InsightHeader(ComboBox? period)
-    {
-        var title=new TextBlock{Text="Insights",FontSize=30,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,2),TextWrapping=TextWrapping.Wrap};
-        title.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
-        var subtitle=new TextBlock{Text="Deine Diktat-Aktivität, Sprechtempo und Zeitersparnis – lokal auf diesem PC.",FontSize=12.5,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0)};
-        subtitle.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        var copy=new StackPanel{Margin=new Thickness(0,0,12,0)};
-        copy.Children.Add(title);
-        copy.Children.Add(subtitle);
-        var row=new Grid{Margin=new Thickness(0,0,0,16)};
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        row.Children.Add(copy);
-        if(period is not null)
-        {
-            var label=new TextBlock{Text="Zeitraum",FontSize=10.5,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,3),HorizontalAlignment=HorizontalAlignment.Right};
-            label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-            var picker=new StackPanel{VerticalAlignment=VerticalAlignment.Top};
-            picker.Children.Add(label);
-            picker.Children.Add(period);
-            Grid.SetColumn(picker,1);
-            row.Children.Add(picker);
-        }
-        return row;
-    }
-
-    private static double KpiFontSize(string value)=>value.Length switch
-    {
-        <=6=>32,
-        <=9=>27,
-        <=12=>23,
-        _=>19
-    };
-
-    private static (Border Card,TextBlock Value) InsightKpi(string label,string value,string hint,string automationName,FrameworkElement? extra=null)
-    {
-        var fontSize=KpiFontSize(value);
-        var number=new TextBlock
-        {
-            Text=value,
-            FontSize=fontSize,
-            FontWeight=FontWeights.SemiBold,
-            Foreground=insightsInk,
-            TextWrapping=TextWrapping.Wrap,
-            LineHeight=fontSize*1.15,
-            Margin=new Thickness(0,0,0,6)
-        };
-        AutomationProperties.SetName(number,automationName);
-        var heading=new TextBlock{Text=label,FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=insightsLabelInk,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,3)};
-        var note=new TextBlock{Text=hint,FontSize=10.5,Foreground=insightsNoteInk,TextWrapping=TextWrapping.Wrap,LineHeight=14,Margin=new Thickness(0)};
-        var stack=new StackPanel();
-        stack.Children.Add(number);
-        stack.Children.Add(heading);
-        if(hint.Length>0)stack.Children.Add(note);
-        if(extra is not null)
-        {
-            extra.Margin=new Thickness(0,6,0,0);
-            stack.Children.Add(extra);
-        }
-        var card=InsightPanel(stack);
-        card.MinHeight=120;
-        return (card,number);
-    }
-
-    /// <summary>Four equal KPI cards, collapsing to 2×2 and then a single column.</summary>
-    private static UniformGrid InsightKpiGrid(params FrameworkElement[] cards)
-    {
-        var grid=new UniformGrid{Columns=4,Margin=new Thickness(0,0,0,4)};
-        foreach(var card in cards)grid.Children.Add(card);
+        var grid=new Grid{Margin=new Thickness(0,0,0,14)};
         void Apply()
         {
             var width=grid.ActualWidth;
-            grid.Columns=width is >0 and <300?1:width is >0 and <720?2:4;
-            for(var index=0;index<grid.Children.Count;index++)
+            var columns=width>0&&width<stackWidth?1:wideColumns;
+            grid.ColumnDefinitions.Clear();
+            grid.RowDefinitions.Clear();
+            var rows=(items.Length+columns-1)/columns;
+            for(var column=0;column<columns;column++)grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+            for(var row=0;row<rows;row++)grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+            for(var index=0;index<items.Length;index++)
             {
-                var lastColumn=(index+1)%grid.Columns==0;
-                ((FrameworkElement)grid.Children[index]).Margin=new Thickness(0,0,lastColumn?0:10,10);
+                var row=index/columns;
+                var column=index%columns;
+                Grid.SetRow(items[index],row);
+                Grid.SetColumn(items[index],column);
+                var lastColumn=column==columns-1||index==items.Length-1;
+                var lastRow=row==rows-1;
+                items[index].Margin=new Thickness(column==0?0:gap/2,0,lastColumn?0:gap/2,lastRow?0:gap);
             }
         }
+        foreach(var item in items)grid.Children.Add(item);
         grid.SizeChanged+=(_,_)=>Apply();
         grid.Loaded+=(_,_)=>Apply();
+        Apply();
         return grid;
     }
 
-    /// <summary>Two dashboard columns that stack into one at narrow widths.</summary>
-    private static Grid InsightColumns(FrameworkElement left,FrameworkElement right)
+    /// <summary>Two flexible panes that stack into one column below the given width.</summary>
+    private static Grid InsightPair(double stackWidth,FrameworkElement left,FrameworkElement right)
     {
         var grid=new Grid();
         grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
@@ -390,7 +182,8 @@ public sealed partial class MainWindow
         grid.Children.Add(right);
         void Apply()
         {
-            var narrow=grid.ActualWidth is >0 and <760;
+            var width=grid.ActualWidth;
+            var narrow=width>0&&width<stackWidth;
             Grid.SetRow(left,0);Grid.SetColumn(left,0);Grid.SetColumnSpan(left,narrow?2:1);
             Grid.SetRow(right,narrow?1:0);Grid.SetColumn(right,narrow?0:1);Grid.SetColumnSpan(right,narrow?2:1);
             left.Margin=narrow?new Thickness(0,0,0,12):new Thickness(0,0,6,0);
@@ -399,176 +192,556 @@ public sealed partial class MainWindow
         }
         grid.SizeChanged+=(_,_)=>Apply();
         grid.Loaded+=(_,_)=>Apply();
+        Apply();
         return grid;
     }
 
-    /// <summary>Top applications or categories, aggregated from the stored usage totals.</summary>
-    private Border InsightDesktopUsage(InsightsSnapshot snapshot)
+    private static Grid StudioBar(double percent,string? insideText,double height)
     {
-        var dimension=Ui.Choice(new[]{"Anwendungen","Kategorien"},"Anwendungen",static _=>{});
-        dimension.Width=128;
-        dimension.Height=28;
-        dimension.FontSize=11.5;
-        dimension.Margin=new Thickness(0,0,8,6);
-        dimension.VerticalAlignment=VerticalAlignment.Center;
-        AutomationProperties.SetName(dimension,"Desktop-Nutzung Gruppierung");
-        var measure=Ui.Choice(new[]{"Wörter","Diktate"},"Wörter",static _=>{});
-        measure.Width=106;
-        measure.Height=28;
-        measure.FontSize=11.5;
-        measure.Margin=new Thickness(0,0,8,6);
-        measure.VerticalAlignment=VerticalAlignment.Center;
-        AutomationProperties.SetName(measure,"Desktop-Nutzung Messwert");
-        var listHost=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
-        var editorHost=new StackPanel{Visibility=Visibility.Collapsed,Margin=new Thickness(0,8,0,0)};
-
-        static string AppLabel(string application)=>string.IsNullOrWhiteSpace(application)?"Unbekannt":application;
-        string CategoryFor(string application)=>c.Settings.ApplicationCategories.TryGetValue(application,out var category)&&!string.IsNullOrWhiteSpace(category)
-            ?CategoryLabel(category)
-            :"Nicht kategorisiert";
-
-        void RefreshList()
+        percent=double.IsFinite(percent)?Math.Clamp(percent,0,100):0;
+        var grid=new Grid{Height=height};
+        grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(percent,GridUnitType.Star)});
+        grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(100-percent,GridUnitType.Star)});
+        var track=new Border{CornerRadius=new CornerRadius(height/2),Background=insightsTrack};
+        Grid.SetColumnSpan(track,2);
+        grid.Children.Add(track);
+        if(percent>0)
         {
-            var byCategory=dimension.SelectedItem is "Kategorien";
-            var byDictations=measure.SelectedItem is "Diktate";
-            var rows=snapshot.Lifetime
-                .GroupBy(item=>byCategory?CategoryFor(item.Application):AppLabel(item.Application))
-                .Select(group=>(
-                    Name:group.Key,
-                    Amount:byDictations?(double)group.Sum(item=>Math.Max(0,item.Dictations)):group.Sum(item=>Math.Max(0,item.Words))))
-                .ToArray();
-            var top=InsightsMetrics.Percentages(rows).Take(5).ToArray();
-            var list=new StackPanel();
-            if(top.Length==0)list.Children.Add(InsightText("Noch keine Anwendungsdaten gespeichert.",11.5,insightsNoteInk));
-            for(var index=0;index<top.Length;index++)list.Children.Add(InsightUsageRow(top[index],index,byDictations?"Diktate":"Wörter"));
-            listHost.Content=list;
+            var fill=new Border{CornerRadius=new CornerRadius(height/2),Background=insightsTealGradient};
+            Grid.SetColumn(fill,0);
+            grid.Children.Add(fill);
         }
-
-        void RefreshEditor()
+        if(insideText is not null)
         {
-            editorHost.Children.Clear();
-            var apps=snapshot.Lifetime
-                .GroupBy(item=>item.Application)
-                .OrderByDescending(group=>group.Sum(item=>Math.Max(0,item.Words)))
-                .Take(5)
-                .ToArray();
-            if(apps.Length==0)
+            var label=new TextBlock
             {
-                editorHost.Children.Add(InsightText("Keine Anwendungen zum Zuordnen.",11,insightsNoteInk));
-                return;
-            }
-            foreach(var app in apps)
-            {
-                var application=app.Key;
-                var current=c.Settings.ApplicationCategories.TryGetValue(application,out var category)?category:"";
-                var selected=CategoryChoices.FirstOrDefault(choice=>choice.Value==current)??CategoryChoices[0];
-                var picker=Ui.Choice(CategoryChoices,selected,choice=>
-                {
-                    if(choice.Value.Length==0)c.Settings.ApplicationCategories.Remove(application);
-                    else c.Settings.ApplicationCategories[application]=choice.Value;
-                    // Only a preference: persist it without re-registering hotkeys or re-applying the theme.
-                    c.SaveDesktopPreferences();
-                    RefreshList();
-                });
-                picker.Width=150;
-                picker.Height=28;
-                picker.FontSize=11.5;
-                AutomationProperties.SetName(picker,"Kategorie für "+AppLabel(application));
-                var label=new TextBlock{Text=AppLabel(application),FontSize=11.5,Foreground=insightsInk,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,10,0)};
-                var row=new Grid{Margin=new Thickness(0,0,0,6)};
-                row.ColumnDefinitions.Add(new ColumnDefinition());
-                row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-                row.Children.Add(label);
-                Grid.SetColumn(picker,1);
-                row.Children.Add(picker);
-                editorHost.Children.Add(row);
-            }
+                Text=insideText,
+                FontSize=8.5,
+                FontWeight=FontWeights.SemiBold,
+                Foreground=percent>=35?insightsDarkInk:insightsLabelInk,
+                VerticalAlignment=VerticalAlignment.Center,
+                Margin=new Thickness(7,0,4,0),
+                TextTrimming=TextTrimming.CharacterEllipsis
+            };
+            Grid.SetColumnSpan(label,2);
+            grid.Children.Add(label);
         }
-
-        dimension.SelectionChanged+=(_,_)=>{RefreshList();RefreshEditor();};
-        measure.SelectionChanged+=(_,_)=>{RefreshList();RefreshEditor();};
-
-        var title=new TextBlock{Text="Desktop-Nutzung",FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=insightsInk,Margin=new Thickness(0,0,0,2)};
-        var subtitle=new TextBlock{Text="Nach Anwendung oder deiner Kategorie, gemessen in Wörtern oder Diktaten.",FontSize=11,Foreground=insightsNoteInk,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0)};
-        var combos=new WrapPanel{Margin=new Thickness(0,10,0,10)};
-        combos.Children.Add(dimension);
-        combos.Children.Add(measure);
-        var note=new TextBlock{Text="Anwendungsnamen kommen aus dem lokalen Verlauf; Kategorien nur aus deinen eigenen Zuordnungen – keine Browser- oder Fenstererkennung.",FontSize=10.5,Foreground=insightsNoteInk,TextWrapping=TextWrapping.Wrap,LineHeight=14,Margin=new Thickness(0,4,0,6)};
-        var edit=InsightLink("Kategorien bearbeiten…",()=>editorHost.Visibility=editorHost.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible);
-        RefreshList();
-        RefreshEditor();
-        return InsightPanel(Ui.Stack(title,subtitle,combos,listHost,note,edit,editorHost));
+        return grid;
     }
 
-    private static UIElement InsightUsageRow(UsageShare share,int index,string measure)
+    private static ShapePath SemicircleArc(Brush stroke,double thickness,double radius,bool partial)
     {
-        var dot=new Border{Width=8,Height=8,CornerRadius=new CornerRadius(4),Background=insightsAccent,Opacity=Math.Max(.35,1-index*.15),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)};
-        var name=new TextBlock{Text=share.Name,FontSize=12,Foreground=insightsInk,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
-        var percent=new TextBlock{Text=$"{share.Percent}%",FontSize=11,Foreground=insightsLabelInk,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(8,0,0,0)};
-        var head=new Grid();
-        head.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        head.ColumnDefinitions.Add(new ColumnDefinition());
-        head.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        head.Children.Add(dot);
-        Grid.SetColumn(name,1);
-        head.Children.Add(name);
-        Grid.SetColumn(percent,2);
-        head.Children.Add(percent);
-        var bar=InsightBar(share.Percent);
-        bar.Margin=new Thickness(16,5,0,0);
-        var row=new StackPanel{Margin=new Thickness(0,0,0,10),ToolTip=$"{share.Name}: {share.Amount:N0} {measure} · {share.Percent} %"};
-        row.Children.Add(head);
-        row.Children.Add(bar);
+        static Point OnArc(double r,double degrees)
+        {
+            var radians=degrees*Math.PI/180;
+            return new Point(r+r*Math.Cos(radians),r-r*Math.Sin(radians));
+        }
+        var figure=new PathFigure{StartPoint=partial?OnArc(radius,160):new Point(0,radius),IsClosed=false};
+        figure.Segments.Add(new ArcSegment
+        {
+            Point=partial?OnArc(radius,20):new Point(radius*2,radius),
+            Size=new Size(radius,radius),
+            SweepDirection=SweepDirection.Clockwise,
+            IsLargeArc=false
+        });
+        var geometry=new PathGeometry();
+        geometry.Figures.Add(figure);
+        geometry.Freeze();
+        return new ShapePath
+        {
+            Data=geometry,
+            Stroke=stroke,
+            StrokeThickness=thickness,
+            StrokeStartLineCap=PenLineCap.Round,
+            StrokeEndLineCap=PenLineCap.Round,
+            Width=radius*2+thickness,
+            Height=radius+thickness,
+            Stretch=Stretch.None,
+            HorizontalAlignment=HorizontalAlignment.Center,
+            VerticalAlignment=VerticalAlignment.Bottom
+        };
+    }
+
+    private static Border InsightInfo(string message,string automationName)
+    {
+        var glyph=new TextBlock{Text="i",FontSize=9,FontWeight=FontWeights.Bold,Foreground=insightsLabelInk,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        var ring=new Border
+        {
+            Width=14,
+            Height=14,
+            CornerRadius=new CornerRadius(7),
+            BorderBrush=insightsBorderStrong,
+            BorderThickness=new Thickness(1),
+            Child=glyph,
+            ToolTip=message,
+            Margin=new Thickness(5,0,0,0),
+            VerticalAlignment=VerticalAlignment.Center
+        };
+        AutomationProperties.SetName(ring,automationName);
+        AutomationProperties.SetHelpText(ring,message);
+        return ring;
+    }
+
+    private static ShapePath CategoryIcon(int index)
+    {
+        var data=index switch
+        {
+            0=>"M1,2 L11,2 M1,6 L11,6 M1,10 L7,10",
+            1=>"M6,0.5 L7.4,4.6 L11.5,6 L7.4,7.4 L6,11.5 L4.6,7.4 L0.5,6 L4.6,4.6 Z",
+            2=>"M1,1 L11,1 L11,8 L5,8 L1,11 Z",
+            3=>"M2,1 L8,1 L10,3 L10,11 L2,11 Z M8,1 L8,3 L10,3",
+            4=>"M0.5,2 L11.5,2 L11.5,9.5 L0.5,9.5 Z M0.5,2 L6,6 L11.5,2",
+            _=>"M1,3.5 L11,3.5 L11,10.5 L1,10.5 Z M4,3.5 L4,1.5 L8,1.5 L8,3.5"
+        };
+        return new ShapePath
+        {
+            Data=Geometry.Parse(data),
+            Width=13,
+            Height=13,
+            Stretch=Stretch.Uniform,
+            Stroke=insightsTeal,
+            StrokeThickness=1.2,
+            Fill=Brushes.Transparent,
+            StrokeLineJoin=PenLineJoin.Round,
+            StrokeStartLineCap=PenLineCap.Round,
+            StrokeEndLineCap=PenLineCap.Round,
+            VerticalAlignment=VerticalAlignment.Center,
+            Margin=new Thickness(0,0,8,0)
+        };
+    }
+
+    private static ShapePath MonitorIcon()
+        => new()
+        {
+            Data=Geometry.Parse("M1,2 L13,2 L13,9 L1,9 Z M5,12 L9,12 M7,9 L7,12"),
+            Width=14,
+            Height=13,
+            Stretch=Stretch.Uniform,
+            Stroke=insightsLabelInk,
+            StrokeThickness=1.2,
+            Fill=Brushes.Transparent,
+            VerticalAlignment=VerticalAlignment.Center,
+            Margin=new Thickness(0,0,7,0)
+        };
+
+    private static string SavingsHeadline(SavingsEstimate estimate)=>estimate.MeasuredDictations==0?"Nicht verfügbar"
+        :InsightsMetrics.HasEnoughSavingsData(estimate)?FormatSignedDuration(estimate.SavedSeconds)
+        :"Vorläufige Schätzung";
+
+    private static string SavingsDetail(SavingsEstimate estimate)=>estimate.MeasuredDictations==0
+        ?"Noch keine vollständigen Zeitdaten verfügbar"
+        :InsightsMetrics.HasEnoughSavingsData(estimate)
+            ?"Verglichen mit deiner gespeicherten Tippgeschwindigkeit"
+            :$"Nur {GermanCount(estimate.MeasuredDictations)} vollständige Diktate ({GermanCount(estimate.MeasuredWords)} Wörter); diese Schätzung ist vorläufig";
+
+    private UIElement Insights()
+    {
+        var snapshot=c.History.Insights();
+        var count=snapshot.Lifetime.Sum(x=>Math.Max(0,x.Dictations));
+        if(count==0)
+        {
+            var empty=Ui.Stack(
+                InsightHeader(),
+                StudioHero(
+                    StudioText("Insights starten mit deinem ersten Diktat",26,insightsInk,FontWeights.SemiBold,32),
+                    StudioText("Aktivität und Zeitersparnis werden aus gespeicherten Aggregatdaten berechnet. Keine Beispielwerte, keine Schätzungen ohne Messung.",12.5,insightsLabelInk,null,18)),
+                StudioPanel(
+                    StudioText("Deine Daten",16,insightsInk,FontWeights.SemiBold),
+                    StudioText("Insights brauchen keinen Textverlauf. Meetings und Datei-Transkriptionen sind ausgenommen; gespeicherte Transkripte bleiben in den Datenschutz-Einstellungen optional.",12,insightsLabelInk,null,17)),
+                InsightFooter());
+            return InsightPageRoot(empty);
+        }
+
+        var profile=InsightsProfileBuilder.Build(snapshot,c.Settings,c.History.Search(),DateTime.Now);
+        var usage=InsightUsagePanel(snapshot,profile);
+        var voice=InsightVoicePanel(profile);
+        var host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        var tabs=InsightTabs(host,usage,voice);
+        var root=Ui.Stack(InsightHeader(),tabs,host,InsightFooter());
+        return InsightPageRoot(root);
+    }
+
+    /// <summary>Owns the page headline: the shared page header is hidden while Insights is open.</summary>
+    private FrameworkElement InsightPageRoot(FrameworkElement root)
+    {
+        // The currentPage guard keeps a background prefetch of Insights from collapsing the
+        // header while the user is reading another page.
+        void CollapseHeader(){ if(pageHeader is not null&&currentPage=="Insights")pageHeader.Visibility=Visibility.Collapsed; }
+        CollapseHeader();
+        var frame=new Border
+        {
+            Background=insightsPage,
+            CornerRadius=new CornerRadius(16),
+            Padding=new Thickness(20,18,20,22),
+            Margin=new Thickness(0,0,0,10),
+            Child=root
+        };
+        frame.Loaded+=(_,_)=>CollapseHeader();
+        return frame;
+    }
+
+    private static Border StudioHero(params UIElement[] elements)
+        => new()
+        {
+            CornerRadius=new CornerRadius(16),
+            BorderBrush=FrozenTealAlpha(0x40),
+            BorderThickness=new Thickness(1),
+            Padding=new Thickness(24,22,24,22),
+            Margin=new Thickness(0,0,0,14),
+            Background=new LinearGradientBrush(Color.FromArgb(0x2E,0x0D,0x94,0x88),Color.FromArgb(0x0A,0x24,0x24,0x26),new Point(0,0),new Point(1,1)),
+            Child=Ui.Stack(elements)
+        };
+
+    private FrameworkElement InsightHeader()
+    {
+        var title=new TextBlock
+        {
+            Text="Insights",
+            FontSize=30,
+            FontWeight=FontWeights.SemiBold,
+            Foreground=insightsInk,
+            TextWrapping=TextWrapping.Wrap,
+            VerticalAlignment=VerticalAlignment.Center,
+            Margin=new Thickness(0)
+        };
+        var share=InsightShareButton(()=>ShareRequested?.Invoke());
+        var row=new Grid{Margin=new Thickness(0,0,0,12)};
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        row.Children.Add(title);
+        Grid.SetColumn(share,1);
+        row.Children.Add(share);
         return row;
     }
 
-    /// <summary>Streaks, a paged calendar heatmap and the period bar chart in one card.</summary>
-    private Border InsightActivityCard(
-        IReadOnlyDictionary<DateOnly,(long Words,long Dictations,double Seconds)> dailyByDate,
-        (int Current,int Longest) streaks,
-        ComboBox period,
-        DateOnly today)
+    private static Button InsightShareButton(Action share)
     {
-        var title=new TextBlock{Text="Deine Aktivität",FontSize=15,FontWeight=FontWeights.SemiBold,Foreground=insightsInk,Margin=new Thickness(0)};
-        var anchor=new DateOnly(today.Year,today.Month,1);
-        var currentMonth=anchor;
-        var earliest=dailyByDate.Count>0?dailyByDate.Keys.Min():today;
-        var earliestMonth=new DateOnly(earliest.Year,earliest.Month,1);
-        var rangeText=new TextBlock{FontSize=11,Foreground=insightsNoteInk,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,2,0,0)};
-        var heatmapHost=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Left};
-        var previous=InsightArrow("‹","Vorheriger Monat");
-        var next=InsightArrow("›","Nächster Monat");
-        void RefreshHeatmap()
+        const double size=76;
+        const string caption="TEILEN • TEILEN • TEILEN •";
+        const double radius=29;
+        var ring=new Canvas{Width=size,Height=size,IsHitTestVisible=false};
+        var step=360d/caption.Length;
+        for(var index=0;index<caption.Length;index++)
         {
-            var window=HeatmapWindowFor(anchor,today);
-            heatmapHost.Content=BuildCalendarHeatmap(dailyByDate,window);
-            rangeText.Text=$"{window.Start:dd.MM.yyyy} – {window.End:dd.MM.yyyy} · {window.Weeks} Wochen";
-            previous.IsEnabled=anchor>earliestMonth;
-            next.IsEnabled=anchor<currentMonth;
+            var angle=index*step-90;
+            var radians=angle*Math.PI/180;
+            var character=new TextBlock
+            {
+                Text=caption[index].ToString(),
+                FontSize=6.2,
+                FontWeight=FontWeights.SemiBold,
+                Foreground=insightsLabelInk,
+                Width=8,
+                TextAlignment=TextAlignment.Center
+            };
+            Canvas.SetLeft(character,size/2+radius*Math.Cos(radians)-4);
+            Canvas.SetTop(character,size/2+radius*Math.Sin(radians)-6);
+            character.RenderTransform=new RotateTransform(angle+90,4,6);
+            ring.Children.Add(character);
         }
-        previous.Click+=(_,_)=>{anchor=anchor.AddMonths(-1);RefreshHeatmap();};
-        next.Click+=(_,_)=>{anchor=anchor.AddMonths(1);RefreshHeatmap();};
-        RefreshHeatmap();
-        var arrows=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
-        arrows.Children.Add(previous);
-        arrows.Children.Add(next);
+        var glyph=new Canvas{Width=18,Height=18,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        glyph.Children.Add(new ShapeLine{X1=4,Y1=9,X2=14,Y2=4,Stroke=insightsTeal,StrokeThickness=1.4,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round});
+        glyph.Children.Add(new ShapeLine{X1=4,Y1=9,X2=14,Y2=14,Stroke=insightsTeal,StrokeThickness=1.4,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round});
+        ShapeEllipse Node(double left,double top)
+        {
+            var node=new ShapeEllipse{Width=5,Height=5,Stroke=insightsTeal,StrokeThickness=1.4,Fill=insightsSurface};
+            Canvas.SetLeft(node,left);
+            Canvas.SetTop(node,top);
+            return node;
+        }
+        glyph.Children.Add(Node(1.5,6.5));
+        glyph.Children.Add(Node(11.5,1.5));
+        glyph.Children.Add(Node(11.5,11.5));
+        var circle=new Border
+        {
+            Width=size,
+            Height=size,
+            CornerRadius=new CornerRadius(size/2),
+            Background=insightsSurface,
+            BorderBrush=insightsBorder,
+            BorderThickness=new Thickness(1)
+        };
+        var visual=new Grid{Width=size,Height=size};
+        visual.Children.Add(circle);
+        visual.Children.Add(ring);
+        visual.Children.Add(glyph);
+        var button=new Button
+        {
+            Content=visual,
+            Width=size,
+            Height=size,
+            MinWidth=size,
+            MinHeight=size,
+            Padding=new Thickness(0),
+            Margin=new Thickness(0),
+            Background=Brushes.Transparent,
+            BorderThickness=new Thickness(0),
+            HorizontalContentAlignment=HorizontalAlignment.Center,
+            VerticalContentAlignment=VerticalAlignment.Center,
+            Cursor=Cursors.Hand,
+            ToolTip="Insights teilen"
+        };
+        AutomationProperties.SetName(button,"Insights teilen");
+        var template=new ControlTemplate(typeof(Button));
+        template.VisualTree=new FrameworkElementFactory(typeof(ContentPresenter));
+        button.Template=template;
+        button.MouseEnter+=(_,_)=>circle.BorderBrush=insightsTeal;
+        button.MouseLeave+=(_,_)=>circle.BorderBrush=insightsBorder;
+        button.GotKeyboardFocus+=(_,_)=>circle.BorderBrush=insightsTeal;
+        button.LostKeyboardFocus+=(_,_)=>circle.BorderBrush=insightsBorder;
+        button.Click+=(_,_)=>share();
+        return button;
+    }
+
+    private static TabVisual InsightTab(string text)
+    {
+        var label=StudioText(text,15,insightsLabelInk,FontWeights.SemiBold);
+        var underline=new Border
+        {
+            Height=2,
+            CornerRadius=new CornerRadius(1),
+            Background=insightsTeal,
+            Margin=new Thickness(0,8,0,0),
+            Visibility=Visibility.Collapsed
+        };
+        var stack=new StackPanel();
+        stack.Children.Add(label);
+        stack.Children.Add(underline);
+        var button=new Button
+        {
+            Content=stack,
+            Padding=new Thickness(0,2,0,2),
+            Margin=new Thickness(0,0,26,0),
+            MinHeight=0,
+            Background=Brushes.Transparent,
+            BorderThickness=new Thickness(0),
+            HorizontalContentAlignment=HorizontalAlignment.Left,
+            Cursor=Cursors.Hand
+        };
+        AutomationProperties.SetName(button,text);
+        return new TabVisual(button,underline,label);
+    }
+
+    private static FrameworkElement InsightTabs(ContentControl host,FrameworkElement usage,FrameworkElement voice)
+    {
+        var usageTab=InsightTab("Deine Nutzung");
+        var voiceTab=InsightTab("Deine Stimme");
+        var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,16)};
+        row.Children.Add(usageTab.Button);
+        row.Children.Add(voiceTab.Button);
+        void Select(bool showUsage)
+        {
+            host.Content=showUsage?usage:voice;
+            usageTab.Underline.Visibility=showUsage?Visibility.Visible:Visibility.Collapsed;
+            voiceTab.Underline.Visibility=showUsage?Visibility.Collapsed:Visibility.Visible;
+            usageTab.Label.Foreground=showUsage?insightsInk:insightsLabelInk;
+            voiceTab.Label.Foreground=showUsage?insightsLabelInk:insightsInk;
+        }
+        usageTab.Button.Click+=(_,_)=>Select(true);
+        voiceTab.Button.Click+=(_,_)=>Select(false);
+        Select(true);
+        return row;
+    }
+
+    private FrameworkElement InsightUsagePanel(InsightsSnapshot snapshot,InsightsProfileData profile)
+    {
+        var today=DateOnly.FromDateTime(DateTime.Today);
+        var dailyByDate=snapshot.Daily
+            .GroupBy(x=>x.Day)
+            .ToDictionary(group=>group.Key,group=>(
+                Words:group.Sum(x=>Math.Max(0,x.Words)),
+                Dictations:group.Sum(x=>Math.Max(0,x.Dictations)),
+                Seconds:group.Sum(x=>ValidSeconds(x.RecordingSeconds))));
+        var topRow=InsightCardRow(720,3,14,InsightWpmCard(profile),InsightCorrectionsCard(profile),InsightWordsCard(profile));
+        var bottomRow=InsightCardRow(760,2,14,InsightAppsCard(profile),InsightActivityCard(dailyByDate,profile,today));
+        return Ui.Stack(topRow,bottomRow,InsightDetailsCard(snapshot));
+    }
+
+    private static Border InsightWpmCard(InsightsProfileData profile)
+    {
+        var number=StudioText(GermanCount(profile.Wpm),40,insightsInk,FontWeights.SemiBold,44);
+        var caption=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,2,0,0)};
+        var label=StudioLabel("WÖRTER PRO MINUTE");
+        label.VerticalAlignment=VerticalAlignment.Center;
+        caption.Children.Add(label);
+        caption.Children.Add(InsightInfo("Durchschnittliches Sprechtempo aus deinen Diktaten mit gemessener Aufnahmezeit.","Info zu Wörtern pro Minute"));
+        var gauge=new Grid{Height=82,Margin=new Thickness(0,8,0,0)};
+        gauge.Children.Add(SemicircleArc(insightsTrack,6,66,false));
+        if(profile.Wpm>0)gauge.Children.Add(SemicircleArc(insightsTealGradient,6,66,true));
+        var percentile=StudioText(string.IsNullOrWhiteSpace(profile.PercentileLabel)?"Noch keine Einordnung":profile.PercentileLabel,14,insightsInk,FontWeights.SemiBold);
+        percentile.HorizontalAlignment=HorizontalAlignment.Center;
+        percentile.VerticalAlignment=VerticalAlignment.Bottom;
+        percentile.TextAlignment=TextAlignment.Center;
+        percentile.MaxWidth=190;
+        percentile.Margin=new Thickness(0,0,0,6);
+        gauge.Children.Add(percentile);
+        return StudioCard(Ui.Stack(number,caption,gauge),new Thickness(20,18,20,14));
+    }
+
+    private static Grid CorrectionRow(string label,int value,string automationName)
+    {
+        var dot=new ShapeEllipse{Width=6,Height=6,Fill=insightsTeal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,8,0)};
+        var text=StudioText(label,11.5,insightsLabelInk);
+        text.VerticalAlignment=VerticalAlignment.Center;
+        var amount=StudioText(GermanCount(value),12,insightsInk,FontWeights.SemiBold);
+        amount.VerticalAlignment=VerticalAlignment.Center;
+        AutomationProperties.SetName(amount,automationName);
+        var row=new Grid{Margin=new Thickness(0,0,0,6)};
+        row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        row.Children.Add(dot);
+        Grid.SetColumn(text,1);
+        row.Children.Add(text);
+        Grid.SetColumn(amount,2);
+        row.Children.Add(amount);
+        return row;
+    }
+
+    private static Border InsightCorrectionsCard(InsightsProfileData profile)
+    {
+        var number=StudioText(GermanCount(profile.Corrections),40,insightsInk,FontWeights.SemiBold,44);
+        var label=StudioLabel("KORREKTUREN DURCH KLANG");
+        var rows=Ui.Stack(
+            CorrectionRow("Wörter korrigiert",profile.CleanupCorrections,"Wörter korrigiert value"),
+            CorrectionRow("Wörterbuch-Korrekturen",profile.DictionaryCorrections,"Wörterbuch-Korrekturen value"));
+        rows.Margin=new Thickness(0,12,0,0);
+        return StudioCard(Ui.Stack(number,label,rows),new Thickness(20,18,20,18));
+    }
+
+    private static Border InsightWordsCard(InsightsProfileData profile)
+    {
+        var number=StudioText(GermanCount(profile.TotalWords),40,insightsInk,FontWeights.SemiBold,44);
+        var monthly=double.IsFinite(profile.MonthlyPercent)?profile.MonthlyPercent:0;
+        var sign=monthly>=0?"+":"−";
+        var pillText=StudioText($"{sign}{Math.Abs(monthly).ToString("N1",InsightsCulture)} % diesen Monat",10.5,insightsTeal,FontWeights.SemiBold);
+        var pill=new Border
+        {
+            CornerRadius=new CornerRadius(999),
+            Padding=new Thickness(8,3,8,3),
+            Background=FrozenTealAlpha(0x24),
+            BorderBrush=FrozenTealAlpha(0x55),
+            BorderThickness=new Thickness(1),
+            HorizontalAlignment=HorizontalAlignment.Left,
+            Margin=new Thickness(0,6,0,8),
+            Child=pillText
+        };
+        var label=StudioLabel("DIKTIERTE WÖRTER GESAMT");
+        var platform=new Grid{Margin=new Thickness(0,10,0,0)};
+        platform.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        platform.ColumnDefinitions.Add(new ColumnDefinition());
+        platform.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        platform.Children.Add(MonitorIcon());
+        var desktop=StudioText("Desktop",11.5,insightsLabelInk);
+        desktop.VerticalAlignment=VerticalAlignment.Center;
+        Grid.SetColumn(desktop,1);
+        platform.Children.Add(desktop);
+        var platformWords=StudioText($"{GermanCount(profile.TotalWords)} Wörter",11.5,insightsInk,FontWeights.SemiBold);
+        platformWords.VerticalAlignment=VerticalAlignment.Center;
+        Grid.SetColumn(platformWords,2);
+        platform.Children.Add(platformWords);
+        var divider=new Border{Height=1,Background=insightsBorder,Margin=new Thickness(0,12,0,0)};
+        return StudioCard(Ui.Stack(number,pill,label,divider,platform),new Thickness(20,18,20,18));
+    }
+
+    private static bool InsightCategoryMatches(string category,string canonical,string german)
+        => string.Equals(category,canonical,StringComparison.OrdinalIgnoreCase)
+        || string.Equals(category,german,StringComparison.OrdinalIgnoreCase)
+        || string.Equals(category,CategoryLabel(canonical),StringComparison.OrdinalIgnoreCase);
+
+    private static Border InsightAppsCard(InsightsProfileData profile)
+    {
+        var title=StudioText("Desktop-Nutzung",15,insightsInk,FontWeights.SemiBold);
+        var total=StudioLabel($"GENUTZTE APPS GESAMT | {GermanCount(profile.AppsUsed)}");
+        total.VerticalAlignment=VerticalAlignment.Center;
+        total.HorizontalAlignment=HorizontalAlignment.Right;
+        var head=new Grid{Margin=new Thickness(0,0,0,4)};
+        head.ColumnDefinitions.Add(new ColumnDefinition());
+        head.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        head.Children.Add(title);
+        Grid.SetColumn(total,1);
+        head.Children.Add(total);
+        var stack=Ui.Stack(head);
+        var apps=profile.Apps ?? Array.Empty<InsightsAppUsage>();
+        for(var index=0;index<InsightAppCategories.Length;index++)
+        {
+            var category=InsightAppCategories[index];
+            var entries=apps.Where(app=>
+                InsightCategoryMatches(app.Category,category.Canonical,category.German)
+                ||(category.Canonical=="Other tasks"&&(string.IsNullOrWhiteSpace(app.Category)||string.Equals(app.Category,"Unclassified",StringComparison.OrdinalIgnoreCase)))).ToArray();
+            var words=entries.Sum(app=>Math.Max(0,app.Words));
+            var dictations=entries.Sum(app=>Math.Max(0,app.Dictations));
+            var percent=entries.Sum(app=>double.IsFinite(app.Percent)?Math.Max(0,app.Percent):0);
+            percent=Math.Clamp(percent,0,100);
+            var line=new Grid{Margin=new Thickness(0,10,0,5)};
+            line.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            line.ColumnDefinitions.Add(new ColumnDefinition());
+            line.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            line.Children.Add(CategoryIcon(index));
+            var label=StudioText(category.Label,9.5,insightsLabelInk,FontWeights.SemiBold);
+            label.VerticalAlignment=VerticalAlignment.Center;
+            Grid.SetColumn(label,1);
+            line.Children.Add(label);
+            var amount=StudioText(GermanCount(words),10.5,insightsInk,FontWeights.SemiBold);
+            amount.VerticalAlignment=VerticalAlignment.Center;
+            Grid.SetColumn(amount,2);
+            line.Children.Add(amount);
+            var summary=$"{category.Label}: {GermanCount(words)} Wörter · {GermanCount(dictations)} Diktate · {percent.ToString("N0",InsightsCulture)} %";
+            line.ToolTip=summary;
+            AutomationProperties.SetName(line,summary);
+            var bar=StudioBar(percent,$"{percent.ToString("N0",InsightsCulture)} %",16);
+            bar.Margin=new Thickness(21,0,0,4);
+            bar.ToolTip=summary;
+            stack.Children.Add(line);
+            stack.Children.Add(bar);
+        }
+        return StudioCard(stack,new Thickness(20,18,20,16));
+    }
+
+    private Border InsightActivityCard(IReadOnlyDictionary<DateOnly,(long Words,long Dictations,double Seconds)> dailyByDate,InsightsProfileData profile,DateOnly today)
+    {
+        var title=StudioText("Aktivität & Streak",15,insightsInk,FontWeights.SemiBold);
+        var spark=BuildSevenDaySpark(profile.SevenDayWords);
         var titleRow=new Grid();
         titleRow.ColumnDefinitions.Add(new ColumnDefinition());
         titleRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         titleRow.Children.Add(title);
-        Grid.SetColumn(arrows,1);
-        titleRow.Children.Add(arrows);
-        var streakLine=new TextBlock
+        if(spark is not null)
         {
-            Text=$"{streaks.Current:N0} Tag{(streaks.Current==1?"":"e")} Serie · Längste Serie {streaks.Longest:N0}",
-            FontSize=13,
-            FontWeight=FontWeights.SemiBold,
-            Foreground=insightsInk,
-            TextWrapping=TextWrapping.Wrap,
-            Margin=new Thickness(0,6,0,0)
-        };
+            Grid.SetColumn(spark,1);
+            titleRow.Children.Add(spark);
+        }
 
-        var activitySummary=new TextBlock{FontSize=11,Foreground=insightsNoteInk,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,4)};
+        var streakLeft=StudioText($"{GermanCount(profile.CurrentStreak)} {Plural(profile.CurrentStreak,"Tag","Tage")} Serie",13,insightsInk,FontWeights.SemiBold);
+        var longest=$"LÄNGSTE SERIE | {GermanCount(profile.LongestStreak)} {(profile.LongestStreak==1?"TAG":"TAGE")}";
+        var streakRight=StudioText(longest,10,insightsLabelInk,FontWeights.SemiBold);
+        streakRight.HorizontalAlignment=HorizontalAlignment.Right;
+        streakRight.VerticalAlignment=VerticalAlignment.Center;
+        var streakRow=new Grid{Margin=new Thickness(0,6,0,0)};
+        streakRow.ColumnDefinitions.Add(new ColumnDefinition());
+        streakRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        streakRow.Children.Add(streakLeft);
+        Grid.SetColumn(streakRight,1);
+        streakRow.Children.Add(streakRight);
+
+        var window=HeatmapWindowFor(new DateOnly(today.Year,today.Month,1),today);
+        var heatmap=BuildCalendarHeatmap(dailyByDate,window);
+        var range=StudioText($"{window.Start.ToString("dd.MM.yyyy",InsightsCulture)} – {window.End.ToString("dd.MM.yyyy",InsightsCulture)}",10,insightsNoteInk);
+        range.Margin=new Thickness(0,2,0,0);
+
+        var divider=new Border{Height=1,Background=insightsBorder,Margin=new Thickness(0,14,0,10)};
+        var chartTitle=StudioText("Diktate im Zeitraum",12,insightsLabelInk,FontWeights.SemiBold);
+        var period=StudioChoice(new[]{"Letzte 7 Tage","Letzte 30 Tage"},"Letzte 7 Tage",142);
+        AutomationProperties.SetName(period,"Zeitraum");
+        var periodRow=new Grid{Margin=new Thickness(0,6,0,4)};
+        periodRow.ColumnDefinitions.Add(new ColumnDefinition());
+        periodRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        periodRow.Children.Add(chartTitle);
+        Grid.SetColumn(period,1);
+        periodRow.Children.Add(period);
+
+        var activitySummary=StudioText("",10.5,insightsNoteInk);
+        activitySummary.Margin=new Thickness(0,0,0,4);
         var activityChartHost=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
         void RefreshActivity()
         {
@@ -586,31 +759,53 @@ public sealed partial class MainWindow
                     savedDays.Sum(day=>day.Dictations),
                     savedDays.Sum(day=>day.Seconds),
                     savedDays.Length>0,
-                    days==7?daysInBucket[0].ToString("ddd",CultureInfo.CurrentCulture)
-                        :daysInBucket[0].ToString("d MMM",CultureInfo.CurrentCulture));
+                    days==7?daysInBucket[0].ToString("ddd",InsightsCulture)
+                        :daysInBucket[0].ToString("d MMM",InsightsCulture));
             }).ToArray();
             activityChartHost.Content=BuildActivityChart(buckets);
-            var savedDays=Enumerable.Range(0,days).Select(offset=>first.AddDays(offset)).Where(dailyByDate.ContainsKey).Select(day=>dailyByDate[day]).ToArray();
-            activitySummary.Text=$"Im Zeitraum: {savedDays.Sum(day=>day.Words):N0} Wörter · {savedDays.Sum(day=>day.Dictations):N0} Diktate · {savedDays.Length} Tage mit gespeicherter Aktivität";
+            var saved=Enumerable.Range(0,days).Select(offset=>first.AddDays(offset)).Where(dailyByDate.ContainsKey).Select(day=>dailyByDate[day]).ToArray();
+            activitySummary.Text=$"Im Zeitraum: {GermanCount(saved.Sum(day=>day.Words))} Wörter · {GermanCount(saved.Sum(day=>day.Dictations))} Diktate · {saved.Length} Tage mit gespeicherter Aktivität";
         }
         period.SelectionChanged+=(_,_)=>RefreshActivity();
         RefreshActivity();
 
-        var divider=new Border{Height=1,Background=insightsBorder,Margin=new Thickness(0,14,0,10)};
-        var chartTitle=new TextBlock{Text="Diktate im Zeitraum",FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=insightsLabelInk,Margin=new Thickness(0,0,0,2)};
-        var disclosure=new TextBlock
-        {
-            Text="Balken zeigen Wörter pro Tag oder Woche; Zähler zeigen Diktate. Sprechtempo nur bei verfügbarer Aufnahmezeit. Vorläufige Schätzung: nur vollständige Diktate mit Zeitmessung zählen, fehlende Zeitdaten werden ausgeschlossen.",
-            FontSize=10.5,
-            Foreground=insightsNoteInk,
-            TextWrapping=TextWrapping.Wrap,
-            LineHeight=14,
-            Margin=new Thickness(0,10,0,0)
-        };
-        return InsightPanel(Ui.Stack(titleRow,streakLine,rangeText,heatmapHost,divider,chartTitle,activitySummary,activityChartHost,disclosure));
+        var disclosure=StudioText(
+            "Balken zeigen Wörter pro Tag oder Woche; Zähler zeigen Diktate. Sprechtempo nur bei verfügbarer Aufnahmezeit. Vorläufige Schätzung: nur vollständige Diktate mit Zeitmessung zählen, fehlende Zeitdaten werden ausgeschlossen.",
+            10,insightsNoteInk,null,14);
+        disclosure.Margin=new Thickness(0,10,0,0);
+        return StudioCard(Ui.Stack(titleRow,streakRow,range,heatmap,divider,periodRow,activitySummary,activityChartHost,disclosure),new Thickness(20,18,20,16));
     }
 
-    private UIElement BuildActivityChart(IReadOnlyList<ActivityBucket> buckets)
+    private static FrameworkElement? BuildSevenDaySpark(IReadOnlyList<int> days)
+    {
+        if(days is null||days.Count==0)return null;
+        var maximum=Math.Max(1,days.Max());
+        var spark=new Grid{Height=24,Width=days.Count*10,HorizontalAlignment=HorizontalAlignment.Right,Margin=new Thickness(12,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+        for(var index=0;index<days.Count;index++)spark.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        for(var index=0;index<days.Count;index++)
+        {
+            var daysAgo=days.Count-1-index;
+            var tooltip=daysAgo==0?$"Heute: {GermanCount(days[index])} Wörter":$"Vor {daysAgo} {Plural(daysAgo,"Tag","Tagen")}: {GermanCount(days[index])} Wörter";
+            var bar=new Border
+            {
+                Width=5,
+                Height=5+Math.Min(19,Math.Max(0,days[index])/(double)maximum*19),
+                CornerRadius=new CornerRadius(2.5),
+                Background=days[index]>0?insightsTeal:FrozenTealAlpha(0x33),
+                HorizontalAlignment=HorizontalAlignment.Center,
+                VerticalAlignment=VerticalAlignment.Bottom,
+                ToolTip=tooltip
+            };
+            AutomationProperties.SetName(bar,tooltip);
+            var cell=new Grid();
+            cell.Children.Add(bar);
+            Grid.SetColumn(cell,index);
+            spark.Children.Add(cell);
+        }
+        return spark;
+    }
+
+    private static UIElement BuildActivityChart(IReadOnlyList<ActivityBucket> buckets)
     {
         var chart=new Grid{Margin=new Thickness(0,4,0,2)};
         var maxWords=Math.Max(1,buckets.Where(bucket=>bucket.HasData).Select(bucket=>bucket.Words).DefaultIfEmpty(1).Max());
@@ -620,42 +815,59 @@ public sealed partial class MainWindow
             var bucket=buckets[index];
             var wordsPerMinute=bucket.HasData&&bucket.Seconds>0?bucket.Words*60d/bucket.Seconds:(double?)null;
             var summary=bucket.HasData
-                ?$"{bucket.Start:d MMM}–{bucket.End:d MMM}: {bucket.Words:N0} Wörter, {bucket.Dictations:N0} Diktate"+(wordsPerMinute is double rate?$", {rate:N0} WPM":", Sprechtempo nicht verfügbar, weil die Aufnahmezeit fehlt")
+                ?$"{bucket.Start.ToString("d MMM",InsightsCulture)}–{bucket.End.ToString("d MMM",InsightsCulture)}: {GermanCount(bucket.Words)} Wörter, {GermanCount(bucket.Dictations)} Diktate"+(wordsPerMinute is double rate?$", {rate.ToString("N0",InsightsCulture)} WPM":", Sprechtempo nicht verfügbar, weil die Aufnahmezeit fehlt")
                 :"Keine gespeicherte Aktivität.";
             var column=new Grid{Margin=new Thickness(2,0,2,0),ToolTip=summary};
             for(var row=0;row<5;row++)column.RowDefinitions.Add(new RowDefinition{Height=row==0?new GridLength(64):GridLength.Auto});
             var plot=new Grid{Margin=new Thickness(2,0,2,0),ClipToBounds=true};
-            var baseline=new Border{Height=1,VerticalAlignment=VerticalAlignment.Bottom,Background=insightsBorder};
-            plot.Children.Add(baseline);
-            var track=new Border{Width=16,Height=60,CornerRadius=new CornerRadius(4),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Background=insightsHeatEmpty,Opacity=.6};
-            plot.Children.Add(track);
+            plot.Children.Add(new Border{Height=1,VerticalAlignment=VerticalAlignment.Bottom,Background=insightsBorder});
+            plot.Children.Add(new Border{Width=16,Height=60,CornerRadius=new CornerRadius(4),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Background=insightsHeatEmpty,Opacity=.6});
             if(bucket.HasData&&bucket.Words>0)
             {
-                var bar=new Border
+                plot.Children.Add(new Border
                 {
                     Width=16,
                     Height=Math.Max(5,Math.Min(60,bucket.Words/(double)maxWords*60)),
                     CornerRadius=new CornerRadius(4,4,1,1),
                     HorizontalAlignment=HorizontalAlignment.Center,
                     VerticalAlignment=VerticalAlignment.Bottom,
-                    Background=insightsAccent,
+                    Background=insightsTealGradient,
                     ToolTip=summary
-                };
-                plot.Children.Add(bar);
+                });
             }
             Grid.SetRow(plot,0);
             column.Children.Add(plot);
-            var amount=new TextBlock{Text=bucket.HasData?CompactCount(bucket.Words):"—",FontSize=11.5,FontWeight=FontWeights.SemiBold,TextAlignment=TextAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0,5,0,0),ToolTip=summary,Foreground=insightsInk};
+            var amount=StudioText(bucket.HasData?CompactCount(bucket.Words):"—",11.5,insightsInk,FontWeights.SemiBold);
+            amount.TextAlignment=TextAlignment.Center;
+            amount.HorizontalAlignment=HorizontalAlignment.Center;
+            amount.TextTrimming=TextTrimming.CharacterEllipsis;
+            amount.Margin=new Thickness(0,5,0,0);
+            amount.ToolTip=summary;
             Grid.SetRow(amount,1);
             column.Children.Add(amount);
-            var dictations=new TextBlock{Text=bucket.HasData?$"{bucket.Dictations:N0}×":"–",FontSize=9.5,TextAlignment=TextAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0,1,0,0),ToolTip=summary,Foreground=insightsNoteInk};
+            var dictations=StudioText(bucket.HasData?$"{GermanCount(bucket.Dictations)}×":"–",9.5,insightsNoteInk);
+            dictations.TextAlignment=TextAlignment.Center;
+            dictations.HorizontalAlignment=HorizontalAlignment.Center;
+            dictations.TextTrimming=TextTrimming.CharacterEllipsis;
+            dictations.Margin=new Thickness(0,1,0,0);
+            dictations.ToolTip=summary;
             Grid.SetRow(dictations,2);
             column.Children.Add(dictations);
-            var label=new TextBlock{Text=bucket.Label,FontSize=10,FontWeight=FontWeights.SemiBold,TextAlignment=TextAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0,3,0,0),ToolTip=bucket.Start==bucket.End?bucket.Start.ToString("D",CultureInfo.CurrentCulture):$"{bucket.Start:D} – {bucket.End:D}",Foreground=insightsLabelInk};
+            var label=StudioText(bucket.Label,10,insightsLabelInk,FontWeights.SemiBold);
+            label.TextAlignment=TextAlignment.Center;
+            label.HorizontalAlignment=HorizontalAlignment.Center;
+            label.TextTrimming=TextTrimming.CharacterEllipsis;
+            label.Margin=new Thickness(0,3,0,0);
+            label.ToolTip=bucket.Start==bucket.End?bucket.Start.ToString("D",InsightsCulture):$"{bucket.Start:D} – {bucket.End:D}";
             Grid.SetRow(label,3);
             column.Children.Add(label);
-            var rateText=new TextBlock{Text=wordsPerMinute is double shown?$"{shown:N0} WPM":"–",FontSize=9,MaxWidth=44,TextAlignment=TextAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,Margin=new Thickness(0),ToolTip=bucket.HasData&&bucket.Seconds<=0?"Sprechtempo nicht verfügbar, weil die Aufnahmezeit fehlt.":summary,Foreground=insightsAccentInk};
-            var badge=new Border{CornerRadius=new CornerRadius(4),Padding=new Thickness(3,1,3,1),Margin=new Thickness(0,3,0,0),MaxWidth=52,HorizontalAlignment=HorizontalAlignment.Center,Background=insightsBarTrack,Child=rateText,Visibility=wordsPerMinute is null?Visibility.Hidden:Visibility.Visible};
+            var rateText=StudioText(wordsPerMinute is double shown?$"{shown.ToString("N0",InsightsCulture)} WPM":"–",9,insightsTeal);
+            rateText.MaxWidth=44;
+            rateText.TextAlignment=TextAlignment.Center;
+            rateText.HorizontalAlignment=HorizontalAlignment.Center;
+            rateText.TextTrimming=TextTrimming.CharacterEllipsis;
+            rateText.ToolTip=bucket.HasData&&bucket.Seconds<=0?"Sprechtempo nicht verfügbar, weil die Aufnahmezeit fehlt.":summary;
+            var badge=new Border{CornerRadius=new CornerRadius(4),Padding=new Thickness(3,1,3,1),Margin=new Thickness(0,3,0,0),MaxWidth=52,HorizontalAlignment=HorizontalAlignment.Center,Background=insightsTrack,Child=rateText,Visibility=wordsPerMinute is null?Visibility.Hidden:Visibility.Visible};
             Grid.SetRow(badge,4);
             column.Children.Add(badge);
             AutomationProperties.SetName(column,summary);
@@ -673,10 +885,12 @@ public sealed partial class MainWindow
         var end=monthStart.AddMonths(1).AddDays(-1);
         if(end>today)end=today;
         if(end<start)end=start;
-        var gridStart=WeekStart(start);
+        var gridStart=SundayStart(start);
         var weeks=(end.DayNumber-gridStart.DayNumber)/7+1;
         return new(start,end,gridStart,weeks);
     }
+
+    private static DateOnly SundayStart(DateOnly day)=>day.AddDays(-(int)day.DayOfWeek);
 
     private static SolidColorBrush HeatBrush(int level)=>level<=0?insightsHeatEmpty:insightsHeatLevels[Math.Clamp(level,1,5)-1];
 
@@ -692,13 +906,13 @@ public sealed partial class MainWindow
         while(month<=window.End)
         {
             var start=month<window.Start?window.Start:month;
-            var weekIndex=(WeekStart(start).DayNumber-window.GridStart.DayNumber)/7;
+            var weekIndex=(SundayStart(start).DayNumber-window.GridStart.DayNumber)/7;
             if(weekIndex>=0&&weekIndex<window.Weeks)
             {
                 var nextMonth=month.AddMonths(1);
-                var endWeek=nextMonth>window.End?window.Weeks:(WeekStart(nextMonth).DayNumber-window.GridStart.DayNumber)/7;
+                var endWeek=nextMonth>window.End?window.Weeks:(SundayStart(nextMonth).DayNumber-window.GridStart.DayNumber)/7;
                 var span=Math.Max(1,Math.Min(window.Weeks,endWeek)-weekIndex);
-                var label=new TextBlock{Text=month.ToString("MMM",CultureInfo.CurrentCulture),FontSize=9,Foreground=insightsLabelInk,Margin=new Thickness(1,0,0,3),TextTrimming=TextTrimming.CharacterEllipsis};
+                var label=new TextBlock{Text=month.ToString("MMM",InsightsCulture),FontSize=9,Foreground=insightsLabelInk,Margin=new Thickness(1,0,0,3),TextTrimming=TextTrimming.CharacterEllipsis};
                 Grid.SetRow(label,0);
                 Grid.SetColumn(label,weekIndex+1);
                 Grid.SetColumnSpan(label,span);
@@ -706,30 +920,26 @@ public sealed partial class MainWindow
             }
             month=month.AddMonths(1);
         }
-        var weekdays=CultureInfo.CurrentCulture.DateTimeFormat.AbbreviatedDayNames;
+        var weekdays=new[]{"So","Mo","Di","Mi","Do","Fr","Sa"};
         for(var row=0;row<7;row++)
         {
-            var day=window.GridStart.AddDays(row);
-            var raw=weekdays[(int)day.DayOfWeek].TrimEnd('.');
-            var text=raw.Length>2?raw[..2]:raw;
-            var label=new TextBlock{Text=text,FontSize=8.5,Foreground=insightsLabelInk,Margin=new Thickness(0,0,4,0),TextAlignment=TextAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
+            var label=new TextBlock{Text=weekdays[row],FontSize=8.5,Foreground=insightsLabelInk,Margin=new Thickness(0,0,4,0),TextAlignment=TextAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
             Grid.SetRow(label,row+1);
             Grid.SetColumn(label,0);
             grid.Children.Add(label);
         }
         long maximum=0;
         foreach(var item in dailyByDate)
-            if(item.Key>=window.Start&&item.Key<=window.End)maximum=Math.Max(maximum,Math.Max(0,item.Value.Dictations));
+            if(item.Key>=window.Start&&item.Key<=window.End)maximum=Math.Max(maximum,Math.Max(0,item.Value.Words));
         for(var week=0;week<window.Weeks;week++)
         for(var weekday=0;weekday<7;weekday++)
         {
             var day=window.GridStart.AddDays(week*7+weekday);
             if(day<window.Start||day>window.End)continue;
             var hasData=dailyByDate.TryGetValue(day,out var usage);
-            var dictations=hasData?Math.Max(0,usage.Dictations):0;
             var words=hasData?Math.Max(0,usage.Words):0;
-            var level=maximum==0||dictations==0?0:Math.Clamp((int)Math.Ceiling(dictations/(double)maximum*5),1,5);
-            var tooltip=hasData?$"{day:D} · {dictations:N0} Diktate · {words:N0} Wörter":$"{day:D} · Keine gespeicherte Aktivität";
+            var level=maximum==0||words==0?0:Math.Clamp((int)Math.Ceiling(words/(double)maximum*5),1,5);
+            var tooltip=$"{day.ToString("dd.MM.yyyy",InsightsCulture)} · {GermanCount(words)} Wörter";
             var cell=new Border{Width=11,Height=11,Margin=new Thickness(1),CornerRadius=new CornerRadius(2.5),Background=HeatBrush(level),ToolTip=tooltip};
             AutomationProperties.SetName(cell,tooltip);
             Grid.SetRow(cell,weekday+1);
@@ -737,96 +947,178 @@ public sealed partial class MainWindow
             grid.Children.Add(cell);
         }
         var legend=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(20,0,0,0)};
-        legend.Children.Add(new TextBlock{Text="Weniger",FontSize=9.5,Foreground=insightsNoteInk,VerticalAlignment=VerticalAlignment.Center});
-        for(var level=1;level<=5;level++)
+        legend.Children.Add(StudioText("Mehr",9,insightsNoteInk));
+        for(var level=5;level>=1;level--)
             legend.Children.Add(new Border{Width=9,Height=9,Margin=new Thickness(3,0,0,0),CornerRadius=new CornerRadius(2),Background=HeatBrush(level),VerticalAlignment=VerticalAlignment.Center});
-        legend.Children.Add(new TextBlock{Text="Mehr",FontSize=9.5,Foreground=insightsNoteInk,Margin=new Thickness(5,0,0,0),VerticalAlignment=VerticalAlignment.Center});
+        var less=StudioText("Weniger",9,insightsNoteInk);
+        less.Margin=new Thickness(5,0,0,0);
+        legend.Children.Add(less);
         return new StackPanel{Children={grid,legend}};
     }
 
-    /// <summary>Thin totals, a six month coverage timeline and the coverage footnote.</summary>
-    private static Border InsightBottomStrip(
-        long dictations,
-        long verified,
-        long processingCount,
-        double processingSeconds,
-        double? insertionAverage,
-        long timingMeasured,
-        long timingTotal,
-        long improved,
-        IReadOnlyDictionary<DateOnly,(long Words,long Dictations,double Seconds)> dailyByDate,
-        DateOnly today)
-    {
-        var summary=new WrapPanel{Margin=new Thickness(0,0,0,6)};
-        summary.Children.Add(InsightStat("Diktate",dictations.ToString("N0",CultureInfo.CurrentCulture)));
-        summary.Children.Add(InsightStat("Verifiziert",$"{verified:N0} von {dictations:N0}"));
-        summary.Children.Add(InsightStat("Verarbeitung Ø",processingCount>0?FormatShortDuration(processingSeconds/processingCount):"—"));
-        summary.Children.Add(InsightStat("Einfügen Ø",insertionAverage is double insertion?FormatShortDuration(insertion):"—"));
-        var timingCoverage=timingTotal>0?Math.Min(100,timingMeasured*100d/timingTotal):0;
-        summary.Children.Add(InsightStat("Zeitmessung",$"{timingCoverage:N0} %"));
-
-        var timelineStart=new DateOnly(today.Year,today.Month,1).AddMonths(-5);
-        var totalDays=today.DayNumber-timelineStart.DayNumber+1;
-        var activeDays=dailyByDate.Keys.Count(day=>day>=timelineStart&&day<=today);
-        var coverage=totalDays>0?activeDays*100d/totalDays:0;
-        var months=new UniformGrid{Columns=6,Margin=new Thickness(0,4,0,0)};
-        for(var index=0;index<6;index++)
-        {
-            var month=timelineStart.AddMonths(index);
-            months.Children.Add(new TextBlock{Text=month.ToString("MMM",CultureInfo.CurrentCulture),FontSize=9.5,Foreground=insightsNoteInk,TextAlignment=TextAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis});
-        }
-        var timeline=new StackPanel{Margin=new Thickness(0,10,0,0)};
-        timeline.Children.Add(new TextBlock{Text=$"Aktivität der letzten 6 Monate · {activeDays:N0} von {totalDays:N0} Tagen ({coverage:N0} %)",FontSize=10.5,Foreground=insightsNoteInk,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,0,0,2)});
-        timeline.Children.Add(InsightBar((int)Math.Round(coverage)));
-        timeline.Children.Add(months);
-
-        var improvementCoverage=verified>0?Math.Min(100,improved*100d/verified):0;
-        var footnote=new TextBlock
-        {
-            Text=$"* Verbesserungsquote {improved:N0} von {verified:N0} Diktaten mit gespeicherter Ausgabe ({improvementCoverage:N0} %). Meetings und Datei-Transkriptionen sind ausgeschlossen; fehlende Aufnahme- oder Zeitmessungen werden weder geschätzt noch in Durchschnitte aufgenommen.",
-            FontSize=10.5,
-            Foreground=insightsNoteInk,
-            TextWrapping=TextWrapping.Wrap,
-            LineHeight=14,
-            Margin=new Thickness(0,10,0,0)
-        };
-        return InsightPanel(Ui.Stack(summary,timeline,footnote));
-    }
-
-    private Border BuildSavingsCard(InsightsSnapshot snapshot,TextBlock headline,TextBlock headlineDetail,TextBlock metricValue)
+    private Border InsightDetailsCard(InsightsSnapshot snapshot)
     {
         var today=DateOnly.FromDateTime(DateTime.Today);
         var estimate=TimeSavings.Calculate(snapshot.Savings,SavingsRange.For("All time",today),c.Settings.TypingWordsPerMinute);
-        var comparison=new TextBlock{FontSize=12,TextWrapping=TextWrapping.Wrap,LineHeight=17,Margin=new Thickness(0,0,0,6)};
-        comparison.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        var coverage=new TextBlock{FontSize=12,TextWrapping=TextWrapping.Wrap,LineHeight=17,Margin=new Thickness(0,0,0,10)};
-        coverage.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        var baseline=Ui.Input(c.Settings.TypingWordsPerMinute.ToString(CultureInfo.InvariantCulture));
-        baseline.Width=84;
-        baseline.MaxLength=3;
-        baseline.VerticalContentAlignment=VerticalAlignment.Center;
-        baseline.ToolTip="Manuelle Tippgeschwindigkeit in Wörtern pro Minute";
-        AutomationProperties.SetName(baseline,"Manuelle Tippgeschwindigkeit in Wörtern pro Minute");
-        var status=new TextBlock{FontSize=12,TextWrapping=TextWrapping.Wrap,Margin=new Thickness(0,6,0,4)};
-        status.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        void Refresh()
+        var words=snapshot.Lifetime.Sum(x=>Math.Max(0,x.Words));
+        var seconds=snapshot.Lifetime.Sum(x=>ValidSeconds(x.RecordingSeconds));
+        var count=snapshot.Lifetime.Sum(x=>Math.Max(0,x.Dictations));
+        var averageWords=count>0?(double)words/count:0;
+
+        var headline=StudioText(SavingsHeadline(estimate),22,insightsInk,FontWeights.Bold,28);
+        headline.Margin=new Thickness(0,2,0,4);
+        AutomationProperties.SetName(headline,"Estimated time saved value");
+        var headlineDetail=StudioText(SavingsDetail(estimate),11.5,insightsNoteInk,null,16);
+        var estimateValue=StudioText(SavingsHeadline(estimate),12.5,insightsTeal,FontWeights.SemiBold);
+        AutomationProperties.SetName(estimateValue,"Geschätzte Zeitersparnis value");
+
+        var comparison=StudioText("",11,insightsNoteInk,null,15);
+        comparison.Margin=new Thickness(0,6,0,8);
+        void RefreshSavings()
         {
             estimate=TimeSavings.Calculate(snapshot.Savings,SavingsRange.For("All time",today),c.Settings.TypingWordsPerMinute);
             headline.Text=SavingsHeadline(estimate);
             headlineDetail.Text=SavingsDetail(estimate);
-            metricValue.Text=headline.Text;
-            if(estimate.MeasuredDictations==0)
-            {
-                comparison.Text="Noch keine erfolgreich eingefügten Diktate mit vollständiger Messung von Start bis Einfügen.";
-            }
-            else
-            {
-                var measured=FormatLongDuration(estimate.ElapsedSeconds);
-                var manual=FormatLongDuration(estimate.TypingSeconds);
-                comparison.Text=$"{estimate.MeasuredWords:N0} gemessene Wörter bei {c.Settings.TypingWordsPerMinute:N0} WPM: {manual} geschätzte Tippzeit gegenüber {measured} gemessene Diktat-bis-Einfügen-Zeit. Vorläufige Differenz: {FormatSignedDuration(estimate.SavedSeconds)}.";
-            }
-            coverage.Text=$"Gemessen: {estimate.MeasuredDictations:N0} Diktate und {estimate.MeasuredWords:N0} Wörter. {estimate.MissingDictations:N0} Diktate ohne vollständige Zeitmessung sind ausgeschlossen.";
+            estimateValue.Text=headline.Text;
+            comparison.Text=estimate.MeasuredDictations==0
+                ?"Noch keine erfolgreich eingefügten Diktate mit vollständiger Messung von Start bis Einfügen."
+                :$"{GermanCount(estimate.MeasuredWords)} gemessene Wörter bei {GermanCount(c.Settings.TypingWordsPerMinute)} WPM: {FormatLongDuration(estimate.TypingSeconds)} geschätzte Tippzeit gegenüber {FormatLongDuration(estimate.ElapsedSeconds)} gemessene Diktat-bis-Einfügen-Zeit. Vorläufige Differenz: {FormatSignedDuration(estimate.SavedSeconds)}.";
         }
+        RefreshSavings();
+
+        var wordsRow=DetailRow("Diktierte Wörter",GermanCount(words),"Diktierte Wörter value","Erfolgreich eingefügte Diktate");
+        var timeRow=DetailRow("Aufnahmezeit",FormatLongDuration(seconds),"Aufnahmezeit value",averageWords>0?$"Ø {averageWords.ToString("N1",InsightsCulture)} Wörter · {FormatShortDuration(seconds/count)} pro Diktat":"Aufnahmedauer nicht verfügbar");
+
+        var editorHost=new StackPanel{Visibility=Visibility.Collapsed,Margin=new Thickness(0,10,0,0)};
+        editorHost.Children.Add(InsightCategoryEditor(snapshot));
+        editorHost.Children.Add(InsightTypingSpeedEditor(RefreshSavings));
+        var toggle=InsightTextButton("Kategorien und Tippgeschwindigkeit bearbeiten…",()=>editorHost.Visibility=editorHost.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible);
+
+        var historyState=StudioText($"Der Transkript-Verlauf ist {(c.Settings.StoreHistory?"an":"aus")} und wird getrennt von diesen Aggregatwerten gespeichert.",10.5,insightsNoteInk,null,14);
+        historyState.Margin=new Thickness(0,8,0,0);
+
+        return StudioCard(Ui.Stack(
+            StudioLabel("WEITERE MESSWERTE"),
+            headline,
+            headlineDetail,
+            estimateValue,
+            comparison,
+            wordsRow,
+            timeRow,
+            toggle,
+            editorHost,
+            historyState),new Thickness(20,18,20,16));
+    }
+
+    private static Grid DetailRow(string label,string value,string automationName,string note)
+    {
+        var row=new Grid{Margin=new Thickness(0,0,0,10)};
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        var copy=new StackPanel{Margin=new Thickness(0,0,16,0),VerticalAlignment=VerticalAlignment.Center};
+        copy.Children.Add(StudioText(label,12,insightsInk,FontWeights.SemiBold));
+        var hint=StudioText(note,10.5,insightsNoteInk);
+        hint.Margin=new Thickness(0,2,0,0);
+        copy.Children.Add(hint);
+        row.Children.Add(copy);
+        var amount=StudioText(value,14,insightsInk,FontWeights.SemiBold);
+        amount.TextAlignment=TextAlignment.Right;
+        amount.VerticalAlignment=VerticalAlignment.Center;
+        AutomationProperties.SetName(amount,automationName);
+        Grid.SetColumn(amount,1);
+        row.Children.Add(amount);
+        return row;
+    }
+
+    private static Button InsightTextButton(string text,Action action)
+    {
+        var button=new Button
+        {
+            Content=text,
+            Background=Brushes.Transparent,
+            BorderThickness=new Thickness(0),
+            Padding=new Thickness(0),
+            Margin=new Thickness(0,4,0,4),
+            MinWidth=0,
+            MinHeight=0,
+            FontSize=11,
+            FontWeight=FontWeights.SemiBold,
+            Foreground=insightsTeal,
+            HorizontalAlignment=HorizontalAlignment.Left,
+            HorizontalContentAlignment=HorizontalAlignment.Left,
+            Cursor=Cursors.Hand
+        };
+        AutomationProperties.SetName(button,text);
+        button.Click+=(_,_)=>action();
+        return button;
+    }
+
+    private Border InsightCategoryEditor(InsightsSnapshot snapshot)
+    {
+        var host=new StackPanel();
+        void Refresh()
+        {
+            host.Children.Clear();
+            var apps=snapshot.Lifetime
+                .GroupBy(item=>item.Application)
+                .OrderByDescending(group=>group.Sum(item=>Math.Max(0,item.Words)))
+                .Take(5)
+                .ToArray();
+            if(apps.Length==0)
+            {
+                host.Children.Add(StudioText("Keine Anwendungen zum Zuordnen.",11,insightsNoteInk));
+                return;
+            }
+            foreach(var app in apps)
+            {
+                var application=app.Key;
+                var current=c.Settings.ApplicationCategories.TryGetValue(application,out var category)?category:"";
+                var selected=CategoryChoices.FirstOrDefault(choice=>choice.Value==current)??CategoryChoices[0];
+                var picker=Ui.Choice(CategoryChoices,selected,choice=>
+                {
+                    if(choice.Value.Length==0)c.Settings.ApplicationCategories.Remove(application);
+                    else c.Settings.ApplicationCategories[application]=choice.Value;
+                    // Only a preference: persist it without re-registering hotkeys or re-applying the theme.
+                    c.SaveDesktopPreferences();
+                });
+                picker.Width=160;
+                picker.Height=28;
+                picker.FontSize=11;
+                picker.Background=insightsSurfaceAlt;
+                picker.Foreground=insightsInk;
+                picker.BorderBrush=insightsBorder;
+                AutomationProperties.SetName(picker,"Kategorie für "+(string.IsNullOrWhiteSpace(application)?"Unbekannt":application));
+                var label=StudioText(string.IsNullOrWhiteSpace(application)?"Unbekannt":application,11.5,insightsInk);
+                label.VerticalAlignment=VerticalAlignment.Center;
+                label.Margin=new Thickness(0,0,10,0);
+                var row=new Grid{Margin=new Thickness(0,0,0,6)};
+                row.ColumnDefinitions.Add(new ColumnDefinition());
+                row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+                row.Children.Add(label);
+                Grid.SetColumn(picker,1);
+                row.Children.Add(picker);
+                host.Children.Add(row);
+            }
+        }
+        Refresh();
+        return StudioCard(Ui.Stack(
+            StudioLabel("KATEGORIEN ZUORDNEN"),
+            StudioText("Anwendungsnamen kommen aus dem lokalen Verlauf; Kategorien nur aus deinen eigenen Zuordnungen – keine Browser- oder Fenstererkennung.",10.5,insightsNoteInk,null,14),
+            host),new Thickness(16));
+    }
+
+    private Border InsightTypingSpeedEditor(Action refresh)
+    {
+        var baseline=Ui.Input(c.Settings.TypingWordsPerMinute.ToString(CultureInfo.InvariantCulture));
+        baseline.Width=84;
+        baseline.MaxLength=3;
+        baseline.Background=insightsSurfaceAlt;
+        baseline.Foreground=insightsInk;
+        baseline.BorderBrush=insightsBorder;
+        baseline.VerticalContentAlignment=VerticalAlignment.Center;
+        baseline.ToolTip="Manuelle Tippgeschwindigkeit in Wörtern pro Minute";
+        AutomationProperties.SetName(baseline,"Manuelle Tippgeschwindigkeit in Wörtern pro Minute");
+        var status=StudioText("",11,insightsNoteInk);
         var save=Ui.Button("Speichern",()=>
         {
             if(!int.TryParse(baseline.Text,NumberStyles.None,CultureInfo.InvariantCulture,out var wordsPerMinute)||wordsPerMinute is <10 or >300)
@@ -840,7 +1132,7 @@ public sealed partial class MainWindow
                 c.Settings.TypingWordsPerMinute=wordsPerMinute;
                 c.SaveSettings();
                 status.Text="Manuelle Tippgeschwindigkeit gespeichert.";
-                Refresh();
+                refresh();
             }
             catch
             {
@@ -849,44 +1141,247 @@ public sealed partial class MainWindow
             }
         });
         save.MinWidth=64;
-        baseline.PreviewKeyDown+=(_,e)=>{if(e.Key==System.Windows.Input.Key.Enter){e.Handled=true;save.RaiseEvent(new System.Windows.RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));}};
-        Refresh();
-        var settings=Ui.Row(
-            Ui.Text("Manuelle Tippgeschwindigkeit",13),
-            baseline,
-            Ui.Text("Wörter pro Minute",12,true),
-            save);
-        var details=new TextBlock
+        save.Background=insightsTealDeep;
+        save.Foreground=FrozenBrush(0xFF,0xFF,0xFF);
+        save.BorderThickness=new Thickness(0);
+        baseline.PreviewKeyDown+=(_,e)=>
         {
-            Text="Formel: gemessene eingefügte Wörter ÷ manuelle Tippgeschwindigkeit − gemessene Zeit von Aufnahmestart bis bestätigtem Einfügen. Überlappende Verarbeitung zählt einmal. Negative Werte bedeuten, dass das Diktat länger dauerte als die angegebene Tippschätzung. Es werden nur vollständige Messungen verwendet.",
-            FontSize=11,
-            TextWrapping=TextWrapping.Wrap,
-            LineHeight=15,
-            Margin=new Thickness(0,4,0,0)
+            if(e.Key==Key.Enter)
+            {
+                e.Handled=true;
+                save.RaiseEvent(new RoutedEventArgs(ButtonBase.ClickEvent));
+            }
         };
-        details.SetResourceReference(TextBlock.ForegroundProperty,"TextTertiary");
-        return QuietPanel(
-            Ui.Text("Zeitersparnis im Detail",15),
-            comparison,
-            coverage,
-            settings,
-            status,
-            details);
+        var row=Ui.Row(
+            StudioText("Manuelle Tippgeschwindigkeit",12,insightsInk),
+            baseline,
+            StudioText("Wörter pro Minute",11,insightsLabelInk),
+            save);
+        return StudioCard(Ui.Stack(StudioLabel("TIPPGESCHWINDIGKEIT"),row,status),new Thickness(16));
+    }
+
+    private static FrameworkElement InsightVoicePanel(InsightsProfileData profile)
+    {
+        var progress=InsightProgressCard(profile);
+        var voiceTitle=string.IsNullOrWhiteSpace(profile.VoiceTitle)||profile.VoiceTitle=="–"?"Dein Stimmprofil":profile.VoiceTitle;
+        var voiceSummary=string.IsNullOrWhiteSpace(profile.VoiceSummary)?"Sobald du diktierst, lernt dein Stimmprofil aus deinen lokalen Daten.":profile.VoiceSummary;
+        var copy=Ui.Stack(
+            StudioLabel("STIMMPROFIL"),
+            StudioText(voiceTitle,24,insightsInk,FontWeights.SemiBold,30),
+            StudioText(voiceSummary,12.5,insightsLabelInk,null,18));
+        copy.MaxWidth=520;
+        var profileCard=StudioCard(InsightPair(640,copy,InsightVoiceIllustration()),new Thickness(22,20,22,20),insightsSurfaceAlt);
+        var secrets=Ui.Stack(
+            InsightSecretCard("LIEBLINGSPHRASE",profile.TopPhrase),
+            InsightSecretCard("HÄUFIGSTES WORT",profile.TopWord),
+            InsightSecretCard("AM HÄUFIGSTEN KORRIGIERTES WORT",profile.MostCorrectedWord));
+        var active=InsightActiveTimeCard(profile);
+        var columns=InsightPair(760,secrets,active);
+        var privacy=StudioText(
+            "Deine Diktate sind privat und werden ausschließlich lokal gespeichert – niemals auf externen Servern. Dein Bericht basiert rein auf deinen lokalen Daten.",
+            11.5,insightsLabelInk,null,17);
+        privacy.TextAlignment=TextAlignment.Center;
+        privacy.HorizontalAlignment=HorizontalAlignment.Center;
+        privacy.MaxWidth=560;
+        privacy.Margin=new Thickness(0,20,0,4);
+        return Ui.Stack(progress,profileCard,columns,privacy);
+    }
+
+    private static Border InsightProgressCard(InsightsProfileData profile)
+    {
+        var created=StudioText($"Erstellt am {profile.CreatedAt.ToString("d. MMMM yyyy",InsightsCulture)}",11.5,insightsLabelInk);
+        var milestone=profile.TotalWords+Math.Max(0,profile.WordsToNextMilestone);
+        var progress=milestone>0?Math.Clamp(profile.TotalWords*100d/milestone,0,100):0;
+        var next=StudioText(
+            profile.WordsToNextMilestone>0?$"Nächstes Update in {GermanCount(profile.WordsToNextMilestone)} weiteren Wörtern":"Nächstes Update steht an",
+            11.5,insightsLabelInk);
+        next.VerticalAlignment=VerticalAlignment.Center;
+        var row=new Grid();
+        row.ColumnDefinitions.Add(new ColumnDefinition());
+        row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        row.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        row.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        row.Children.Add(created);
+        row.Children.Add(next);
+        void ApplyRow()
+        {
+            var narrow=row.ActualWidth>0&&row.ActualWidth<420;
+            Grid.SetRow(next,narrow?1:0);
+            Grid.SetColumn(next,narrow?0:1);
+            next.TextAlignment=narrow?TextAlignment.Left:TextAlignment.Right;
+            next.HorizontalAlignment=narrow?HorizontalAlignment.Left:HorizontalAlignment.Right;
+            next.Margin=narrow?new Thickness(0,3,0,0):new Thickness(12,0,0,0);
+        }
+        row.SizeChanged+=(_,_)=>ApplyRow();
+        row.Loaded+=(_,_)=>ApplyRow();
+        ApplyRow();
+        var bar=new ProgressBar{Value=progress,Maximum=100,Height=6,Margin=new Thickness(0,10,0,0),Foreground=insightsTeal,Background=insightsTrack,BorderThickness=new Thickness(0)};
+        AutomationProperties.SetName(bar,"Fortschritt zum nächsten Stimmprofil-Update");
+        return StudioCard(Ui.Stack(row,bar),new Thickness(18,14,18,14));
+    }
+
+    private static Border InsightSecretCard(string label,string value)
+    {
+        var shown=string.IsNullOrWhiteSpace(value)?"Noch keine Daten":value;
+        var text=StudioText(shown,16,insightsInk,FontWeights.SemiBold);
+        text.Margin=new Thickness(0,7,0,0);
+        var icon=new ShapePath
+        {
+            Data=Geometry.Parse(EyeGeometry),
+            Width=16,
+            Height=16,
+            Stretch=Stretch.Uniform,
+            Stroke=insightsLabelInk,
+            StrokeThickness=1.3,
+            Fill=Brushes.Transparent,
+            HorizontalAlignment=HorizontalAlignment.Center,
+            VerticalAlignment=VerticalAlignment.Center
+        };
+        var toggle=new Button
+        {
+            Content=icon,
+            Width=28,
+            Height=28,
+            MinWidth=28,
+            MinHeight=28,
+            Padding=new Thickness(0),
+            Margin=new Thickness(0),
+            Background=Brushes.Transparent,
+            BorderThickness=new Thickness(0),
+            HorizontalAlignment=HorizontalAlignment.Right,
+            VerticalAlignment=VerticalAlignment.Top,
+            Cursor=Cursors.Hand,
+            ToolTip="Wert anzeigen oder verbergen"
+        };
+        var hidden=false;
+        void Apply()
+        {
+            if(hidden)text.Effect=new BlurEffect{Radius=7};
+            else text.ClearValue(UIElement.EffectProperty);
+            text.Opacity=hidden?0.55:1;
+            icon.Data=Geometry.Parse(hidden?EyeOffGeometry:EyeGeometry);
+            AutomationProperties.SetName(toggle,label+": "+(hidden?"Wert anzeigen":"Wert verbergen"));
+            AutomationProperties.SetHelpText(toggle,hidden?"Der Wert ist verborgen.":"Der Wert ist sichtbar.");
+        }
+        toggle.Click+=(_,_)=>{hidden=!hidden;Apply();};
+        Apply();
+        var caption=StudioLabel(label);
+        caption.VerticalAlignment=VerticalAlignment.Center;
+        var head=new Grid();
+        head.ColumnDefinitions.Add(new ColumnDefinition());
+        head.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        head.Children.Add(caption);
+        Grid.SetColumn(toggle,1);
+        head.Children.Add(toggle);
+        var card=StudioCard(Ui.Stack(head,text),new Thickness(16,12,16,14));
+        card.Margin=new Thickness(0,0,0,10);
+        return card;
+    }
+
+    private static Border InsightActiveTimeCard(InsightsProfileData profile)
+    {
+        var logo=Ui.Logo(42);
+        logo.HorizontalAlignment=HorizontalAlignment.Left;
+        var title=StudioText(string.IsNullOrWhiteSpace(profile.ActiveTimeLabel)||profile.ActiveTimeLabel=="–"?"Noch keine Aktivität":profile.ActiveTimeLabel,24,insightsInk,FontWeights.SemiBold,30);
+        title.Margin=new Thickness(0,12,0,2);
+        var appPill=new Border
+        {
+            CornerRadius=new CornerRadius(999),
+            Padding=new Thickness(9,3,9,3),
+            Background=FrozenTealAlpha(0x1F),
+            BorderBrush=FrozenTealAlpha(0x55),
+            BorderThickness=new Thickness(1),
+            HorizontalAlignment=HorizontalAlignment.Left,
+            Margin=new Thickness(0,8,0,10),
+            Child=StudioText(profile.ActiveApp,10.5,insightsTeal,FontWeights.SemiBold)
+        };
+        if(string.IsNullOrWhiteSpace(profile.ActiveApp)||profile.ActiveApp=="–")appPill.Visibility=Visibility.Collapsed;
+        var description=StudioText(string.IsNullOrWhiteSpace(profile.ActiveTimeDescription)?"Sobald du diktierst, erscheint hier deine aktivste Zeit und App.":profile.ActiveTimeDescription,12,insightsLabelInk,null,18);
+        return StudioCard(Ui.Stack(logo,title,StudioLabel("DEINE AKTIVSTE ZEIT & APP"),appPill,description),new Thickness(22,20,22,20),insightsSurfaceAlt);
+    }
+
+    private static FrameworkElement InsightVoiceIllustration()
+    {
+        var canvas=new Canvas{Width=190,Height=130};
+        var center=new Point(95,66);
+        foreach(var (radius,alpha) in new[]{(26,0x5A),(42,0x40),(58,0x28)})
+        {
+            var ring=new ShapeEllipse{Width=radius*2,Height=radius*2,Stroke=FrozenTealAlpha((byte)alpha),StrokeThickness=1};
+            Canvas.SetLeft(ring,center.X-radius);
+            Canvas.SetTop(ring,center.Y-radius);
+            canvas.Children.Add(ring);
+        }
+        var heights=new[]{10,20,34,48,58,48,34,20,10};
+        for(var index=0;index<heights.Length;index++)
+        {
+            var bar=new Border
+            {
+                Width=4,
+                Height=heights[index],
+                CornerRadius=new CornerRadius(2),
+                Background=index==heights.Length/2?insightsTeal:FrozenTealAlpha(0xB0)
+            };
+            Canvas.SetLeft(bar,center.X-2+(index-(heights.Length-1)/2d)*9);
+            Canvas.SetTop(bar,center.Y-heights[index]/2d);
+            canvas.Children.Add(bar);
+        }
+        for(var index=0;index<6;index++)
+        {
+            var angle=index*60*Math.PI/180;
+            var dot=new ShapeEllipse{Width=4,Height=4,Fill=FrozenTealAlpha(0xCC)};
+            Canvas.SetLeft(dot,center.X+58*Math.Cos(angle)-2);
+            Canvas.SetTop(dot,center.Y+58*Math.Sin(angle)-2);
+            canvas.Children.Add(dot);
+        }
+        canvas.Children.Add(new ShapePath
+        {
+            Data=Geometry.Parse("M20,118 C50,100 140,100 170,118"),
+            Stroke=FrozenTealAlpha(0x66),
+            StrokeThickness=1.4,
+            StrokeStartLineCap=PenLineCap.Round,
+            StrokeEndLineCap=PenLineCap.Round
+        });
+        return new Border
+        {
+            Width=210,
+            Height=150,
+            CornerRadius=new CornerRadius(20),
+            Background=CreateIllustrationBackground(),
+            BorderBrush=FrozenTealAlpha(0x33),
+            BorderThickness=new Thickness(1),
+            HorizontalAlignment=HorizontalAlignment.Right,
+            VerticalAlignment=VerticalAlignment.Top,
+            Margin=new Thickness(18,0,0,0),
+            Child=canvas
+        };
+    }
+
+    private static ComboBox StudioChoice<T>(IEnumerable<T> values,T selected,double width)
+    {
+        var combo=Ui.Choice(values,selected,static _=>{});
+        combo.Width=width;
+        combo.Height=30;
+        combo.FontSize=11.5;
+        combo.Background=insightsSurfaceAlt;
+        combo.Foreground=insightsInk;
+        combo.BorderBrush=insightsBorder;
+        combo.VerticalAlignment=VerticalAlignment.Center;
+        return combo;
     }
 
     /// <summary>A quiet page footer: readiness on the left, the active engine on the right.</summary>
     private UIElement InsightFooter()
     {
         var dot=new Border{Width=8,Height=8,CornerRadius=new CornerRadius(4),Margin=new Thickness(0,0,7,0),VerticalAlignment=VerticalAlignment.Center};
-        dot.SetResourceReference(Border.BackgroundProperty,c.Readiness.Stage switch
+        dot.Background=c.Readiness.Stage switch
         {
-            ReadinessStage.Ready=>"Success",
-            ReadinessStage.NeedsModel=>"Warning",
-            ReadinessStage.Error=>"Danger",
-            _=>"Accent"
-        });
-        var presence=new TextBlock{FontSize=11,TextWrapping=TextWrapping.Wrap,VerticalAlignment=VerticalAlignment.Center};
-        presence.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+            ReadinessStage.Ready=>FrozenBrush(0x30,0xD1,0x58),
+            ReadinessStage.NeedsModel=>FrozenBrush(0xFF,0x9F,0x0A),
+            ReadinessStage.Error=>FrozenBrush(0xFF,0x62,0x59),
+            _=>insightsTeal
+        };
+        var presence=StudioText("",11,insightsLabelInk);
+        presence.VerticalAlignment=VerticalAlignment.Center;
         presence.SetBinding(TextBlock.TextProperty,new Binding(nameof(AppController.PresenceLabel)){Source=c});
         var left=new Grid();
         left.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
@@ -894,8 +1389,9 @@ public sealed partial class MainWindow
         left.Children.Add(dot);
         Grid.SetColumn(presence,1);
         left.Children.Add(presence);
-        var engine=new TextBlock{FontSize=11,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
-        engine.SetResourceReference(TextBlock.ForegroundProperty,"TextTertiary");
+        var engine=StudioText("",11,insightsNoteInk);
+        engine.HorizontalAlignment=HorizontalAlignment.Right;
+        engine.VerticalAlignment=VerticalAlignment.Center;
         engine.SetBinding(TextBlock.TextProperty,new Binding(nameof(AppController.SpeechEngineName)){Source=c});
         var row=new Grid{Margin=new Thickness(2,14,2,4)};
         row.ColumnDefinitions.Add(new ColumnDefinition());
@@ -924,7 +1420,7 @@ public sealed partial class MainWindow
         >= 1_000_000=>$"{value/1_000_000d:N1}M",
         >= 10_000=>$"{value/1000d:N0}k",
         >= 1_000=>$"{value/1000d:N1}k",
-        _=>value.ToString("N0",CultureInfo.CurrentCulture)
+        _=>value.ToString("N0",InsightsCulture)
     };
 
     private static double ValidSeconds(double value)=>double.IsFinite(value)&&value>0&&value<TimeSpan.MaxValue.TotalSeconds?value:0;
