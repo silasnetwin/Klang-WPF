@@ -25,7 +25,7 @@ public sealed class ShareCarouselWindow : Window
     private const double CardWidth = 480;
     private const double CardHeight = 300;
     private const double CardRadius = 16;
-    private const int CardCount = 6;
+    private const int CardSlots = 6;
     private const int ExportScale = 2;
 
     private static readonly CultureInfo German = CultureInfo.GetCultureInfo("de-DE");
@@ -74,8 +74,8 @@ public sealed class ShareCarouselWindow : Window
         ("Arbeitsnachrichten", "Work messages")
     ];
 
-    private readonly Border[] cards = new Border[CardCount];
-    private readonly Border[] dots = new Border[CardCount];
+    private readonly Border[] cards = new Border[CardSlots];
+    private readonly Border[] dots = new Border[CardSlots];
     private readonly TextBlock copyLabel;
     private readonly Border copyPill;
     private readonly DispatcherTimer copiedTimer;
@@ -100,7 +100,7 @@ public sealed class ShareCarouselWindow : Window
 
         // The card stage keeps every card in the same cell; only one is visible.
         var stage = new Grid { Width = CardWidth, Height = CardHeight, HorizontalAlignment = HorizontalAlignment.Center };
-        for (var cardIndex = 0; cardIndex < CardCount; cardIndex++)
+        for (var cardIndex = 0; cardIndex < CardSlots; cardIndex++)
         {
             cards[cardIndex] = BuildCard(cardIndex, data);
             cards[cardIndex].Visibility = Visibility.Collapsed;
@@ -112,7 +112,7 @@ public sealed class ShareCarouselWindow : Window
         titleRow.Children.Add(title);
 
         var dotsRow = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
-        for (var dotIndex = 0; dotIndex < CardCount; dotIndex++)
+        for (var dotIndex = 0; dotIndex < CardSlots; dotIndex++)
         {
             dots[dotIndex] = new Border
             {
@@ -249,8 +249,8 @@ public sealed class ShareCarouselWindow : Window
 
     private void ShowCard(int next)
     {
-        index = ((next % CardCount) + CardCount) % CardCount;
-        for (var cardIndex = 0; cardIndex < CardCount; cardIndex++)
+        index = ((next % CardSlots) + CardSlots) % CardSlots;
+        for (var cardIndex = 0; cardIndex < CardSlots; cardIndex++)
         {
             cards[cardIndex].Visibility = cardIndex == index ? Visibility.Visible : Visibility.Collapsed;
             dots[cardIndex].Width = cardIndex == index ? 16 : 6;
@@ -357,6 +357,34 @@ public sealed class ShareCarouselWindow : Window
         bitmap.Render(flattened);
         bitmap.Freeze();
         return bitmap;
+    }
+
+    // ------------------------------------------------------------ test hooks
+
+    /// <summary>Number of highlight cards the carousel pages through.</summary>
+    internal int CardCount => cards.Length;
+
+    /// <summary>
+    /// Lays out one card at its fixed size and renders it at export scale, without
+    /// showing the window. The card visibility is restored afterwards, so the
+    /// carousel keeps its normal state.
+    /// </summary>
+    internal BitmapSource RenderCardForTest(int cardIndex)
+    {
+        var card = cards[cardIndex];
+        var visibility = card.Visibility;
+        card.Visibility = Visibility.Visible;
+        try
+        {
+            card.Measure(new Size(CardWidth, CardHeight));
+            card.Arrange(new Rect(0, 0, CardWidth, CardHeight));
+            card.UpdateLayout();
+            return RenderCard(cardIndex, ExportScale);
+        }
+        finally
+        {
+            card.Visibility = visibility;
+        }
     }
 
     private static byte[] EncodePng(BitmapSource bitmap)
