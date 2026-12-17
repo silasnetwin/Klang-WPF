@@ -13,7 +13,7 @@ using Size = System.Windows.Size;
 
 namespace Klang.Tests;
 
-/// <summary>Covers the unified horizontal pill layout and the seasonal anchor invariant.</summary>
+/// <summary>Covers the zoned pill layout (wide top/bottom, upright sides) and the seasonal anchor invariant.</summary>
 public sealed class OverlayLayoutTests
 {
     private static readonly Rect Screen = new(0, 0, 1920, 1040);
@@ -25,30 +25,52 @@ public sealed class OverlayLayoutTests
     [Theory]
     [InlineData(OverlaySnapPosition.BottomCenter)]
     [InlineData(OverlaySnapPosition.TopCenter)]
-    [InlineData(OverlaySnapPosition.LeftCenter)]
-    [InlineData(OverlaySnapPosition.RightCenter)]
-    public void AllZonesUseTheHorizontalPill(OverlaySnapPosition position)
+    public void HorizontalZonesUseTheWidePill(OverlaySnapPosition position)
     {
         Assert.False(OverlaySnapGeometry.IsVertical(position));
         Assert.Equal(new Size(OverlaySnapGeometry.HorizontalWindowWidth, OverlaySnapGeometry.HorizontalWindowHeight), OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: false));
-        Assert.Equal(new Size(OverlaySnapGeometry.HorizontalLiveWindowWidth, OverlaySnapGeometry.HorizontalWindowHeight), OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: true));
+        Assert.Equal(new Size(OverlaySnapGeometry.HorizontalLiveWindowWidth, OverlaySnapGeometry.HorizontalLiveWindowHeight), OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: true));
+    }
+
+    [Theory]
+    [InlineData(OverlaySnapPosition.LeftCenter)]
+    [InlineData(OverlaySnapPosition.RightCenter)]
+    public void SideZonesUseTheUprightCapsule(OverlaySnapPosition position)
+    {
+        Assert.True(OverlaySnapGeometry.IsVertical(position));
+        Assert.Equal(new Size(OverlaySnapGeometry.VerticalWindowWidth, OverlaySnapGeometry.VerticalWindowHeight), OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: false));
+        Assert.Equal(new Size(OverlaySnapGeometry.VerticalWindowWidth, OverlaySnapGeometry.VerticalLiveWindowHeight), OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: true));
     }
 
     [Fact]
-    public void LiveTextOnlyWidensTheWindow()
+    public void LiveTextWidensAndGrowsTheWindow()
     {
         var compact = OverlaySnapGeometry.WindowSizeFor(OverlaySnapPosition.BottomCenter, livePanelVisible: false);
         var live = OverlaySnapGeometry.WindowSizeFor(OverlaySnapPosition.BottomCenter, livePanelVisible: true);
 
         Assert.True(live.Width > compact.Width);
-        Assert.Equal(compact.Height, live.Height);
+        Assert.True(live.Height > compact.Height);
+    }
+
+    [Fact]
+    public void LiveTextMovesTheBottomWindowUpInsteadOfClippingThePillTop()
+    {
+        var compact = OverlaySnapGeometry.TargetOrigin(OverlaySnapPosition.BottomCenter, Screen, OverlaySnapGeometry.WindowSizeFor(OverlaySnapPosition.BottomCenter, false), seasonalIcon: false);
+        var live = OverlaySnapGeometry.TargetOrigin(OverlaySnapPosition.BottomCenter, Screen, OverlaySnapGeometry.WindowSizeFor(OverlaySnapPosition.BottomCenter, true), seasonalIcon: false);
+
+        Assert.True(live.Y < compact.Y);
+        Assert.Equal(compact.X - (OverlaySnapGeometry.HorizontalLiveWindowWidth - OverlaySnapGeometry.HorizontalWindowWidth) / 2, live.X);
+        // Both windows keep their bottom edge on the same taskbar-relative line.
+        Assert.Equal(compact.Y + compactHeight(), live.Y + liveHeight());
+        double compactHeight() => OverlaySnapGeometry.WindowSizeFor(OverlaySnapPosition.BottomCenter, false).Height;
+        double liveHeight() => OverlaySnapGeometry.WindowSizeFor(OverlaySnapPosition.BottomCenter, true).Height;
     }
 
     [Theory]
     [InlineData(OverlaySnapPosition.BottomCenter, 856.0, 940.0)]
     [InlineData(OverlaySnapPosition.TopCenter, 856.0, 16.0)]
-    [InlineData(OverlaySnapPosition.LeftCenter, 16.0, 478.0)]
-    [InlineData(OverlaySnapPosition.RightCenter, 1696.0, 478.0)]
+    [InlineData(OverlaySnapPosition.LeftCenter, 16.0, 450.0)]
+    [InlineData(OverlaySnapPosition.RightCenter, 1712.0, 450.0)]
     public void TargetOriginPlacesEachZoneAgainstItsEdge(OverlaySnapPosition position, double x, double y)
         => Assert.Equal(new Point(x, y), OverlaySnapGeometry.TargetOrigin(position, Screen, OverlaySnapGeometry.WindowSizeFor(position, false), seasonalIcon: false));
 
@@ -121,6 +143,48 @@ public sealed class OverlayLayoutTests
         overlay.ClearLivePartial();
         Assert.Equal("", overlay.LivePartialText);
         Assert.Equal(anchor, overlay.SeasonalAnchorRight);
+    });
+
+    [Fact]
+    public void LiveTextKeepsTwoWrappedLinesVisibleAndScrolls() => RunWithController(controller =>
+    {
+        controller.Settings.OverlaySnapPosition = OverlaySnapPosition.BottomCenter;
+        var overlay = new RecordingOverlay(controller);
+        Assert.False(overlay.IsVerticalLayout);
+        Assert.Equal(OverlaySnapGeometry.HorizontalWindowHeight, overlay.Height);
+
+        overlay.ShowLivePartial("Ein längerer Text, der umbrechen soll und dessen ältere Wörter nach oben wegscrollen.");
+
+        Assert.True(overlay.IsLivePreviewVisible);
+        // The window grows instead of clipping the rounded top of the pill.
+        Assert.Equal(OverlaySnapGeometry.HorizontalLiveWindowHeight, overlay.Height);
+        // Two 18 px lines plus the 10/6 vertical padding.
+        Assert.Equal(36 + 10 + 6, overlay.LiveTextViewportHeight);
+        Assert.Equal(new System.Windows.Thickness(14, 10, 14, 6), overlay.LiveTextPadding);
+        Assert.Equal(System.Windows.Controls.ScrollBarVisibility.Hidden, overlay.LiveTextScrollbar);
+    });
+
+    [Fact]
+    public void SideZonesBuildOneUprightCapsuleForRecordingAndLiveText() => RunWithController(controller =>
+    {
+        controller.Settings.OverlaySnapPosition = OverlaySnapPosition.RightCenter;
+        var overlay = new RecordingOverlay(controller);
+        Assert.True(overlay.IsVerticalLayout);
+        Assert.Equal(OverlaySnapGeometry.VerticalWindowWidth, overlay.Width);
+        Assert.Equal(OverlaySnapGeometry.VerticalWindowHeight, overlay.Height);
+
+        overlay.ShowLivePartial("Hallo Welt");
+
+        Assert.True(overlay.IsLivePreviewVisible);
+        Assert.Equal(OverlaySnapGeometry.VerticalLiveWindowHeight, overlay.Height);
+        Assert.Equal(36, overlay.LiveTextViewportHeight);
+
+        // Moving the dock to the other side keeps the same upright unit.
+        controller.Settings.OverlaySnapPosition = OverlaySnapPosition.LeftCenter;
+        overlay.ResetPosition();
+        Assert.True(overlay.IsVerticalLayout);
+        Assert.Equal(OverlaySnapGeometry.VerticalWindowWidth, overlay.Width);
+        Assert.Equal(OverlaySnapGeometry.VerticalLiveWindowHeight, overlay.Height);
     });
 
     private static void RunWithController(Action<AppController> action) => RunOnStaThread(() =>
