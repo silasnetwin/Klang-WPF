@@ -414,7 +414,7 @@ public sealed class RecordingOverlay : ThemedWindow
         var wasVisible=IsVisible;
         EnsureVisible();
         if(wasVisible) return;
-        if(!SystemParameters.ClientAreaAnimation){pill.Opacity=1;return;}
+        if(!SystemParameters.ClientAreaAnimation){pill.Opacity=1;slide.Y=0;return;}
         pill.Opacity=0;slide.Y=6;
         pill.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(150)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
         slide.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(6,0,TimeSpan.FromMilliseconds(150)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
@@ -661,25 +661,40 @@ public sealed class RecordingOverlay : ThemedWindow
     private void ApplySnapLayout()
     {
         var vertical=IsVerticalLayout;
-        if(vertical)
+        SeatPillInWindow();
+        waveform.Width=vertical?44:51;
+        waveform.Height=22;
+        ConfigureRecordingRow(vertical);
+        ConfigureStatusRow(vertical);
+    }
+    /// <summary>
+    /// Anchors the pill inside its transparent window: the bottom zone keeps its pill on
+    /// the bottom edge, the top zone on the top edge, and the side zones centre the upright
+    /// capsule. A four pixel inset leaves room for the border and the shadow.
+    /// </summary>
+    private void SeatPillInWindow()
+    {
+        if(IsVerticalLayout)
         {
             pillHost.VerticalAlignment=VerticalAlignment.Center;
             pillHost.Margin=new Thickness(0);
             pillHost.Height=double.NaN;
             pill.VerticalAlignment=VerticalAlignment.Center;
-            waveform.Width=44;
+            return;
+        }
+        pillHost.Height=ActiveHeight;
+        if(controller.Settings.OverlaySnapPosition==OverlaySnapPosition.TopCenter)
+        {
+            pillHost.VerticalAlignment=VerticalAlignment.Top;
+            pillHost.Margin=new Thickness(0,4,0,0);
+            pill.VerticalAlignment=VerticalAlignment.Top;
         }
         else
         {
             pillHost.VerticalAlignment=VerticalAlignment.Bottom;
-            pillHost.Margin=new Thickness(0,0,0,10);
-            pillHost.Height=ActiveHeight;
-            pill.VerticalAlignment=VerticalAlignment.Center;
-            waveform.Width=51;
+            pillHost.Margin=new Thickness(0,0,0,4);
+            pill.VerticalAlignment=VerticalAlignment.Bottom;
         }
-        waveform.Height=22;
-        ConfigureRecordingRow(vertical);
-        ConfigureStatusRow(vertical);
     }
     private void ConfigureRecordingRow(bool vertical)
     {
@@ -985,7 +1000,7 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         var vertical=IsVerticalLayout;
         pill.MaxWidth=vertical?VerticalPillWidth:LivePillMaxWidth;
-        pill.VerticalAlignment=vertical?VerticalAlignment.Center:VerticalAlignment.Bottom;
+        SeatPillInWindow();
         pill.Background=new SolidColorBrush(Surface);
         pill.BorderBrush=new SolidColorBrush(Slate);
         pill.BorderThickness=new Thickness(1);
@@ -1032,7 +1047,7 @@ public sealed class RecordingOverlay : ThemedWindow
         liveText.Width=double.NaN;
         liveText.MaxWidth=LiveTextMaxWidth;
         pill.MaxWidth=double.PositiveInfinity;
-        pill.VerticalAlignment=VerticalAlignment.Center;
+        SeatPillInWindow();
         pill.Background=new SolidColorBrush(Color.FromArgb(0xF2,Surface.R,Surface.G,Surface.B));
         pill.BorderBrush=new SolidColorBrush(Slate);
         pill.BorderThickness=new Thickness(1);
@@ -1041,12 +1056,42 @@ public sealed class RecordingOverlay : ThemedWindow
         if(restoreChrome)SetExpanded(expanded);
     }
     /// <summary>
+    /// Window size for the current pill: the zone minimum plus at least 24 px
+    /// horizontally and 28 px vertically for the shadow and the seasonal icon. The
+    /// measured pill is used when it is larger than the minimum, so a two-line live card
+    /// can never outgrow its window.
+    /// </summary>
+    private Size ContentDrivenWindowSize(bool live)
+    {
+        var minimum=OverlaySnapGeometry.WindowSizeFor(controller.Settings.OverlaySnapPosition,live);
+        double pillWidth,pillHeight;
+        if(live)
+        {
+            pill.UpdateLayout();
+            pillWidth=pill.ActualWidth>0?pill.ActualWidth
+                :pill.Width is double width&&!double.IsNaN(width)?width
+                :LivePillMaxWidth;
+            pillHeight=pill.ActualHeight>0?pill.ActualHeight
+                :pill.Height is double height&&!double.IsNaN(height)?height
+                :LivePillHeight;
+        }
+        else
+        {
+            // The live chrome is still on the pill while it fades out, so measure the
+            // shape the compact pill will have instead of the outgoing live card.
+            var vertical=IsVerticalLayout;
+            pillWidth=expanded?(vertical?VerticalPillWidth:ActiveWidth):IdleWidth;
+            pillHeight=expanded?(vertical?VerticalPillHeight:ActiveHeight):IdleHeight;
+        }
+        return new Size(Math.Max(minimum.Width,pillWidth+24),Math.Max(minimum.Height,pillHeight+28));
+    }
+    /// <summary>
     /// Sizes the transparent window for the active zone and content. A taller live window
     /// keeps its bottom edge anchored, which moves BottomCenter's top edge upwards.
     /// </summary>
     private void ApplyWindowSize(bool live,bool animate)
     {
-        var target=OverlaySnapGeometry.WindowSizeFor(controller.Settings.OverlaySnapPosition,live);
+        var target=ContentDrivenWindowSize(live);
         if(!animate||!IsVisible||!SystemParameters.ClientAreaAnimation)
         {
             BeginAnimation(FrameworkElement.WidthProperty,null);

@@ -7,6 +7,7 @@ using Klang.Storage;
 using Klang.Transcription;
 using Klang.WindowsIntegration;
 using Xunit;
+using System.Windows;
 using Point = System.Windows.Point;
 using Rect = System.Windows.Rect;
 using Size = System.Windows.Size;
@@ -187,6 +188,51 @@ public sealed class OverlayLayoutTests
         Assert.Equal(OverlaySnapGeometry.VerticalLiveWindowHeight, overlay.Height);
     });
 
+    [Theory]
+    [InlineData(OverlaySnapPosition.BottomCenter)]
+    [InlineData(OverlaySnapPosition.TopCenter)]
+    [InlineData(OverlaySnapPosition.LeftCenter)]
+    [InlineData(OverlaySnapPosition.RightCenter)]
+    public void LiveTextWindowKeepsTheWholePillInside(OverlaySnapPosition position) => RunWithController(controller =>
+    {
+        controller.Settings.OverlaySnapPosition = position;
+        controller.Machine.Move(OperationState.Recording);
+        var overlay = new RecordingOverlay(controller);
+        controller.AttachOverlay(overlay);
+        try
+        {
+            overlay.SetState(OperationState.Recording);
+            overlay.ShowLivePartial("Ein längerer Live-Text, der über mehrere Wörter läuft und in zwei Zeilen umbrechen soll, damit die neuesten Wörter mit dem Cursor sichtbar bleiben.");
+            // Lay the window out without showing it: the test must stay independent of
+            // other WPF tests in the same process and of the desktop.
+            overlay.Measure(new System.Windows.Size(overlay.Width, overlay.Height));
+            overlay.Arrange(new Rect(0, 0, overlay.Width, overlay.Height));
+            overlay.UpdateLayout();
+
+            var root = Assert.IsType<System.Windows.Controls.Grid>(overlay.Content);
+            var pillHost = Assert.IsType<System.Windows.Controls.Grid>(root.Children[0]);
+            var pill = Assert.IsType<System.Windows.Controls.Border>(pillHost.Children[0]);
+
+            // The pill's layout slot is independent of its slide-in render transform.
+            var slot = System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(pill);
+            var hostOrigin = pillHost.TransformToAncestor(overlay).Transform(new Point(0, 0));
+            var pillTop = hostOrigin.Y + slot.Y;
+            var pillBottom = pillTop + slot.Height;
+            Assert.True(overlay.ActualHeight >= slot.Height + 20, $"window={overlay.ActualHeight:0.#}, pill={slot.Height:0.#}");
+            Assert.True(pillTop >= 0, $"pill top {pillTop:0.#} is above the window");
+            Assert.True(pillBottom <= overlay.ActualHeight + 0.5, $"pill bottom {pillBottom:0.#} is below the window {overlay.ActualHeight:0.#}");
+
+            var liveViewport = Descendants(pill).OfType<System.Windows.Controls.ScrollViewer>().Single(view => view.Content is System.Windows.Controls.TextBlock);
+            var liveOrigin = liveViewport.TransformToAncestor(pill).Transform(new Point(0, 0));
+            Assert.True(liveOrigin.Y >= 0);
+            Assert.True(liveOrigin.Y + liveViewport.ActualHeight <= pill.ActualHeight + 0.5);
+        }
+        finally
+        {
+            overlay.Close();
+        }
+    });
+
     private static void RunWithController(Action<AppController> action) => RunOnStaThread(() =>
     {
         var root = Path.Combine(Path.GetTempPath(), "Klang-overlay-layout-" + Guid.NewGuid());
@@ -209,9 +255,22 @@ public sealed class OverlayLayoutTests
         }
     });
 
-    private static void RunOnStaThread(Action action)
+    private static IEnumerable<DependencyObject> Descendants(DependencyObject root)
     {
-        Exception? failure = null;
+        var stack = new Stack<DependencyObject>();
+        stack.Push(root);
+        while (stack.Count > 0)
+        {
+            var current = stack.Pop();
+            yield return current;
+            var count = System.Windows.Media.VisualTreeHelper.GetChildrenCount(current);
+            for (var index = count - 1; index >= 0; index--)
+                stack.Push(System.Windows.Media.VisualTreeHelper.GetChild(current, index));
+        }
+    }
+
+    private static void RunOnStaThread(Action action)
+    {        Exception? failure = null;
         var thread = new Thread(() =>
         {
             try { action(); }
