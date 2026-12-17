@@ -62,13 +62,13 @@ public sealed record Palette(
 
     /// <summary>The dark theme. Apple-style graphite studio surfaces with a single blue accent.</summary>
     public static Palette Dark { get; } = new(
-        AppBackground: "#1C1C1E",
-        WindowBackground: "#1C1C1E",
-        Surface: "#2C2C2E",
-        SurfaceElevated: "#313134",
-        BackgroundElevated: "#313134",
-        Card: "#232327",
-        Sidebar: "#161618",
+        AppBackground: "#15161C",
+        WindowBackground: "#15161C",
+        Surface: "#1E2029",
+        SurfaceElevated: "#282B37",
+        BackgroundElevated: "#282B37",
+        Card: "#1E2029",
+        Sidebar: "#15161C",
         SurfaceHover: "#1AFFFFFF",
         Hover: "#1AFFFFFF",
         SurfacePressed: "#26FFFFFF",
@@ -76,21 +76,21 @@ public sealed record Palette(
         Border: "#303036",
         Line: "#22FFFFFF",
         BorderStrong: "#48484A",
-        TextPrimary: "#F5F5F7",
-        Ink: "#F5F5F7",
-        TextSecondary: "#A1A1A6",
-        Muted: "#98989D",
-        TextTertiary: "#96969B",
+        TextPrimary: "#F4F6FB",
+        Ink: "#F4F6FB",
+        TextSecondary: "#B5BBD0",
+        Muted: "#9BA2B6",
+        TextTertiary: "#9BA2B6",
         // The accent stays at Apple's #0A84FF; ink on it is dark because white would only
         // reach 3.65:1. Filled buttons use the deeper Action blue so their white labels
         // keep at least 4.5:1.
-        Accent: "#0A84FF",
-        AccentHover: "#3D9BFF",
-        AccentPressed: "#0060D0",
-        AccentInk: "#0B0B0D",
-        AccentSoft: "#240A84FF",
-        Action: "#0A70E0",
-        ActionHover: "#0864D2",
+        Accent: "#35E0E6",
+        AccentHover: "#52E8EC",
+        AccentPressed: "#2F7CF6",
+        AccentInk: "#10151B",
+        AccentSoft: "#2635E0E6",
+        Action: "#2F7CF6",
+        ActionHover: "#235FD0",
         ActionInk: "#FFFFFF",
         Success: "#30D158",
         // Danger is the text-safe red on cards; Error keeps Apple's vivid system red for
@@ -100,7 +100,7 @@ public sealed record Palette(
         Warning: "#FF9F0A",
         OverlaySurface: "#2C2C2E",
         OverlayInk: "#F5F5F7",
-        OverlayAccent: "#0A84FF",
+        OverlayAccent: "#35E0E6",
         OverlayError: "#FF453A");
 
     /// <summary>
@@ -129,13 +129,13 @@ public sealed record Palette(
         TextTertiary: "#707075",
         // Same rule as the dark theme: the accent is Apple's #007AFF, while ink placed on
         // it is dark (white would be 4.02:1) and filled buttons use the deeper Action blue.
-        Accent: "#007AFF",
-        AccentHover: "#3395FF",
-        AccentPressed: "#0062CC",
-        AccentInk: "#000000",
-        AccentSoft: "#1F007AFF",
-        Action: "#0070E8",
-        ActionHover: "#0062CC",
+        Accent: "#087E91",
+        AccentHover: "#086B9A",
+        AccentPressed: "#2F7CF6",
+        AccentInk: "#FFFFFF",
+        AccentSoft: "#1A35E0E6",
+        Action: "#2F7CF6",
+        ActionHover: "#235FD0",
         ActionInk: "#FFFFFF",
         Success: "#248A3D",
         Danger: "#D70015",
@@ -143,7 +143,7 @@ public sealed record Palette(
         Warning: "#FF9500",
         OverlaySurface: "#FFFFFF",
         OverlayInk: "#1D1D1F",
-        OverlayAccent: "#007AFF",
+        OverlayAccent: "#087E91",
         OverlayError: "#FF3B30");
 
     /// <summary>Every key with its value, so the application resources can be filled in one pass.</summary>

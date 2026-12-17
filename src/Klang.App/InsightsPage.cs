@@ -38,21 +38,36 @@ public sealed partial class MainWindow
 
     // The studio palette: graphite surfaces, a single teal accent and light ink that keeps
     // its contrast on the dark cards in both application themes.
-    private static readonly SolidColorBrush insightsPage=FrozenBrush(0x1C,0x1C,0x1E);
-    private static readonly SolidColorBrush insightsSurface=FrozenBrush(0x24,0x24,0x26);
-    private static readonly SolidColorBrush insightsSurfaceAlt=FrozenBrush(0x28,0x28,0x2B);
-    private static readonly SolidColorBrush insightsBorder=FrozenBrush(0x33,0x33,0x38);
-    private static readonly SolidColorBrush insightsBorderStrong=FrozenBrush(0x48,0x48,0x4A);
-    private static readonly SolidColorBrush insightsInk=FrozenBrush(0xF5,0xF5,0xF7);
-    private static readonly SolidColorBrush insightsLabelInk=FrozenBrush(0xA1,0xA1,0xA6);
-    private static readonly SolidColorBrush insightsNoteInk=FrozenBrush(0x8E,0x8E,0x93);
-    private static readonly SolidColorBrush insightsDarkInk=FrozenBrush(0x0B,0x0B,0x0D);
-    private static readonly SolidColorBrush insightsTeal=FrozenBrush(0x2D,0xD4,0xBF);
-    private static readonly SolidColorBrush insightsTealDeep=FrozenBrush(0x0D,0x94,0x88);
-    private static readonly SolidColorBrush insightsTrack=FrozenBrush(0x2E,0x2E,0x33);
-    private static readonly SolidColorBrush insightsHeatEmpty=FrozenBrush(0x2E,0x2E,0x33);
-    private static readonly SolidColorBrush[] insightsHeatLevels=[FrozenTealAlpha(0x33),FrozenTealAlpha(0x59),FrozenTealAlpha(0x80),FrozenTealAlpha(0xA6),FrozenTealAlpha(0xCC)];
-    private static readonly LinearGradientBrush insightsTealGradient=CreateTealGradient();
+    private static SolidColorBrush insightsPage=FrozenBrush(0x15,0x16,0x1C);
+    private static SolidColorBrush insightsSurface=FrozenBrush(0x1E,0x20,0x29);
+    private static SolidColorBrush insightsSurfaceAlt=FrozenBrush(0x28,0x2B,0x37);
+    private static SolidColorBrush insightsBorder=FrozenBrush(0x40,0x44,0x55);
+    private static SolidColorBrush insightsBorderStrong=FrozenBrush(0x58,0x5F,0x73);
+    private static SolidColorBrush insightsInk=FrozenBrush(0xF4,0xF6,0xFB);
+    private static SolidColorBrush insightsLabelInk=FrozenBrush(0xB5,0xBB,0xD0);
+    private static SolidColorBrush insightsNoteInk=FrozenBrush(0x9B,0xA2,0xB6);
+    private static SolidColorBrush insightsDarkInk=FrozenBrush(0x10,0x15,0x1B);
+    private static SolidColorBrush insightsTeal=FrozenBrush(0x35,0xE0,0xE6);
+    private static SolidColorBrush insightsTealDeep=FrozenBrush(0x2F,0x7C,0xF6);
+    private static Color insightsAccentColor=Color.FromRgb(0x35,0xE0,0xE6);
+    private static SolidColorBrush insightsTrack=FrozenBrush(0x28,0x2B,0x37);
+    private static SolidColorBrush insightsHeatEmpty=FrozenBrush(0x28,0x2B,0x37);
+    private static SolidColorBrush[] insightsHeatLevels=[FrozenTealAlpha(0x33),FrozenTealAlpha(0x59),FrozenTealAlpha(0x80),FrozenTealAlpha(0xA6),FrozenTealAlpha(0xCC)];
+    private static LinearGradientBrush insightsTealGradient=CreateTealGradient();
+
+    internal static void ApplyInsightsPalette(Palette palette)
+    {
+        static void Set(SolidColorBrush brush,string value)=>brush.Color=(Color)ColorConverter.ConvertFromString(value);
+        Set(insightsPage,palette.WindowBackground);Set(insightsSurface,palette.Card);Set(insightsSurfaceAlt,palette.SurfaceElevated);
+        Set(insightsBorder,palette.Border);Set(insightsBorderStrong,palette.BorderStrong);Set(insightsInk,palette.TextPrimary);
+        Set(insightsLabelInk,palette.TextSecondary);Set(insightsNoteInk,palette.TextTertiary);Set(insightsDarkInk,palette.AccentInk);
+        Set(insightsTeal,palette.Accent);Set(insightsTealDeep,palette.Action);Set(insightsTrack,palette.SurfaceElevated);Set(insightsHeatEmpty,palette.SurfaceElevated);
+        var color=(Color)ColorConverter.ConvertFromString(palette.Accent);
+        insightsAccentColor=color;
+        for(var index=0;index<insightsHeatLevels.Length;index++)insightsHeatLevels[index].Color=Color.FromArgb(new byte[]{0x33,0x59,0x80,0xA6,0xCC}[index],color.R,color.G,color.B);
+        var flat=(Color)ColorConverter.ConvertFromString(palette.Accent);
+        foreach(var stop in insightsTealGradient.GradientStops)stop.Color=flat;
+    }
 
     private static readonly (string Label,string Canonical,string German)[] InsightAppCategories=
     [
@@ -73,28 +88,24 @@ public sealed partial class MainWindow
     private static SolidColorBrush FrozenBrush(byte red,byte green,byte blue)
     {
         var brush=new SolidColorBrush(Color.FromRgb(red,green,blue));
-        brush.Freeze();
         return brush;
     }
 
     private static SolidColorBrush FrozenTealAlpha(byte alpha)
     {
-        var brush=new SolidColorBrush(Color.FromArgb(alpha,0x2D,0xD4,0xBF));
-        brush.Freeze();
+        var brush=new SolidColorBrush(Color.FromArgb(alpha,insightsAccentColor.R,insightsAccentColor.G,insightsAccentColor.B));
         return brush;
     }
 
     private static LinearGradientBrush CreateTealGradient()
     {
         var brush=new LinearGradientBrush(Color.FromRgb(0x0D,0x94,0x88),Color.FromRgb(0x2D,0xD4,0xBF),new Point(0,0),new Point(1,0));
-        brush.Freeze();
         return brush;
     }
 
     private static LinearGradientBrush CreateIllustrationBackground()
     {
-        var brush=new LinearGradientBrush(Color.FromArgb(0x38,0x0D,0x94,0x88),Color.FromArgb(0x08,0x24,0x24,0x26),new Point(0,0),new Point(1,1));
-        brush.Freeze();
+        var brush=new LinearGradientBrush(Color.FromArgb(0x38,insightsAccentColor.R,insightsAccentColor.G,insightsAccentColor.B),Color.FromArgb(0x08,insightsAccentColor.R,insightsAccentColor.G,insightsAccentColor.B),new Point(0,0),new Point(1,1));
         return brush;
     }
 
@@ -435,79 +446,8 @@ public sealed partial class MainWindow
 
     private static Button InsightShareButton(Action share)
     {
-        const double size=76;
-        const string caption="TEILEN • TEILEN • TEILEN •";
-        const double radius=29;
-        var ring=new Canvas{Width=size,Height=size,IsHitTestVisible=false};
-        var step=360d/caption.Length;
-        for(var index=0;index<caption.Length;index++)
-        {
-            var angle=index*step-90;
-            var radians=angle*Math.PI/180;
-            var character=new TextBlock
-            {
-                Text=caption[index].ToString(),
-                FontSize=6.2,
-                FontWeight=FontWeights.SemiBold,
-                Foreground=insightsLabelInk,
-                Width=8,
-                TextAlignment=TextAlignment.Center
-            };
-            Canvas.SetLeft(character,size/2+radius*Math.Cos(radians)-4);
-            Canvas.SetTop(character,size/2+radius*Math.Sin(radians)-6);
-            character.RenderTransform=new RotateTransform(angle+90,4,6);
-            ring.Children.Add(character);
-        }
-        var glyph=new Canvas{Width=18,Height=18,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        glyph.Children.Add(new ShapeLine{X1=4,Y1=9,X2=14,Y2=4,Stroke=insightsTeal,StrokeThickness=1.4,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round});
-        glyph.Children.Add(new ShapeLine{X1=4,Y1=9,X2=14,Y2=14,Stroke=insightsTeal,StrokeThickness=1.4,StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round});
-        ShapeEllipse Node(double left,double top)
-        {
-            var node=new ShapeEllipse{Width=5,Height=5,Stroke=insightsTeal,StrokeThickness=1.4,Fill=insightsSurface};
-            Canvas.SetLeft(node,left);
-            Canvas.SetTop(node,top);
-            return node;
-        }
-        glyph.Children.Add(Node(1.5,6.5));
-        glyph.Children.Add(Node(11.5,1.5));
-        glyph.Children.Add(Node(11.5,11.5));
-        var circle=new Border
-        {
-            Width=size,
-            Height=size,
-            CornerRadius=new CornerRadius(size/2),
-            Background=insightsSurface,
-            BorderBrush=insightsBorder,
-            BorderThickness=new Thickness(1)
-        };
-        var visual=new Grid{Width=size,Height=size};
-        visual.Children.Add(circle);
-        visual.Children.Add(ring);
-        visual.Children.Add(glyph);
-        var button=new Button
-        {
-            Content=visual,
-            Width=size,
-            Height=size,
-            MinWidth=size,
-            MinHeight=size,
-            Padding=new Thickness(0),
-            Margin=new Thickness(0),
-            Background=Brushes.Transparent,
-            BorderThickness=new Thickness(0),
-            HorizontalContentAlignment=HorizontalAlignment.Center,
-            VerticalContentAlignment=VerticalAlignment.Center,
-            Cursor=Cursors.Hand,
-            ToolTip="Insights teilen"
-        };
+        var button=new Button{Content="Teilen",Padding=new Thickness(16,8,16,8),MinWidth=92,Height=36,ToolTip="Insights teilen",Style=(Style)Application.Current.FindResource("PrimaryButton")};
         AutomationProperties.SetName(button,"Insights teilen");
-        var template=new ControlTemplate(typeof(Button));
-        template.VisualTree=new FrameworkElementFactory(typeof(ContentPresenter));
-        button.Template=template;
-        button.MouseEnter+=(_,_)=>circle.BorderBrush=insightsTeal;
-        button.MouseLeave+=(_,_)=>circle.BorderBrush=insightsBorder;
-        button.GotKeyboardFocus+=(_,_)=>circle.BorderBrush=insightsTeal;
-        button.LostKeyboardFocus+=(_,_)=>circle.BorderBrush=insightsBorder;
         button.Click+=(_,_)=>share();
         return button;
     }
@@ -690,8 +630,8 @@ public sealed partial class MainWindow
                 ||(category.Canonical=="Other tasks"&&(string.IsNullOrWhiteSpace(app.Category)||string.Equals(app.Category,"Unclassified",StringComparison.OrdinalIgnoreCase)))).ToArray();
             var words=entries.Sum(app=>Math.Max(0,app.Words));
             var dictations=entries.Sum(app=>Math.Max(0,app.Dictations));
-            var percent=entries.Sum(app=>double.IsFinite(app.Percent)?Math.Max(0,app.Percent):0);
-            percent=Math.Clamp(percent,0,100);
+            var totalWords=apps.Sum(app=>(long)Math.Max(0,app.Words));
+            var percent=totalWords>0?Math.Clamp(words*100d/totalWords,0,100):0;
             var line=new Grid{Margin=new Thickness(0,10,0,5)};
             line.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             line.ColumnDefinitions.Add(new ColumnDefinition());

@@ -279,12 +279,12 @@ public partial class App : Application
             var personalization=Controls<Button>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Personalisierung settings category")
                 ??throw new InvalidOperationException("The Personalisierung settings category was not rendered.");
             personalization.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-            var generalEntry=Controls<Button>(window).FirstOrDefault(x=>x.Content?.ToString()=="Allgemein")
+            var generalEntry=Controls<Button>(window).FirstOrDefault(x=>x.Tag?.ToString()=="Allgemein")
                 ??throw new InvalidOperationException("The Allgemein settings destination was not rendered.");
             generalEntry.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             var persistedPersonalization=Controls<Button>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Personalisierung settings category");
-            if(persistedPersonalization is null||AutomationProperties.GetHelpText(persistedPersonalization)!="Expand category")
+            if(persistedPersonalization is null||AutomationProperties.GetHelpText(persistedPersonalization)!="Kategorie ausklappen")
                 throw new InvalidOperationException("A collapsed settings category did not retain its state while navigating.");
             if(e.Args.Contains("--smoke-home-data"))
             {
@@ -472,7 +472,7 @@ public static class Theme
     /// </summary>
     public static void Apply(string choice)
     {
-        var palette = PaletteService.Apply(choice);active=palette;
+        var palette = PaletteService.Apply(choice);active=palette;MainWindow.ApplyHomePalette(palette);MainWindow.ApplyInsightsPalette(palette);
         if (SystemParameters.HighContrast)
         {
             foreach (var key in new[] { "AppBackground", "WindowBackground", "Surface", "SurfaceElevated", "Background", "BackgroundElevated", "Sidebar", "Card", "Hover", "SurfaceHover", "SurfacePressed", "SurfaceSelected", "OverlaySurface" })
