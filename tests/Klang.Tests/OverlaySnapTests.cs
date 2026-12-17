@@ -107,4 +107,14 @@ public sealed class OverlaySnapTests
         Assert.InRange(origin.X, secondMonitor.Left, secondMonitor.Right - Pill.Width);
         Assert.InRange(origin.Y, secondMonitor.Top, secondMonitor.Bottom - Pill.Height);
     }
+
+    [Fact]
+    public void WorkingAreaConvertsToDipWithTheMonitorScale()
+    {
+        var area = new System.Drawing.Rectangle(100, 50, 1920, 1040);
+        Assert.Equal(new Rect(100, 50, 1920, 1040), SnapTargetsOverlay.ToDip(area, 1));
+        Assert.Equal(new Rect(50, 25, 960, 520), SnapTargetsOverlay.ToDip(area, 2));
+        // A missing scale never divides by zero.
+        Assert.Equal(new Rect(100, 50, 1920, 1040), SnapTargetsOverlay.ToDip(area, 0));
+    }
 }

@@ -16,7 +16,7 @@ add_library(KlangWhisperNative SHARED KlangWhisperNative.cpp)
 target_compile_features(KlangWhisperNative PRIVATE cxx_std_20)
 target_compile_definitions(KlangWhisperNative PRIVATE WIN32_LEAN_AND_MEAN NOMINMAX)
 target_include_directories(KlangWhisperNative PRIVATE ${CMAKE_CURRENT_LIST_DIR}/../../third_party/whisper.cpp/include)
-target_link_libraries(KlangWhisperNative PRIVATE whisper)
+target_link_libraries(KlangWhisperNative PRIVATE whisper ggml ggml-base)
 set_target_properties(KlangWhisperNative PROPERTIES OUTPUT_NAME "KlangWhisperNative")
 foreach(dependency whisper ggml ggml-base ggml-cpu)
     add_custom_command(TARGET KlangWhisperNative POST_BUILD

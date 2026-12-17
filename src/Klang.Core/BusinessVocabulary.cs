@@ -61,7 +61,13 @@ public static class BusinessVocabulary
     private static readonly Lazy<Func<string, string>> Corrector = new(BuildCorrector, LazyThreadSafetyMode.ExecutionAndPublication);
 
     /// <summary>Corrects legal forms, abbreviations and city spellings in a single regex pass.</summary>
-    public static string Apply(string text) => string.IsNullOrWhiteSpace(text) ? text : Corrector.Value(text);
+    public static string Apply(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return text;
+        try { return Corrector.Value(text); }
+        // A pathological input must never lose the transcript: fall back to the raw text.
+        catch (RegexMatchTimeoutException) { return text; }
+    }
 
     private static Func<string, string> BuildCorrector()
     {
@@ -104,8 +110,8 @@ public static class BusinessVocabulary
         Add("zzgl versand", "zzgl. Versand");
 
         var alternation = string.Join("|", map.Keys.OrderByDescending(heard => heard.Length).ThenBy(heard => heard, StringComparer.Ordinal).Select(Regex.Escape));
-        var regex = new Regex(@"(?<![\p{L}\p{N}_])(?:" + alternation + @")(?![\p{L}\p{N}_])",
-            RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(50));
+            var regex = new Regex(@"(?<![\p{L}\p{N}_])(?:" + alternation + @")(?![\p{L}\p{N}_])",
+            RegexOptions.Compiled | RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, TimeSpan.FromMilliseconds(250));
         return text => regex.Replace(text, match => map.TryGetValue(match.Value, out var canonical) ? canonical : match.Value);
     }
 }

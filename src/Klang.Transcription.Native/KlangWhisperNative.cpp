@@ -7,12 +7,69 @@
 #include <sstream>
 #include <string>
 #include <whisper.h>
+#include <ggml-backend.h>
 
 struct sf_whisper_context { whisper_context* context = nullptr; std::atomic<unsigned long long> cancel_generation{0}; std::mutex gate; };
 struct sf_abort_data { sf_whisper_context* handle; unsigned long long generation; };
 
 static void set_error(char** error, const char* message) { if (!error) return; const auto length = std::strlen(message) + 1; *error = static_cast<char*>(CoTaskMemAlloc(length)); if (*error) std::memcpy(*error, message, length); }
 static bool should_abort(void* user_data) { auto* data = static_cast<sf_abort_data*>(user_data); return data->handle->cancel_generation.load() != data->generation; }
+static std::wstring utf8_to_wide(const char* value) {
+    if (!value || !*value) return {};
+    const int length = MultiByteToWideChar(CP_UTF8, 0, value, -1, nullptr, 0);
+    if (length <= 1) return {};
+    std::wstring result(static_cast<size_t>(length - 1), L'\0');
+    MultiByteToWideChar(CP_UTF8, 0, value, -1, result.data(), length);
+    return result;
+}
+
+// A dynamically linked runtime (the prebuilt CUDA package) ships its ggml backends as
+// separate DLLs and does not register them by itself; the host application has to.
+// ggml loads those DLLs with a plain LoadLibraryW, which resolves their own runtime
+// dependencies through the application directory, so the CUDA runtime DLLs next to
+// them are loaded explicitly first and then reused by module name.
+static void preload_runtime_dependencies(const std::wstring& directory) {
+    for (const wchar_t* pattern : {L"cublasLt*.dll", L"cublas*.dll", L"cudart*.dll"}) {
+        WIN32_FIND_DATAW entry{};
+        const auto search = FindFirstFileW((directory + L"\\" + pattern).c_str(), &entry);
+        if (search == INVALID_HANDLE_VALUE) continue;
+        do {
+            if (entry.dwFileAttributes & FILE_ATTRIBUTE_DIRECTORY) continue;
+            LoadLibraryExW((directory + L"\\" + entry.cFileName).c_str(), nullptr, LOAD_WITH_ALTERED_SEARCH_PATH);
+        } while (FindNextFileW(search, &entry));
+        FindClose(search);
+    }
+}
+
+extern "C" __declspec(dllexport) void sf_whisper_load_backends(const char* directory) {
+    if (!directory || !*directory) { ggml_backend_load_all(); return; }
+    preload_runtime_dependencies(utf8_to_wide(directory));
+    ggml_backend_load_all_from_path(directory);
+}
+
+static ggml_backend_dev_t gpu_device() {
+    for (size_t index = 0; index < ggml_backend_dev_count(); ++index) {
+        auto* device = ggml_backend_dev_get(index);
+        const auto type = ggml_backend_dev_type(device);
+        if (type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU) return device;
+    }
+    return nullptr;
+}
+
+extern "C" __declspec(dllexport) int sf_whisper_gpu_device_count() {
+    int count = 0;
+    for (size_t index = 0; index < ggml_backend_dev_count(); ++index) {
+        const auto type = ggml_backend_dev_type(ggml_backend_dev_get(index));
+        if (type == GGML_BACKEND_DEVICE_TYPE_GPU || type == GGML_BACKEND_DEVICE_TYPE_IGPU) ++count;
+    }
+    return count;
+}
+
+extern "C" __declspec(dllexport) const char* sf_whisper_gpu_device_description() {
+    auto* device = gpu_device();
+    return device ? ggml_backend_dev_description(device) : "";
+}
+
 static std::string escape_json(const char* value) {
     std::ostringstream escaped;
     for (const unsigned char c : std::string(value ? value : "")) {

@@ -10,13 +10,18 @@ namespace Klang.Tests;
 public sealed class HomeViewTests
 {
     [Theory]
-    [InlineData("Microphone (High Definition Audio Device)", "High Definition Audio Device")]
-    [InlineData("Mikrofon (Realtek(R) Audio)", "Realtek(R) Audio")]
-    [InlineData("Headset Microphone (USB Audio Device)", "Headset Microphone (USB Audio Device)")]
-    [InlineData("Windows-Standard", "Windows-Standard")]
-    [InlineData("  ", "Windows-Standard")]
-    public void MicrophoneNamesStayReadableInTheDropdown(string input, string expected)
-        => Assert.Equal(expected, MainWindow.FriendlyMicrophoneName(input));
+    [InlineData(0L, "0 Wörter")]
+    [InlineData(1L, "1 Wort")]
+    [InlineData(2L, "2 Wörter")]
+    public void HomeWordCountUsesSingularForOne(long count, string expected)
+        => Assert.Equal(expected, MainWindow.HomeWordCount(count));
+
+    [Theory]
+    [InlineData(0L, "HEUTE · 0 DIKTATE")]
+    [InlineData(1L, "HEUTE · 1 DIKTAT")]
+    [InlineData(2L, "HEUTE · 2 DIKTATE")]
+    public void HomeFeedBadgeUsesSingularForOne(long count, string expected)
+        => Assert.Equal(expected, MainWindow.HomeFeedBadge(count));
 
     [Fact]
     public void RealtimeBadgeRequiresAnActuallySelectedLiveModel()

@@ -646,7 +646,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             feedback.Play(Settings.Sounds, FeedbackSound.Finished);
             try { await speechWarmup; } catch(OperationCanceledException) when(token.IsCancellationRequested) { throw; }
             catch(Exception error) { SafeLog.Write("SpeechWarmup",error); }
-            var result = await TranscribeAsync(recording, token,() => MarkTiming("T4"),() => MarkTiming("T5")); MarkTiming("T6"); token.ThrowIfCancellationRequested();
+            var result = await TranscribeAsync(recording, token,() => MarkTiming("T4"),() => MarkTiming("T5"),target is null?WritingSurface.Neutral:WritingContext.Detect(target.Executable,target.WindowTitle)); MarkTiming("T6"); token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(result.Text))
             {
                 if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Dictation",("stage","transcript_empty"),("audio_received",audioReceived));
@@ -695,7 +695,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
 #endif
             insertion.CancelCaretRestore(); try{Clipboard.ClearSnapshot();}catch(Exception clipboardError){SafeLog.Write("ClipboardSnapshot",clipboardError);} speechWarmup=Task.CompletedTask;ducker.Dispose(); DeleteRecording(); Reset(); Readiness=new(ReadinessStage.Ready); }
     }
-    public async Task<TranscriptionResult> TranscribeAsync(string wave, CancellationToken token,Action? preprocessed=null,Action? recognitionStarted=null)
+    public async Task<TranscriptionResult> TranscribeAsync(string wave, CancellationToken token,Action? preprocessed=null,Action? recognitionStarted=null,WritingSurface surface=WritingSurface.Neutral)
     {
         var signal=await Task.Run(()=>AudioFiles.Analyze(wave,token),token);
         preprocessed?.Invoke();
@@ -738,7 +738,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                     var modelPath=Models.PathFor(model);
                     var language=Speech is TranscriptionEngineRouter router?router.LanguageFor(modelPath,Languages.SpeechCode(Settings.Language)):Languages.SpeechCode(Settings.Language);
                     using var priority=new InferencePriorityScope(Settings.QuietMode);
-                    var result=await Speech.TranscribeAsync(prepared, modelPath, language, VocabularyPrompt.Build(Settings.Language, KlangDictionary.PromptTerms(Settings.PromptVocabulary, Settings.VocabularyCorrections, Settings.TechVocabulary, Settings.BusinessVocabulary)), Settings.KeepSpeechLoaded&&!Settings.QuietMode, token);
+                    var result=await Speech.TranscribeAsync(prepared, modelPath, language, KlangDictionary.WhisperPrompt(Settings.Language, surface, Settings.CustomWords, Settings.ImportedNames, Settings.VocabularyCorrections, Settings.TechVocabulary, Settings.BusinessVocabulary), Settings.KeepSpeechLoaded&&!Settings.QuietMode, token);
                     if(string.IsNullOrWhiteSpace(result.Text))
                     {
                         emptyResult=result;
@@ -975,7 +975,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                         var signal = await Task.Run(() => AudioFiles.Analyze(snapshot, cts.Token), cts.Token).ConfigureAwait(false);
                         if (signal.Duration.TotalMilliseconds < 800 || signal.Rms < .0005) continue;
                         var language = Speech is TranscriptionEngineRouter router ? router.LanguageFor(modelPath, Languages.SpeechCode(Settings.Language)) : Languages.SpeechCode(Settings.Language);
-                        var result = await Speech.TranscribeAsync(snapshot, modelPath, language, VocabularyPrompt.Build(Settings.Language, KlangDictionary.PromptTerms(Settings.PromptVocabulary, Settings.VocabularyCorrections, Settings.TechVocabulary, Settings.BusinessVocabulary)), true, cts.Token).ConfigureAwait(false);
+                        var result = await Speech.TranscribeAsync(snapshot, modelPath, language, KlangDictionary.WhisperPrompt(Settings.Language, WritingSurface.Neutral, Settings.CustomWords, Settings.ImportedNames, Settings.VocabularyCorrections, Settings.TechVocabulary, Settings.BusinessVocabulary), true, cts.Token).ConfigureAwait(false);
                         var text = (result.Text ?? "").Trim();
                         if (!Settings.ShowLiveTextInPill) continue;
                         if (!string.IsNullOrWhiteSpace(text) && text != last)

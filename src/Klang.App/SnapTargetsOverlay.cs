@@ -79,7 +79,15 @@ public sealed class SnapTargetsOverlay : Window
         if(scale<=0)scale=1;
         pendingArea=workingArea;
         Layout(workingArea.Width/scale,workingArea.Height/scale);
-        if(!IsVisible)Show();
+        if(!IsVisible)
+        {
+            // Place the helper before its first show so it never appears for a frame
+            // at the screen origin, then enforce the bounds again: Show can re-apply
+            // placement. Later calls in the same drag keep the cached bounds.
+            ApplyBounds(workingArea);
+            Show();
+            appliedArea=null;
+        }
         ApplyBounds(workingArea);
         if(fading)return;
         fading=true;

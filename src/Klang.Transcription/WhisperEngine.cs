@@ -1,3 +1,4 @@
+using System.Reflection;
 using System.Runtime.InteropServices;
 using System.Text.Json;
 using NAudio.Wave;
@@ -15,6 +16,8 @@ public sealed class WhisperEngine : ITranscriptionEngine
     private static bool preferGpu;
     private static int configuredThreads;
     private static ProcessingDevice configuredDevice = ProcessingDevice.Automatic;
+    private static bool gpuUnavailableNotified;
+    private static bool gpuActiveNotified;
     /// <summary>The last backend that actually loaded, or null before the next load.</summary>
     public static bool? UsingGpu { get; private set; }
     public event Action<string>? BackendNotice;
@@ -26,6 +29,14 @@ public sealed class WhisperEngine : ITranscriptionEngine
         configuredDevice = device;
         preferGpu = device != ProcessingDevice.Cpu; // Automatic/Gpu try GPU first, then fall back to CPU
         configuredThreads = Math.Clamp(cpuThreads, 0, Math.Max(1, Environment.ProcessorCount));
+    }
+
+    // The resolver has to exist before the first P/Invoke of this assembly. The type
+    // constructor runs on first use of WhisperEngine, which owns every native call.
+    static WhisperEngine()
+    {
+        try { NativeLibrary.SetDllImportResolver(typeof(WhisperEngine).Assembly, Native.Resolve); }
+        catch (InvalidOperationException) { } // another part of the process registered one first
     }
 
     public async Task WarmAsync(string modelPath, CancellationToken cancellationToken)
@@ -63,15 +74,51 @@ public sealed class WhisperEngine : ITranscriptionEngine
         // replaces an already loaded model. A CPU fallback stays in place until then.
         if (loadedPath == modelPath && context != IntPtr.Zero && (UsingGpu == false || UsingGpu == preferGpu)) return;
         Unload();
-        if (!preferGpu) { context = Native.Load(modelPath, false); UsingGpu = false; loadedPath = modelPath; return; }
-        try { context = Native.Load(modelPath, true); UsingGpu = true; }
-        catch (Exception)
+        // The runtime choice is process-wide and permanent, so the GPU device count is
+        // read even when this load is CPU-only: a later switch to Automatic can then
+        // still use the GPU without restarting the app.
+        var gpuDevices = Native.GpuDeviceCount;
+        if (preferGpu && gpuDevices > 0)
+        {
+            try
+            {
+                context = Native.Load(modelPath, true);
+                UsingGpu = true;
+                if (!gpuActiveNotified)
+                {
+                    gpuActiveNotified = true;
+                    var device = Native.GpuDeviceDescription;
+                    BackendNotice?.Invoke(string.IsNullOrEmpty(device) ? "GPU acceleration active." : $"GPU acceleration active ({device}).");
+                }
+                ReportBackend("gpu");
+            }
+            catch (Exception)
+            {
+                // The GPU runtime stays loaded, so the retry is a real CPU fallback on the
+                // same whisper.cpp build rather than a second runtime.
+                context = Native.Load(modelPath, false);
+                UsingGpu = false;
+                ReportBackend("cpu", "gpu_load_failed");
+                BackendNotice?.Invoke("GPU acceleration failed. Switched to CPU.");
+            }
+        }
+        else
         {
             context = Native.Load(modelPath, false);
             UsingGpu = false;
-            BackendNotice?.Invoke("GPU acceleration failed. Switched to CPU.");
+            ReportBackend("cpu", preferGpu ? Native.FallbackReason ?? "no_gpu_device" : "cpu_selected");
+            if (preferGpu && !gpuUnavailableNotified)
+            {
+                gpuUnavailableNotified = true;
+                BackendNotice?.Invoke("No usable GPU was found. Using the CPU.");
+            }
         }
         loadedPath = modelPath;
+    }
+    private static void ReportBackend(string kind, string? reason = null)
+    {
+        var backend = kind == "gpu" ? Native.Backend : "cpu";
+        SpeechDiagnostics.Backend(backend, Native.GpuDeviceCount, kind == "gpu" ? Native.GpuDeviceDescription : null, reason);
     }
     private void Unload() { if (context != IntPtr.Zero) Native.Unload(context); context = IntPtr.Zero; loadedPath = null; }
     private static float[] Read16kMonoWave(string path, CancellationToken token)
@@ -109,11 +156,88 @@ public sealed class WhisperEngine : ITranscriptionEngine
     private static class Native
     {
         private const string Library = "KlangWhisperNative";
+        private static readonly object deviceLock = new();
+        private static readonly Lazy<RuntimeSelection> runtime = new(SelectRuntime, LazyThreadSafetyMode.ExecutionAndPublication);
+        private static int gpuDeviceCount = -1;
+        /// <summary>One loaded whisper runtime: its backend label, module handle and, for a GPU payload, its directory.</summary>
+        private sealed record RuntimeSelection(string Backend, IntPtr Handle, string? Directory, string? Failure);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_load")] private static extern IntPtr LoadNative([MarshalAs(UnmanagedType.LPUTF8Str)] string path, [MarshalAs(UnmanagedType.I1)] bool gpu, out IntPtr error);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_unload")] internal static extern void Unload(IntPtr context);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_cancel")] internal static extern void Cancel(IntPtr context);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_transcribe")] private static extern int TranscribeNative(IntPtr context, float[] samples, int count, [MarshalAs(UnmanagedType.LPUTF8Str)] string language, [MarshalAs(UnmanagedType.LPUTF8Str)] string prompt, int threads, out IntPtr result, out IntPtr error);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_free_string")] private static extern void FreeString(IntPtr value);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_load_backends")] private static extern void LoadBackendsNative([MarshalAs(UnmanagedType.LPUTF8Str)] string directory);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_gpu_device_count")] private static extern int GpuDeviceCountNative();
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_gpu_device_description")] private static extern IntPtr GpuDeviceDescriptionNative();
+        /// <summary>The backend of the loaded runtime: cuda, vulkan, gpu or cpu.</summary>
+        internal static string Backend => runtime.Value.Backend;
+        /// <summary>Why the GPU runtime could not be loaded, when one was present but broken.</summary>
+        internal static string? FallbackReason => runtime.Value.Failure;
+        /// <summary>GPU devices registered by the loaded backends; 0 means CPU only.</summary>
+        internal static int GpuDeviceCount
+        {
+            get
+            {
+                var selection = runtime.Value;
+                lock (deviceLock)
+                {
+                    if (gpuDeviceCount < 0)
+                    {
+                        try
+                        {
+                            // The prebuilt GPU runtime registers its backends dynamically.
+                            if (selection.Directory is { } directory) LoadBackendsNative(directory);
+                            gpuDeviceCount = GpuDeviceCountNative();
+                        }
+                        // Probing must never break speech: an unloadable or mismatched GPU
+                        // payload simply counts as no GPU and the CPU runtime keeps working.
+                        catch (Exception) { gpuDeviceCount = 0; }
+                    }
+                    return gpuDeviceCount;
+                }
+            }
+        }
+        internal static string GpuDeviceDescription
+        {
+            get
+            {
+                if (GpuDeviceCount == 0) return "";
+                var value = GpuDeviceDescriptionNative();
+                return value == IntPtr.Zero ? "" : Marshal.PtrToStringUTF8(value) ?? "";
+            }
+        }
+        internal static IntPtr Resolve(string libraryName, Assembly assembly, DllImportSearchPath? searchPath)
+            => string.Equals(Path.GetFileNameWithoutExtension(libraryName), Library, StringComparison.OrdinalIgnoreCase) ? runtime.Value.Handle : IntPtr.Zero;
+        private static RuntimeSelection SelectRuntime()
+        {
+            string? failure = null;
+            foreach (var (directory, backend) in RuntimeDirectories())
+            {
+                if (!RuntimeComplete(directory)) continue;
+                try { return new(backend, NativeLibrary.Load(Path.Combine(directory, Library + ".dll")), directory, null); }
+                // A broken payload must never take the CPU runtime down with it.
+                catch (Exception) { failure = "gpu_runtime_load_failed"; }
+            }
+            return new("cpu", NativeLibrary.Load(Library), null, failure);
+        }
+        private static IEnumerable<(string Directory, string Backend)> RuntimeDirectories()
+        {
+            if (Environment.GetEnvironmentVariable("KLANG_NATIVE_RUNTIME_DIR") is { Length: > 0 } configured)
+                yield return (configured, DetectBackend(configured));
+            yield return (Path.Combine(AppContext.BaseDirectory, "native-cuda"), "cuda");
+            yield return (Path.Combine(AppContext.BaseDirectory, "native-vulkan"), "vulkan");
+        }
+        private static string DetectBackend(string directory)
+        {
+            if (File.Exists(Path.Combine(directory, "ggml-cuda.dll"))) return "cuda";
+            if (File.Exists(Path.Combine(directory, "ggml-vulkan.dll"))) return "vulkan";
+            return "gpu";
+        }
+        private static bool RuntimeComplete(string directory) =>
+            File.Exists(Path.Combine(directory, Library + ".dll"))
+            && File.Exists(Path.Combine(directory, "whisper.dll"))
+            && File.Exists(Path.Combine(directory, "ggml.dll"))
+            && File.Exists(Path.Combine(directory, "ggml-base.dll"));
         internal static IntPtr Load(string path, bool gpu) { var result = LoadNative(path, gpu, out var error); try { if (result == IntPtr.Zero) throw new InvalidOperationException(Read(error) ?? "whisper.cpp could not load the selected model."); return result; } finally { if (error != IntPtr.Zero) FreeString(error); } }
         internal static string Transcribe(IntPtr context, float[] samples, string language, string prompt, int threads) { var status = TranscribeNative(context, samples, samples.Length, language, prompt, threads, out var result, out var error); try { if (status == 1) throw new OperationCanceledException(); if (status != 0) throw new InvalidOperationException(Read(error) ?? "whisper.cpp could not transcribe this audio."); return Read(result) ?? throw new InvalidDataException("whisper.cpp returned no transcription."); } finally { if (result != IntPtr.Zero) FreeString(result); if (error != IntPtr.Zero) FreeString(error); } }
         private static string? Read(IntPtr value) => value == IntPtr.Zero ? null : Marshal.PtrToStringUTF8(value);

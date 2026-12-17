@@ -88,6 +88,9 @@ public sealed class RecordingOverlay : ThemedWindow
     private bool pointerDown;
     private bool dragMoved;
     private bool positioning;
+    // The window size animates; a completed callback from an older animation must not
+    // overwrite a newer target.
+    private int windowSizeRevision;
     private System.Drawing.Point dragStartCursor;
     private (int Left,int Top) dragStartWindow;
     private SnapTargetsOverlay? snapTargets;
@@ -112,6 +115,10 @@ public sealed class RecordingOverlay : ThemedWindow
     internal bool SeasonalDecorVisible=>decorHost.Visibility==Visibility.Visible&&decorHost.Content is not null;
     /// <summary>The seasonal icon is painted above the pill and needs the extra top buffer while snapped.</summary>
     internal bool SeasonalIconActive=>decorHost.Content is not null&&decorStyle.OffsetY<0;
+    /// <summary>How far the seasonal artwork reaches above the pill's top edge.</summary>
+    internal double SeasonalTopOverhang=>SeasonalIconActive?Math.Max(0,-decorStyle.OffsetY):0;
+    /// <summary>Entry slide distance, clamped so the render transform never leaves the window.</summary>
+    internal double SlideStartOffset=>SlideStart();
     internal string LivePartialText=>livePartial;
     internal bool IsLivePreviewVisible=>livePartialActive&&liveRow.Visibility==Visibility.Visible;
     /// <summary>True while the pill is docked at the left or right edge and uses the upright capsule.</summary>
@@ -334,7 +341,7 @@ public sealed class RecordingOverlay : ThemedWindow
         {
             BeginAnimation(FrameworkElement.WidthProperty,null);
             BeginAnimation(FrameworkElement.HeightProperty,null);
-            var size=OverlaySnapGeometry.WindowSizeFor(controller.Settings.OverlaySnapPosition,false);
+            var size=ContentDrivenWindowSize(false);
             Width=size.Width;Height=size.Height;
             SetExpanded(expanded);
         }
@@ -393,6 +400,8 @@ public sealed class RecordingOverlay : ThemedWindow
         compact.BeginAnimation(OpacityProperty,new DoubleAnimation(value?1:0,duration){EasingFunction=ease});
         pill.CornerRadius=new CornerRadius(value?(vertical?20:18):3);
         pill.Padding=value?(vertical?new Thickness(8,10,8,10):new Thickness(10,4,10,4)):new Thickness(0);
+        // The pill size changed: anchor it again so the window always contains it.
+        SeatPillInWindow();
         SeatSeasonalDecor();
         decorHost.Visibility=value&&decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
     }
@@ -415,9 +424,24 @@ public sealed class RecordingOverlay : ThemedWindow
         EnsureVisible();
         if(wasVisible) return;
         if(!SystemParameters.ClientAreaAnimation){pill.Opacity=1;slide.Y=0;return;}
-        pill.Opacity=0;slide.Y=6;
+        // The slide-in is a render transform: it never changes layout, so it must be
+        // short enough to stay inside the transparent window or the pill edge is cut.
+        var start=SlideStart();
+        pill.Opacity=0;slide.Y=start;
         pill.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(150)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
-        slide.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(6,0,TimeSpan.FromMilliseconds(150)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
+        slide.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(start,0,TimeSpan.FromMilliseconds(150)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
+    }
+    /// <summary>Slide distance that keeps the pill's bottom edge inside the window while it eases in.</summary>
+    private double SlideStart()
+    {
+        var pillHeight=PillTarget(livePartialActive).Height;
+        var top=pillHost.VerticalAlignment switch
+        {
+            VerticalAlignment.Top=>pillHost.Margin.Top,
+            VerticalAlignment.Center=>Math.Max(0,(Height-pillHeight)/2),
+            _=>Math.Max(0,Height-pillHost.Margin.Bottom-pillHeight)
+        };
+        return Math.Clamp(6,0,Math.Max(0,Height-top-pillHeight));
     }
     private void BeginPointer(object sender,System.Windows.Input.MouseButtonEventArgs e)
     {
@@ -431,7 +455,9 @@ public sealed class RecordingOverlay : ThemedWindow
         dragStartCursor=System.Windows.Forms.Cursor.Position;
         dragStartWindow=WindowIntegration.WindowPosition(handle);
         dragMoved=false;pointerDown=true;
-        CaptureMouse();
+        // Without capture no mouse-up arrives once the pointer leaves the pill, which
+        // would leave the drop targets on screen; treat it as no drag at all.
+        if(!CaptureMouse()){pointerDown=false;dragMoved=false;}
     }
     private void MovePointer(object sender,System.Windows.Input.MouseEventArgs e)
     {
@@ -516,7 +542,9 @@ public sealed class RecordingOverlay : ThemedWindow
         controller.SettingsStore.Save(controller.Settings);
         // The zone decides between the wide pill and the upright capsule.
         ApplySnapLayout();
-        var targetSize=OverlaySnapGeometry.WindowSizeFor(zone,livePartialActive);
+        // Content-driven, not the bare zone minimum: a live card or a tall hat must
+        // still fit after the drop.
+        var targetSize=ContentDrivenWindowSize(livePartialActive);
         var origin=OverlaySnapGeometry.TargetOrigin(zone,areaDip,targetSize,SeasonalIconActive);
         positioning=true;
         try
@@ -670,23 +698,34 @@ public sealed class RecordingOverlay : ThemedWindow
     /// <summary>
     /// Anchors the pill inside its transparent window: the bottom zone keeps its pill on
     /// the bottom edge, the top zone on the top edge, and the side zones centre the upright
-    /// capsule. A four pixel inset leaves room for the border and the shadow.
+    /// capsule. The seasonal hat hangs above the pill, so it is given room too: a four
+    /// pixel inset leaves space for the border and the shadow everywhere else.
     /// </summary>
     private void SeatPillInWindow()
     {
+        var overhang=SeasonalTopOverhang;
         if(IsVerticalLayout)
         {
-            pillHost.VerticalAlignment=VerticalAlignment.Center;
-            pillHost.Margin=new Thickness(0);
             pillHost.Height=double.NaN;
             pill.VerticalAlignment=VerticalAlignment.Center;
+            if(overhang>0)
+            {
+                // Top-align below the hat instead of centring it into the window edge.
+                pillHost.VerticalAlignment=VerticalAlignment.Top;
+                pillHost.Margin=new Thickness(0,overhang+4,0,0);
+            }
+            else
+            {
+                pillHost.VerticalAlignment=VerticalAlignment.Center;
+                pillHost.Margin=new Thickness(0);
+            }
             return;
         }
-        pillHost.Height=ActiveHeight;
+        pillHost.Height=PillTarget(livePartialActive).Height;
         if(controller.Settings.OverlaySnapPosition==OverlaySnapPosition.TopCenter)
         {
             pillHost.VerticalAlignment=VerticalAlignment.Top;
-            pillHost.Margin=new Thickness(0,4,0,0);
+            pillHost.Margin=new Thickness(0,4+overhang,0,0);
             pill.VerticalAlignment=VerticalAlignment.Top;
         }
         else
@@ -858,7 +897,7 @@ public sealed class RecordingOverlay : ThemedWindow
         BeginAnimation(FrameworkElement.HeightProperty,null);
         StopOpacityAnimation();
         ApplySnapLayout();
-        var size=OverlaySnapGeometry.WindowSizeFor(controller.Settings.OverlaySnapPosition,false);
+        var size=ContentDrivenWindowSize(false);
         Width=size.Width;Height=size.Height;
         pill.Margin=new Thickness(0);
         pill.Background=new SolidColorBrush(Color.FromArgb(0xF2,Surface.R,Surface.G,Surface.B));
@@ -1053,37 +1092,39 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.BorderThickness=new Thickness(1);
         pill.Effect=CreateShadow();
         ApplyWindowSize(live:false,animate:IsVisible);
-        if(restoreChrome)SetExpanded(expanded);
+        if(restoreChrome){SetExpanded(expanded);return;}
+        // Nothing restores the compact chrome afterwards: settle the pill itself,
+        // otherwise the outgoing live card stays wider and taller than the window.
+        var target=PillTarget(false);
+        pill.BeginAnimation(FrameworkElement.WidthProperty,null);
+        pill.BeginAnimation(FrameworkElement.HeightProperty,null);
+        pill.Width=target.Width;pill.Height=target.Height;
     }
     /// <summary>
-    /// Window size for the current pill: the zone minimum plus at least 24 px
-    /// horizontally and 28 px vertically for the shadow and the seasonal icon. The
-    /// measured pill is used when it is larger than the minimum, so a two-line live card
-    /// can never outgrow its window.
+    /// Target size of the pill for one mode. It reads the state that is being applied,
+    /// never the current actual size: the pill animates, so a mid-animation measurement
+    /// would size the window to the card that is fading out.
+    /// </summary>
+    private Size PillTarget(bool live)
+    {
+        var vertical=IsVerticalLayout;
+        if(live) return vertical?new Size(VerticalPillWidth,VerticalLivePillHeight):new Size(LivePillMaxWidth,LivePillHeight);
+        if(expanded) return vertical?new Size(VerticalPillWidth,VerticalPillHeight):new Size(ActiveWidth,ActiveHeight);
+        return new Size(IdleWidth,IdleHeight);
+    }
+    /// <summary>
+    /// Window size for the current pill: the zone minimum plus room for the shadow and
+    /// the seasonal icon. There is no upper cap; a taller pill (two-line live card, large
+    /// seasonal hat) grows the window instead of being clipped at its edge.
     /// </summary>
     private Size ContentDrivenWindowSize(bool live)
     {
         var minimum=OverlaySnapGeometry.WindowSizeFor(controller.Settings.OverlaySnapPosition,live);
-        double pillWidth,pillHeight;
-        if(live)
-        {
-            pill.UpdateLayout();
-            pillWidth=pill.ActualWidth>0?pill.ActualWidth
-                :pill.Width is double width&&!double.IsNaN(width)?width
-                :LivePillMaxWidth;
-            pillHeight=pill.ActualHeight>0?pill.ActualHeight
-                :pill.Height is double height&&!double.IsNaN(height)?height
-                :LivePillHeight;
-        }
-        else
-        {
-            // The live chrome is still on the pill while it fades out, so measure the
-            // shape the compact pill will have instead of the outgoing live card.
-            var vertical=IsVerticalLayout;
-            pillWidth=expanded?(vertical?VerticalPillWidth:ActiveWidth):IdleWidth;
-            pillHeight=expanded?(vertical?VerticalPillHeight:ActiveHeight):IdleHeight;
-        }
-        return new Size(Math.Max(minimum.Width,pillWidth+24),Math.Max(minimum.Height,pillHeight+28));
+        var target=PillTarget(live);
+        // 28 px is the documented vertical slack; a hat that reaches higher than 20 px
+        // above the pill needs its own 4 px inset on both sides.
+        var height=Math.Max(minimum.Height,Math.Max(target.Height+28,SeasonalTopOverhang+target.Height+8));
+        return new Size(Math.Max(minimum.Width,target.Width+24),height);
     }
     /// <summary>
     /// Sizes the transparent window for the active zone and content. A taller live window
@@ -1092,6 +1133,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private void ApplyWindowSize(bool live,bool animate)
     {
         var target=ContentDrivenWindowSize(live);
+        var revision=++windowSizeRevision;
         if(!animate||!IsVisible||!SystemParameters.ClientAreaAnimation)
         {
             BeginAnimation(FrameworkElement.WidthProperty,null);
@@ -1105,6 +1147,7 @@ public sealed class RecordingOverlay : ThemedWindow
             BeginAnimation(FrameworkElement.WidthProperty,null);
             BeginAnimation(FrameworkElement.HeightProperty,null);
             Width=target.Width;Height=target.Height;
+            PositionOverlay();
             return;
         }
         var duration=TimeSpan.FromMilliseconds(200);
@@ -1112,7 +1155,7 @@ public sealed class RecordingOverlay : ThemedWindow
         var width=new DoubleAnimation(Width,target.Width,duration){EasingFunction=ease};
         width.Completed+=(_,_)=>
         {
-            if(closed)return;
+            if(closed||revision!=windowSizeRevision)return;
             BeginAnimation(FrameworkElement.WidthProperty,null);
             BeginAnimation(FrameworkElement.HeightProperty,null);
             Width=target.Width;Height=target.Height;
@@ -1308,6 +1351,12 @@ public sealed class RecordingOverlay : ThemedWindow
         decorKey = key;
         decorHost.Content = CreateSeasonalDecor(controller);
         decorHost.Visibility = expanded && decorHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
+        // The hat may have appeared, vanished or changed size: re-seat the pill and size
+        // the window again so it can never be clipped by the window edge. Before the
+        // window is shown this is skipped: creating the handle early would run before
+        // the SourceInitialized setup, and the compact window already holds the hat.
+        SeatPillInWindow();
+        if (IsVisible) ApplyWindowSize(livePartialActive, animate: false);
     }
 
     private void MaybePlaySeasonalSparkle()

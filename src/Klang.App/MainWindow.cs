@@ -736,7 +736,8 @@ public sealed partial class MainWindow : ThemedWindow
         var result = builder.ToString().Trim();
         return result.Length == 0 ? "Unbekannt" : char.ToUpperInvariant(result[0]) + result[1..];
     }
-    private static string HomeWordCount(long count) => count.ToString("N0", HomeCulture) + (count == 1 ? " Wort" : " Wörter");
+    internal static string HomeWordCount(long count) => count.ToString("N0", HomeCulture) + (count == 1 ? " Wort" : " Wörter");
+    internal static string HomeFeedBadge(long count) => "HEUTE · " + count.ToString("N0", HomeCulture) + (count == 1 ? " DIKTAT" : " DIKTATE");
     private static string FormatHomeSavedTime(double minutes)
     {
         if (!double.IsFinite(minutes) || minutes <= 0) return "0 Sek";
@@ -900,11 +901,12 @@ public sealed partial class MainWindow : ThemedWindow
         left.Children.Add(feed);
         left.Children.Add(historyLink);
 
-        var right = new StackPanel { Width = 290, VerticalAlignment = VerticalAlignment.Top };
+        var right = new StackPanel { Width = 340, VerticalAlignment = VerticalAlignment.Top };
         right.Children.Add(BuildHomeMetricsCard());
         right.Children.Add(BuildHomeSelectors());
 
-        // Two studio columns side by side; below ~900 px of window width they stack.
+        // Two studio columns side by side; below ~940 px the wider right rail no longer
+        // leaves the feed enough room, so they stack.
         var studio = new Grid();
         studio.ColumnDefinitions.Add(new ColumnDefinition());
         studio.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
@@ -922,10 +924,10 @@ public sealed partial class MainWindow : ThemedWindow
             Grid.SetRow(right, narrow ? 1 : 0);
             Grid.SetColumn(right, narrow ? 0 : 1);
             Grid.SetColumnSpan(right, narrow ? 2 : 1);
-            right.Width = narrow ? double.NaN : 290;
+            right.Width = narrow ? double.NaN : 340;
             left.Margin = narrow ? new Thickness(0, 0, 0, 16) : new Thickness(0, 0, 24, 0);
         }
-        studio.SizeChanged += (_, _) => ApplyColumns((ActualWidth > 0 ? ActualWidth : studio.ActualWidth) < 900);
+        studio.SizeChanged += (_, _) => ApplyColumns((ActualWidth > 0 ? ActualWidth : studio.ActualWidth) < 940);
 
         var scroll = new ScrollViewer
         {
@@ -1088,11 +1090,12 @@ public sealed partial class MainWindow : ThemedWindow
     private FrameworkElement BuildHomeSelectors()
     {
         var micChoices = new List<DeviceChoice> { new(null, "Windows-Standard") };
-        micChoices.AddRange(c.Audio.Microphones().Select(device => new DeviceChoice(device.Id, FriendlyMicrophoneName(device.Name))));
+        micChoices.AddRange(c.Audio.Microphones().Select(device => new DeviceChoice(device.Id, device.Name)));
         var micSelector = HomeComboBox(micChoices, micChoices.FirstOrDefault(device => device.Id == c.Settings.MicrophoneId) ?? micChoices[0]);
-        // Wide enough for "Windows-Standard" and the shortened device names; the item
-        // template trims with an ellipsis instead of cutting a trailing parenthesis.
-        micSelector.Width = 200;
+        // Full Windows device names stay readable: a wider box, an ellipsis for very
+        // long names, and the complete name as a tooltip.
+        micSelector.Width = 230;
+        micSelector.ItemTemplate = HomeComboTextTemplate(nameof(DeviceChoice.Name), nameof(DeviceChoice.Name));
         AutomationProperties.SetName(micSelector, "Mikrofon");
         micSelector.SelectionChanged += (_, _) =>
         {
@@ -1217,13 +1220,14 @@ public sealed partial class MainWindow : ThemedWindow
         return HomeCard(HomeCardTitle("EINGABE"), rows);
     }
 
-    private static DataTemplate HomeComboTextTemplate(string path)
+    private static DataTemplate HomeComboTextTemplate(string path, string? tooltipPath = null)
     {
         var text = new FrameworkElementFactory(typeof(TextBlock));
         text.SetBinding(TextBlock.TextProperty, new Binding(path));
         text.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
         text.SetValue(TextBlock.TextWrappingProperty, TextWrapping.NoWrap);
         text.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        if (tooltipPath is not null) text.SetBinding(FrameworkElement.ToolTipProperty, new Binding(tooltipPath));
         return new DataTemplate { VisualTree = text };
     }
 
@@ -1280,27 +1284,6 @@ public sealed partial class MainWindow : ThemedWindow
         Grid.SetColumn(control, 2);
         row.Children.Add(control);
         return row;
-    }
-
-    /// <summary>
-    /// Shortens Windows device names for the microphone dropdown. A generic
-    /// "Microphone (…)" wrapper is dropped so the descriptive part stays readable;
-    /// the item template trims anything longer with an ellipsis.
-    /// </summary>
-    internal static string FriendlyMicrophoneName(string? name)
-    {
-        var trimmed=(name??"").Trim();
-        if(trimmed.Length==0)return "Windows-Standard";
-        var open=trimmed.IndexOf('(');
-        var close=trimmed.EndsWith(")",StringComparison.Ordinal)?trimmed.LastIndexOf(')'):-1;
-        if(open>0&&close>open+1)
-        {
-            var prefix=trimmed[..open].Trim();
-            var inner=trimmed[(open+1)..close].Trim();
-            if(inner.Length>0&&(prefix.Equals("Microphone",StringComparison.OrdinalIgnoreCase)||prefix.Equals("Mikrofon",StringComparison.OrdinalIgnoreCase)))
-                return inner;
-        }
-        return trimmed;
     }
 
     /// <summary>
@@ -1482,7 +1465,7 @@ public sealed partial class MainWindow : ThemedWindow
         var title = homeFeedTitle;
         if (title is null) return;
         var count = TodayDictationCount();
-        title.Text = "HEUTE · " + count.ToString("N0", HomeCulture) + (count == 1 ? " DIKTAT" : " DIKTATE");
+        title.Text = HomeFeedBadge(count);
     }
 
     private void RenderHomeFilters()
@@ -2298,9 +2281,12 @@ public sealed partial class MainWindow : ThemedWindow
         list.SelectionChanged+=(_,_)=>UpdateActions(); search.TextChanged+=(_,_)=>Refresh(); range.SelectionChanged+=(_,_)=>Refresh();Refresh();
         // Keep the scrolling cards and the actions in separate rows: the list can never
         // slide behind the buttons, no matter how many entries are in the history.
-        var listArea=new Grid{MinHeight=250};
+        // Clipping bounds the scrolling cards to their row, and the z-order keeps the
+        // solid action bar painted on top even if a card ever measured too tall.
+        var listArea=new Grid{MinHeight=250,ClipToBounds=true};
         listArea.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
         listArea.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        list.ClipToBounds=true;
         Grid.SetRow(list,0);listArea.Children.Add(list);
         var emptyHost=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
         emptyHost.Children.Add(empty);emptyHost.Children.Add(emptyAction);
@@ -2311,9 +2297,11 @@ public sealed partial class MainWindow : ThemedWindow
             BorderBrush=new SolidColorBrush(Color.FromRgb(0x2C,0x2C,0x2E)),
             BorderThickness=new Thickness(0,1,0,0),
             Padding=new Thickness(0,10,0,0),
+            VerticalAlignment=VerticalAlignment.Bottom,
             Child=Ui.Row(copy,reuse,delete,clear)
         };
         Grid.SetRow(actionBar,1);listArea.Children.Add(actionBar);
+        System.Windows.Controls.Panel.SetZIndex(actionBar,1);
         return Ui.Stack(Ui.Card(Ui.Text("Deine Wörter wiederfinden",22),Ui.Text("Suche",12,true),search,range,listArea));
     }
     private UIElement Privacy()=>Ui.Stack(

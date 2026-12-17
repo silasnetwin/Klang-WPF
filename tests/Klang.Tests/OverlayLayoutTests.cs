@@ -150,6 +150,7 @@ public sealed class OverlayLayoutTests
     public void LiveTextKeepsTwoWrappedLinesVisibleAndScrolls() => RunWithController(controller =>
     {
         controller.Settings.OverlaySnapPosition = OverlaySnapPosition.BottomCenter;
+        controller.Settings.SeasonalPreview = "none";
         var overlay = new RecordingOverlay(controller);
         Assert.False(overlay.IsVerticalLayout);
         Assert.Equal(OverlaySnapGeometry.HorizontalWindowHeight, overlay.Height);
@@ -169,6 +170,7 @@ public sealed class OverlayLayoutTests
     public void SideZonesBuildOneUprightCapsuleForRecordingAndLiveText() => RunWithController(controller =>
     {
         controller.Settings.OverlaySnapPosition = OverlaySnapPosition.RightCenter;
+        controller.Settings.SeasonalPreview = "none";
         var overlay = new RecordingOverlay(controller);
         Assert.True(overlay.IsVerticalLayout);
         Assert.Equal(OverlaySnapGeometry.VerticalWindowWidth, overlay.Width);
@@ -196,33 +198,20 @@ public sealed class OverlayLayoutTests
     public void LiveTextWindowKeepsTheWholePillInside(OverlaySnapPosition position) => RunWithController(controller =>
     {
         controller.Settings.OverlaySnapPosition = position;
-        controller.Machine.Move(OperationState.Recording);
+        controller.Settings.SeasonalPreview = "none";
         var overlay = new RecordingOverlay(controller);
-        controller.AttachOverlay(overlay);
         try
         {
-            overlay.SetState(OperationState.Recording);
             overlay.ShowLivePartial("Ein längerer Live-Text, der über mehrere Wörter läuft und in zwei Zeilen umbrechen soll, damit die neuesten Wörter mit dem Cursor sichtbar bleiben.");
-            // Lay the window out without showing it: the test must stay independent of
-            // other WPF tests in the same process and of the desktop.
-            overlay.Measure(new System.Windows.Size(overlay.Width, overlay.Height));
-            overlay.Arrange(new Rect(0, 0, overlay.Width, overlay.Height));
-            overlay.UpdateLayout();
+            // Arrange the content root at the configured window size instead of showing the
+            // window: WPF window creation depends on the Application lifecycle of other tests.
+            var (pillHost, pill, liveViewport) = LayOut(overlay);
+            var pillRect = PillRect(overlay, pillHost, pill);
 
-            var root = Assert.IsType<System.Windows.Controls.Grid>(overlay.Content);
-            var pillHost = Assert.IsType<System.Windows.Controls.Grid>(root.Children[0]);
-            var pill = Assert.IsType<System.Windows.Controls.Border>(pillHost.Children[0]);
+            Assert.True(WindowHeight(overlay) >= pillRect.Height + 20, $"window={WindowHeight(overlay):0.#}, pill={pillRect.Height:0.#}");
+            Assert.True(pillRect.Top >= 0, $"pill top {pillRect.Top:0.#} is above the window");
+            Assert.True(pillRect.Bottom <= WindowHeight(overlay) + 0.5, $"pill bottom {pillRect.Bottom:0.#} is below the window {WindowHeight(overlay):0.#}");
 
-            // The pill's layout slot is independent of its slide-in render transform.
-            var slot = System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(pill);
-            var hostOrigin = pillHost.TransformToAncestor(overlay).Transform(new Point(0, 0));
-            var pillTop = hostOrigin.Y + slot.Y;
-            var pillBottom = pillTop + slot.Height;
-            Assert.True(overlay.ActualHeight >= slot.Height + 20, $"window={overlay.ActualHeight:0.#}, pill={slot.Height:0.#}");
-            Assert.True(pillTop >= 0, $"pill top {pillTop:0.#} is above the window");
-            Assert.True(pillBottom <= overlay.ActualHeight + 0.5, $"pill bottom {pillBottom:0.#} is below the window {overlay.ActualHeight:0.#}");
-
-            var liveViewport = Descendants(pill).OfType<System.Windows.Controls.ScrollViewer>().Single(view => view.Content is System.Windows.Controls.TextBlock);
             var liveOrigin = liveViewport.TransformToAncestor(pill).Transform(new Point(0, 0));
             Assert.True(liveOrigin.Y >= 0);
             Assert.True(liveOrigin.Y + liveViewport.ActualHeight <= pill.ActualHeight + 0.5);
@@ -232,6 +221,165 @@ public sealed class OverlayLayoutTests
             overlay.Close();
         }
     });
+
+    private const string TwoLineLiveText = "Ein längerer Live-Text, der sicher über zwei Zeilen umbricht und dabei die neuesten Wörter mit dem Cursor sichtbar hält.";
+
+    [Theory]
+    [InlineData(OverlaySnapPosition.BottomCenter, false)]
+    [InlineData(OverlaySnapPosition.BottomCenter, true)]
+    [InlineData(OverlaySnapPosition.TopCenter, false)]
+    [InlineData(OverlaySnapPosition.TopCenter, true)]
+    [InlineData(OverlaySnapPosition.LeftCenter, false)]
+    [InlineData(OverlaySnapPosition.LeftCenter, true)]
+    [InlineData(OverlaySnapPosition.RightCenter, false)]
+    [InlineData(OverlaySnapPosition.RightCenter, true)]
+    public void TwoLineLiveTextFitsInsideTheWindowForEveryZone(OverlaySnapPosition position, bool seasonal) => RunWithController(controller =>
+    {
+        controller.Settings.OverlaySnapPosition = position;
+        controller.Settings.SeasonalPreview = seasonal ? "newyear" : "none";
+        var overlay = new RecordingOverlay(controller);
+        try
+        {
+            // Not shown: the live chrome is applied without animations, so every
+            // number below is the settled layout instead of a mid-transition value.
+            overlay.ShowLivePartial(TwoLineLiveText);
+            Assert.True(overlay.IsLivePreviewVisible);
+            Assert.Equal(seasonal, overlay.SeasonalIconActive);
+            Assert.Equal(overlay.IsVerticalLayout ? 36 : 52, overlay.LiveTextViewportHeight);
+
+            var (pillHost, pill, viewport) = LayOut(overlay);
+            var pillRect = PillRect(overlay, pillHost, pill);
+            var context = $"{position}/{seasonal}";
+
+            // The transparent window keeps at least 20 px around the pill.
+            Assert.True(WindowHeight(overlay) >= pillRect.Height + 20, $"{context}: window={WindowHeight(overlay):0.#}, pill={pillRect.Height:0.#}");
+            Assert.True(pillRect.Top >= -0.5, $"{context}: pill top {pillRect.Top:0.#}");
+            Assert.True(pillRect.Bottom <= WindowHeight(overlay) + 0.5, $"{context}: pill bottom {pillRect.Bottom:0.#} > window {WindowHeight(overlay):0.#}");
+            Assert.True(pillRect.Left >= -0.5, $"{context}: pill left {pillRect.Left:0.#}");
+            Assert.True(pillRect.Right <= overlay.Width + 0.5, $"{context}: pill right {pillRect.Right:0.#} > window {overlay.Width:0.#}");
+
+            // The live text viewport is inside the pill.
+            var viewportOrigin = viewport.TransformToAncestor(pill).Transform(new Point(0, 0));
+            Assert.True(viewportOrigin.Y >= -0.5, $"{context}: viewport top {viewportOrigin.Y:0.#}");
+            Assert.True(viewportOrigin.Y + viewport.ActualHeight <= pill.ActualHeight + 0.5, $"{context}: viewport bottom {viewportOrigin.Y + viewport.ActualHeight:0.#} > pill {pill.ActualHeight:0.#}");
+
+            // The bottom control row (timer, waveform, stop) still fits below the
+            // two-line viewport inside the same capsule.
+            var stop = Descendants(pill).OfType<System.Windows.Controls.Button>().Single(button => System.Windows.Automation.AutomationProperties.GetName(button) == "Aufnahme stoppen");
+            var contentHeight = pill.ActualHeight - pill.Padding.Top - pill.Padding.Bottom - pill.BorderThickness.Top - pill.BorderThickness.Bottom;
+            Assert.True(overlay.LiveTextViewportHeight + stop.Height <= contentHeight + 0.5, $"{context}: viewport {overlay.LiveTextViewportHeight:0.#} + controls {stop.Height:0.#} > pill content {contentHeight:0.#}");
+
+            // A hat hanging above the pill stays inside the window, and the entry
+            // slide never pushes the pill past an edge.
+            Assert.True(pillRect.Top >= overlay.SeasonalTopOverhang - 0.5, $"{context}: pill top {pillRect.Top:0.#} < hat overhang {overlay.SeasonalTopOverhang:0.#}");
+            Assert.True(pillRect.Right + overlay.SeasonalAnchorRight <= overlay.Width + 0.5, $"{context}: hat right exceeds window");
+            Assert.InRange(overlay.SlideStartOffset, 0, Math.Max(0, WindowHeight(overlay) - pillRect.Bottom) + 0.5);
+        }
+        finally
+        {
+            overlay.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(OverlaySnapPosition.BottomCenter)]
+    [InlineData(OverlaySnapPosition.TopCenter)]
+    [InlineData(OverlaySnapPosition.LeftCenter)]
+    [InlineData(OverlaySnapPosition.RightCenter)]
+    public void ACustomTallHatGrowsTheWindowInsteadOfClipping(OverlaySnapPosition position) => RunWithController(controller =>
+    {
+        controller.Settings.OverlaySnapPosition = position;
+        controller.Settings.SeasonalPreview = "newyear";
+        controller.Settings.SeasonalTuning["newyear"] = new SeasonalIconTuning { Size = 60, OffsetX = 8, OffsetY = -60 };
+        var overlay = new RecordingOverlay(controller);
+        try
+        {
+            overlay.ShowLivePartial(TwoLineLiveText);
+            Assert.True(overlay.SeasonalIconActive);
+            Assert.Equal(60, overlay.SeasonalTopOverhang);
+            // No fixed cap: the window grows past the zone minimum for the tall hat.
+            var minimum = OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: true);
+            Assert.True(overlay.Height > minimum.Height, $"{position}: window={overlay.Height:0.#}, minimum={minimum.Height:0.#}");
+
+            var (pillHost, pill, _) = LayOut(overlay);
+            var pillRect = PillRect(overlay, pillHost, pill);
+            Assert.True(pillRect.Top >= overlay.SeasonalTopOverhang - 0.5, $"{position}: pill top {pillRect.Top:0.#} < overhang {overlay.SeasonalTopOverhang:0.#}");
+            Assert.True(pillRect.Bottom <= WindowHeight(overlay) + 0.5, $"{position}: pill bottom {pillRect.Bottom:0.#} > window {WindowHeight(overlay):0.#}");
+        }
+        finally
+        {
+            overlay.Close();
+        }
+    });
+
+    [Theory]
+    [InlineData(OverlaySnapPosition.BottomCenter, -940.0, 992.0)]
+    [InlineData(OverlaySnapPosition.TopCenter, -940.0, 284.0)]
+    [InlineData(OverlaySnapPosition.LeftCenter, -1424.0, 596.0)]
+    [InlineData(OverlaySnapPosition.RightCenter, -208.0, 596.0)]
+    public void SeasonalTargetOriginClampsEveryZoneIntoAnOffsetWorkingArea(OverlaySnapPosition position, double x, double y)
+    {
+        // A monitor left of the primary one, with the live window and a hat active.
+        var area = new Rect(-1440, 240, 1440, 900);
+        var size = OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: true);
+        var origin = OverlaySnapGeometry.TargetOrigin(position, area, size, seasonalIcon: true);
+
+        Assert.Equal(new Point(x, y), origin);
+        Assert.InRange(origin.X, area.Left, area.Right - size.Width);
+        Assert.InRange(origin.Y, area.Top, area.Bottom - size.Height);
+    }
+
+    [Fact]
+    public void SnapTargetsStayHiddenUntilADragAndClearTheirHighlight() => RunOnStaThread(() =>
+    {
+        var targets = new SnapTargetsOverlay();
+        try
+        {
+            // The helper layer exists but is never shown outside an active drag.
+            Assert.False(targets.IsVisible);
+            Assert.Null(targets.ActiveZone);
+
+            targets.SetActive(OverlaySnapPosition.LeftCenter);
+            Assert.Equal(OverlaySnapPosition.LeftCenter, targets.ActiveZone);
+
+            // Releasing the pointer hides it and drops the highlight, so nothing lingers.
+            targets.HideOverlay();
+            Assert.Null(targets.ActiveZone);
+            Assert.False(targets.IsVisible);
+        }
+        finally
+        {
+            targets.Close();
+        }
+    });
+
+    private static (System.Windows.Controls.Grid PillHost, System.Windows.Controls.Border Pill, System.Windows.Controls.ScrollViewer LiveViewport) LayOut(RecordingOverlay overlay)
+    {
+        // Arrange the content root directly at the configured window size. Showing the
+        // window would depend on the Application lifecycle of other WPF tests in the same
+        // process; the root gets exactly the space the window would give it.
+        var root = Assert.IsType<System.Windows.Controls.Grid>(overlay.Content);
+        root.Measure(new Size(overlay.Width, overlay.Height));
+        root.Arrange(new Rect(0, 0, overlay.Width, overlay.Height));
+        root.UpdateLayout();
+        var pillHost = Assert.IsType<System.Windows.Controls.Grid>(Assert.Single(root.Children));
+        var pill = Assert.IsType<System.Windows.Controls.Border>(Assert.Single(pillHost.Children));
+        var liveViewport = Descendants(pill).OfType<System.Windows.Controls.ScrollViewer>().Single(view => view.Content is System.Windows.Controls.TextBlock);
+        return (pillHost, pill, liveViewport);
+    }
+
+    /// <summary>The arranged window height when shown; the configured height otherwise.</summary>
+    private static double WindowHeight(RecordingOverlay overlay) => overlay.ActualHeight > 0 ? overlay.ActualHeight : overlay.Height;
+
+    private static Rect PillRect(RecordingOverlay overlay, System.Windows.Controls.Grid pillHost, System.Windows.Controls.Border pill)
+    {
+        // Measure inside the arranged content root: without a shown window the Window
+        // itself is not a reliable visual ancestor, the root grid is.
+        var root = Assert.IsType<System.Windows.Controls.Grid>(overlay.Content);
+        var slot = System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(pill);
+        var origin = pillHost.TransformToAncestor(root).Transform(new Point(0, 0));
+        return new Rect(origin.X + slot.X, origin.Y + slot.Y, slot.Width, slot.Height);
+    }
 
     private static void RunWithController(Action<AppController> action) => RunOnStaThread(() =>
     {
