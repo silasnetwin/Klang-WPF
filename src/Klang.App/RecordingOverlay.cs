@@ -746,13 +746,15 @@ public sealed class RecordingOverlay : ThemedWindow
         if(controller.Settings.OverlaySnapPosition==OverlaySnapPosition.TopCenter)
         {
             pillHost.VerticalAlignment=VerticalAlignment.Top;
-            pillHost.Margin=new Thickness(0,4+overhang,0,0);
+            pillHost.Margin=new Thickness(0,16+overhang,0,0);
             pill.VerticalAlignment=VerticalAlignment.Top;
         }
         else
         {
             pillHost.VerticalAlignment=VerticalAlignment.Bottom;
-            pillHost.Margin=new Thickness(0,0,0,4);
+            // Eight pixels below the pill: the shadow and the rounded bottom edge stay
+            // inside the transparent window instead of being cut at its edge.
+            pillHost.Margin=new Thickness(0,0,0,8);
             pill.VerticalAlignment=VerticalAlignment.Bottom;
         }
     }
@@ -1123,12 +1125,13 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         var minimum=OverlaySnapGeometry.WindowSizeFor(controller.Settings.OverlaySnapPosition,live);
         var target=PillTarget(live);
-        // The side pill is rotated: its visual bounding box swaps width and height.
-        var extent=IsVerticalLayout?new Size(target.Height,target.Width):target;
-        // 28 px is the documented vertical slack; a hat that reaches higher than 20 px
-        // above the pill needs its own 4 px inset on both sides.
-        var height=Math.Max(minimum.Height,Math.Max(extent.Height+28,SeasonalTopOverhang+extent.Height+8));
-        return new Size(Math.Max(minimum.Width,extent.Width+24),height);
+        // 16 px above the pill (for the seasonal hat) and 8 px below it (shadow and the
+        // rounded bottom edge). The side pill is rotated: its visual box swaps the axes
+        // and the hat overhang points sideways.
+        var overhang=SeasonalTopOverhang;
+        if(IsVerticalLayout)
+            return new Size(Math.Max(minimum.Width,target.Height+24+overhang),Math.Max(minimum.Height,target.Width+24));
+        return new Size(Math.Max(minimum.Width,target.Width+24),Math.Max(minimum.Height,target.Height+24+overhang));
     }
     /// <summary>
     /// Sizes the transparent window for the active zone and content. A taller live window

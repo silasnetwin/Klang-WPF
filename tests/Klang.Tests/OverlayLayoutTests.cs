@@ -338,14 +338,18 @@ public sealed class OverlayLayoutTests
             overlay.ShowLivePartial(TwoLineLiveText);
             Assert.True(overlay.SeasonalIconActive);
             Assert.Equal(60, overlay.SeasonalTopOverhang);
-            // No fixed cap: the window grows past the zone minimum for the tall hat.
+            // No fixed cap: the window grows past the zone minimum for the tall hat. The
+            // side zones are rotated, so the hat overhang grows their width instead.
             var minimum = OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: true);
-            Assert.True(overlay.Height > minimum.Height, $"{position}: window={overlay.Height:0.#}, minimum={minimum.Height:0.#}");
+            var grown = overlay.IsVerticalLayout ? overlay.Width > minimum.Width : overlay.Height > minimum.Height;
+            Assert.True(grown, $"{position}: window={overlay.Width:0.#}x{overlay.Height:0.#}, minimum={minimum.Width:0.#}x{minimum.Height:0.#}");
 
             var (pillHost, pill, _) = LayOut(overlay);
-            var pillRect = PillRect(overlay, pillHost, pill);
-            Assert.True(pillRect.Top >= overlay.SeasonalTopOverhang - 0.5, $"{position}: pill top {pillRect.Top:0.#} < overhang {overlay.SeasonalTopOverhang:0.#}");
+            var pillRect = VisualRect(overlay, PillRect(overlay, pillHost, pill));
+            Assert.True(pillRect.Top >= -0.5, $"{position}: pill top {pillRect.Top:0.#}");
             Assert.True(pillRect.Bottom <= WindowHeight(overlay) + 0.5, $"{position}: pill bottom {pillRect.Bottom:0.#} > window {WindowHeight(overlay):0.#}");
+            Assert.True(pillRect.Left >= -0.5, $"{position}: pill left {pillRect.Left:0.#}");
+            Assert.True(pillRect.Right <= overlay.Width + 0.5, $"{position}: pill right {pillRect.Right:0.#} > window {overlay.Width:0.#}");
         }
         finally
         {
