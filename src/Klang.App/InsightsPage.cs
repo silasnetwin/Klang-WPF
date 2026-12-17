@@ -38,23 +38,42 @@ public sealed partial class MainWindow
 
     // The studio palette: graphite surfaces, a single teal accent and light ink that keeps
     // its contrast on the dark cards in both application themes.
-    private static SolidColorBrush insightsPage=FrozenBrush(0x15,0x16,0x1C);
-    private static SolidColorBrush insightsSurface=FrozenBrush(0x1E,0x20,0x29);
-    private static SolidColorBrush insightsSurfaceAlt=FrozenBrush(0x28,0x2B,0x37);
-    private static SolidColorBrush insightsBorder=FrozenBrush(0x40,0x44,0x55);
-    private static SolidColorBrush insightsBorderStrong=FrozenBrush(0x58,0x5F,0x73);
-    private static SolidColorBrush insightsCardBorder=FrozenBrush(0x40,0x44,0x55);
-    private static SolidColorBrush insightsInk=FrozenBrush(0xF4,0xF6,0xFB);
-    private static SolidColorBrush insightsLabelInk=FrozenBrush(0xB5,0xBB,0xD0);
-    private static SolidColorBrush insightsNoteInk=FrozenBrush(0x9B,0xA2,0xB6);
-    private static SolidColorBrush insightsDarkInk=FrozenBrush(0x10,0x15,0x1B);
-    private static SolidColorBrush insightsTeal=FrozenBrush(0x35,0xE0,0xE6);
-    private static SolidColorBrush insightsTealDeep=FrozenBrush(0x2F,0x7C,0xF6);
+    // WPF brushes have thread affinity; WPF tests create windows on several STA threads.
+    // Thread-local instances keep each thread's visuals consistent (production has one
+    // UI thread, so it uses exactly one set).
+    [ThreadStatic] private static SolidColorBrush? insightsPageBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsSurfaceBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsSurfaceAltBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsBorderBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsBorderStrongBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsCardBorderBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsInkBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsLabelInkBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsNoteInkBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsDarkInkBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsTealBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsTealDeepBrush;
     private static Color insightsAccentColor=Color.FromRgb(0x35,0xE0,0xE6);
-    private static SolidColorBrush insightsTrack=FrozenBrush(0x28,0x2B,0x37);
-    private static SolidColorBrush insightsHeatEmpty=FrozenBrush(0x28,0x2B,0x37);
-    private static SolidColorBrush[] insightsHeatLevels=[FrozenTealAlpha(0x33),FrozenTealAlpha(0x59),FrozenTealAlpha(0x80),FrozenTealAlpha(0xA6),FrozenTealAlpha(0xCC)];
-    private static LinearGradientBrush insightsTealGradient=CreateTealGradient();
+    [ThreadStatic] private static SolidColorBrush? insightsTrackBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsHeatEmptyBrush;
+    [ThreadStatic] private static SolidColorBrush[]? insightsHeatLevelsForThread;
+    [ThreadStatic] private static LinearGradientBrush? insightsTealGradientForThread;
+    private static SolidColorBrush insightsPage=>insightsPageBrush??=FrozenBrush(0x15,0x16,0x1C);
+    private static SolidColorBrush insightsSurface=>insightsSurfaceBrush??=FrozenBrush(0x1E,0x20,0x29);
+    private static SolidColorBrush insightsSurfaceAlt=>insightsSurfaceAltBrush??=FrozenBrush(0x28,0x2B,0x37);
+    private static SolidColorBrush insightsBorder=>insightsBorderBrush??=FrozenBrush(0x40,0x44,0x55);
+    private static SolidColorBrush insightsBorderStrong=>insightsBorderStrongBrush??=FrozenBrush(0x58,0x5F,0x73);
+    private static SolidColorBrush insightsCardBorder=>insightsCardBorderBrush??=FrozenBrush(0x40,0x44,0x55);
+    private static SolidColorBrush insightsInk=>insightsInkBrush??=FrozenBrush(0xF4,0xF6,0xFB);
+    private static SolidColorBrush insightsLabelInk=>insightsLabelInkBrush??=FrozenBrush(0xB5,0xBB,0xD0);
+    private static SolidColorBrush insightsNoteInk=>insightsNoteInkBrush??=FrozenBrush(0x9B,0xA2,0xB6);
+    private static SolidColorBrush insightsDarkInk=>insightsDarkInkBrush??=FrozenBrush(0x10,0x15,0x1B);
+    private static SolidColorBrush insightsTeal=>insightsTealBrush??=FrozenBrush(0x35,0xE0,0xE6);
+    private static SolidColorBrush insightsTealDeep=>insightsTealDeepBrush??=FrozenBrush(0x2F,0x7C,0xF6);
+    private static SolidColorBrush insightsTrack=>insightsTrackBrush??=FrozenBrush(0x28,0x2B,0x37);
+    private static SolidColorBrush insightsHeatEmpty=>insightsHeatEmptyBrush??=FrozenBrush(0x28,0x2B,0x37);
+    private static SolidColorBrush[] insightsHeatLevels=>insightsHeatLevelsForThread??=[FrozenTealAlpha(0x33),FrozenTealAlpha(0x59),FrozenTealAlpha(0x80),FrozenTealAlpha(0xA6),FrozenTealAlpha(0xCC)];
+    private static LinearGradientBrush insightsTealGradient=>insightsTealGradientForThread??=CreateTealGradient();
 
     internal static void ApplyInsightsPalette(Palette palette)
     {

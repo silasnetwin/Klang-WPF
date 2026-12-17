@@ -711,17 +711,31 @@ public sealed partial class MainWindow : ThemedWindow
         var brush = new SolidColorBrush(Color.FromArgb(alpha, red, green, blue));
         return brush;
     }
-    private static SolidColorBrush HomeStudioBackground = HomeBrush(0x15, 0x16, 0x1C);
-    private static SolidColorBrush HomeStudioCard = HomeBrush(0x1E, 0x20, 0x29);
-    private static SolidColorBrush HomeStudioInk = HomeBrush(0xF4, 0xF6, 0xFB);
-    private static SolidColorBrush HomeStudioSecondary = HomeBrush(0xB5, 0xBB, 0xD0);
-    private static SolidColorBrush HomeStudioTertiary = HomeBrush(0x9B, 0xA2, 0xB6);
-    private static SolidColorBrush HomeStudioAccent = HomeBrush(0x35, 0xE0, 0xE6);
-    private static SolidColorBrush HomeStudioAccentInk = HomeBrush(0x35, 0xE0, 0xE6);
-    private static SolidColorBrush HomeStudioAccentSoft = HomeArgb(0x30, 0x35, 0xE0, 0xE6);
-    private static SolidColorBrush HomeStudioHairline = HomeArgb(0x2A, 0x9B, 0xA2, 0xB6);
-    private static SolidColorBrush HomeStudioMutedBar = HomeBrush(0x40, 0x44, 0x55);
-    private static SolidColorBrush HomeStudioWarm = HomeBrush(0xFF, 0xB0, 0x55);
+    // WPF brushes have thread affinity, and the test suite creates windows on several
+    // STA threads. Thread-local instances keep each thread's visuals consistent;
+    // production has a single UI thread, so it behaves exactly like one shared set.
+    [ThreadStatic] private static SolidColorBrush? homeStudioBackground;
+    [ThreadStatic] private static SolidColorBrush? homeStudioCard;
+    [ThreadStatic] private static SolidColorBrush? homeStudioInk;
+    [ThreadStatic] private static SolidColorBrush? homeStudioSecondary;
+    [ThreadStatic] private static SolidColorBrush? homeStudioTertiary;
+    [ThreadStatic] private static SolidColorBrush? homeStudioAccent;
+    [ThreadStatic] private static SolidColorBrush? homeStudioAccentInk;
+    [ThreadStatic] private static SolidColorBrush? homeStudioAccentSoft;
+    [ThreadStatic] private static SolidColorBrush? homeStudioHairline;
+    [ThreadStatic] private static SolidColorBrush? homeStudioMutedBar;
+    [ThreadStatic] private static SolidColorBrush? homeStudioWarm;
+    private static SolidColorBrush HomeStudioBackground=>homeStudioBackground??=HomeBrush(0x15,0x16,0x1C);
+    private static SolidColorBrush HomeStudioCard=>homeStudioCard??=HomeBrush(0x1E,0x20,0x29);
+    private static SolidColorBrush HomeStudioInk=>homeStudioInk??=HomeBrush(0xF4,0xF6,0xFB);
+    private static SolidColorBrush HomeStudioSecondary=>homeStudioSecondary??=HomeBrush(0xB5,0xBB,0xD0);
+    private static SolidColorBrush HomeStudioTertiary=>homeStudioTertiary??=HomeBrush(0x9B,0xA2,0xB6);
+    private static SolidColorBrush HomeStudioAccent=>homeStudioAccent??=HomeBrush(0x35,0xE0,0xE6);
+    private static SolidColorBrush HomeStudioAccentInk=>homeStudioAccentInk??=HomeBrush(0x35,0xE0,0xE6);
+    private static SolidColorBrush HomeStudioAccentSoft=>homeStudioAccentSoft??=HomeArgb(0x30,0x35,0xE0,0xE6);
+    private static SolidColorBrush HomeStudioHairline=>homeStudioHairline??=HomeArgb(0x2A,0x9B,0xA2,0xB6);
+    private static SolidColorBrush HomeStudioMutedBar=>homeStudioMutedBar??=HomeBrush(0x40,0x44,0x55);
+    private static SolidColorBrush HomeStudioWarm=>homeStudioWarm??=HomeBrush(0xFF,0xB0,0x55);
 
     internal static void ApplyHomePalette(Palette palette)
     {
