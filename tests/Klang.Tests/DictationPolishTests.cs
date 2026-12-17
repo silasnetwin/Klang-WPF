@@ -14,6 +14,17 @@ public sealed class DictationPolishTests
         Assert.Equal(expected,SpeechCleanup.RemoveUnambiguousFillers(input));
 
     [Fact]
+    public void SlangIsNotRewrittenIntoTechnicalVocabulary()
+    {
+        // The vocabulary and dictionary passes must never turn a normal slang word into
+        // a technical term; "geil" was reported as becoming "GEL".
+        var settings=new AppSettings{TechVocabulary=true,BusinessVocabulary=true,CorrectObviousMistakes=true,AutomaticPunctuation=true};
+        var result=OutputPipeline.Prepare("das war richtig geil",settings);
+        Assert.Contains("geil",result,StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("GEL",result);
+    }
+
+    [Fact]
     public void ProductionParakeetPreservesItsDecodedFormattingByDefault()
     {
         using var engine=new Klang.Transcription.ParakeetEngine();
