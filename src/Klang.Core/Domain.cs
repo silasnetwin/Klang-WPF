@@ -251,10 +251,14 @@ public sealed class AppSettings
         if (saved is not null) return saved;
         // Roblox and similar game overlays expose no Windows text provider. They can only
         // receive a paste, so use the explicit compatibility path instead of reporting a
-        // false insertion failure after the clipboard shortcut was delivered.
-        var strategy = executable.Equals("RobloxPlayerBeta.exe", StringComparison.OrdinalIgnoreCase)
-            ? InsertionStrategy.Compatibility
-            : InsertionStrategy.Automatic;
+        // false insertion failure after the clipboard shortcut was delivered. Terminals are
+        // the same case: Windows Terminal exposes its buffer as a read-only Text control,
+        // never as an editable field, but it accepts a paste (Shift+Insert).
+        var strategy = executable.ToLowerInvariant() switch
+        {
+            "robloxplayerbeta.exe" or "windowsterminal.exe" or "wt.exe" or "conhost.exe" or "openconsole.exe" or "cmd.exe" or "powershell.exe" or "pwsh.exe" => InsertionStrategy.Compatibility,
+            _ => InsertionStrategy.Automatic
+        };
         return new(executable, strategy, false, executable.ToLowerInvariant() switch
         {
             "outlook.exe" => "Format as a clear email, retaining the original language. Do not invent a subject or signature.",
