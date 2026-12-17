@@ -1066,7 +1066,7 @@ public sealed partial class MainWindow : ThemedWindow
         var micSelector = HomeComboBox(micChoices, micChoices.FirstOrDefault(device => device.Id == c.Settings.MicrophoneId) ?? micChoices[0]);
         // Full Windows device names stay readable: a wider box, an ellipsis for very
         // long names, and the complete name as a tooltip.
-        micSelector.Width = 230;
+        micSelector.Width = 300;
         micSelector.ItemTemplate = HomeComboTextTemplate(nameof(DeviceChoice.Name), nameof(DeviceChoice.Name));
         AutomationProperties.SetName(micSelector, "Mikrofon");
         micSelector.SelectionChanged += (_, _) =>

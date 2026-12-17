@@ -222,6 +222,35 @@ public sealed class OverlayLayoutTests
         }
     });
 
+    [Theory]
+    [InlineData(OverlaySnapPosition.BottomCenter)]
+    [InlineData(OverlaySnapPosition.TopCenter)]
+    [InlineData(OverlaySnapPosition.LeftCenter)]
+    [InlineData(OverlaySnapPosition.RightCenter)]
+    public void NoticeWindowKeepsTheWholePillInside(OverlaySnapPosition position) => RunWithController(controller =>
+    {
+        controller.Settings.OverlaySnapPosition = position;
+        controller.Settings.SeasonalPreview = "none";
+        var overlay = new RecordingOverlay(controller);
+        try
+        {
+            overlay.SetState(OperationState.Recording);
+            overlay.ShowNotice("No usable GPU was found. Using the CPU.", true);
+            var (pillHost, pill, _) = LayOut(overlay);
+            var pillRect = PillRect(overlay, pillHost, pill);
+
+            Assert.True(WindowHeight(overlay) >= pillRect.Height + 20, $"{position}: window={WindowHeight(overlay):0.#}, pill={pillRect.Height:0.#}");
+            Assert.True(pillRect.Top >= -0.5, $"{position}: pill top {pillRect.Top:0.#}");
+            Assert.True(pillRect.Bottom <= WindowHeight(overlay) + 0.5, $"{position}: pill bottom {pillRect.Bottom:0.#} > window {WindowHeight(overlay):0.#}");
+            Assert.True(pillRect.Left >= -0.5, $"{position}: pill left {pillRect.Left:0.#}");
+            Assert.True(pillRect.Right <= overlay.Width + 0.5, $"{position}: pill right {pillRect.Right:0.#} > window {overlay.Width:0.#}");
+        }
+        finally
+        {
+            overlay.Close();
+        }
+    });
+
     private const string TwoLineLiveText = "Ein längerer Live-Text, der sicher über zwei Zeilen umbricht und dabei die neuesten Wörter mit dem Cursor sichtbar hält.";
 
     [Theory]

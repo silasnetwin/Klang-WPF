@@ -595,15 +595,33 @@ public sealed class RecordingOverlay : ThemedWindow
         snapTimer=null;
         snapping=false;
     }
-    private void PositionOverlay()
+    /// <summary>
+    /// The transparent window always contains the pill, its inset and the shadow/hat
+    /// margin. Called while <see cref="positioning"/> is set, so resizing cannot re-enter.
+    /// </summary>
+    private void EnsurePillFits()
     {
-        // SetWindowPos can raise SizeChanged synchronously; never re-enter while positioning.
+        // The target size of the current mode, never a mid-animation actual size: a pill
+        // that is still shrinking must not re-inflate the window.
+        var target=PillTarget(livePartialActive);
+        var requiredWidth=target.Width+24;
+        var requiredHeight=target.Height+32;
+        var changed=false;
+        if(Width<requiredWidth-.5){Width=requiredWidth;changed=true;}
+        if(Height<requiredHeight-.5){Height=requiredHeight;changed=true;}
+        if(changed)UpdateLayout();
+    }
+    private void PositionOverlay()
+    {        // SetWindowPos can raise SizeChanged synchronously; never re-enter while positioning.
         if(closed||positioning||pointerDown||snapping)return;
         var handle=new WindowInteropHelper(this).Handle;
         if(handle==nint.Zero)return;
         positioning=true;
         try
         {
+            // Last line of defence: a state change that missed its size update must never
+            // leave the pill (live card, notice) larger than the transparent window.
+            EnsurePillFits();
             // Legacy custom pixels win only while the pill was never dropped into a snap zone.
             if(controller.Settings.OverlayPositionCustom)
             {
