@@ -27,9 +27,6 @@ public sealed class RecordingOverlay : ThemedWindow
     internal const double LivePillMaxWidth=420;
     private const double LivePillHeight=100, LiveTextHeight=36, LiveTextMaxWidth=390;
     private const double LiveTextPaddingX=14, LiveTextPaddingTop=10, LiveTextPaddingBottom=6;
-    // Upright capsule for the left and right snap zones: one unit, no second window.
-    private const double VerticalPillWidth=160, VerticalPillHeight=104, VerticalLivePillHeight=148;
-    private const double VerticalLiveTextWidth=140;
     private static readonly Color Slate=Color.FromRgb(0x38,0x38,0x40);
     private static readonly Color RecRed=Color.FromRgb(0xEF,0x44,0x44);
     private static readonly Color PauseAmber=Color.FromRgb(0xF5,0xA5,0x24);
@@ -77,6 +74,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly Grid compact = new();
     private readonly StackPanel recCluster=new(){Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
     private readonly TranslateTransform slide=new(0,6);
+    private readonly RotateTransform rotate=new();
     private readonly Stopwatch clock=new();
     private readonly DispatcherTimer timer;
     private readonly DispatcherTimer dismiss;
@@ -122,8 +120,10 @@ public sealed class RecordingOverlay : ThemedWindow
     internal double SlideStartOffset=>SlideStart();
     internal string LivePartialText=>livePartial;
     internal bool IsLivePreviewVisible=>livePartialActive&&liveRow.Visibility==Visibility.Visible;
-    /// <summary>True while the pill is docked at the left or right edge and uses the upright capsule.</summary>
+    /// <summary>True while the pill is docked at the left or right edge and is rotated upright.</summary>
     internal bool IsVerticalLayout=>OverlaySnapGeometry.IsVertical(controller.Settings.OverlaySnapPosition);
+    /// <summary>Render rotation of the pill in degrees (-90 at the side zones, 0 otherwise).</summary>
+    internal double PillRotation=>rotate.Angle;
     /// <summary>Visible height of the live text viewport (two lines plus its padding).</summary>
     internal double LiveTextViewportHeight=>liveScroll.MaxHeight;
     /// <summary>Inner padding of the live text viewport.</summary>
@@ -210,7 +210,12 @@ public sealed class RecordingOverlay : ThemedWindow
         recordingRow.Visibility=Visibility.Collapsed;
         Grid.SetRow(recordingRow,2);compact.Children.Add(recordingRow);
 
-        pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(IdleHeight/2),Padding=new Thickness(0),BorderThickness=new Thickness(1),SnapsToDevicePixels=true,Opacity=0,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
+        var pillTransform=new TransformGroup();
+        // The side zones rotate the whole pill by 90 degrees; the slide-in offset is
+        // applied after the rotation in the same group.
+        pillTransform.Children.Add(rotate);
+        pillTransform.Children.Add(slide);
+        pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(IdleHeight/2),Padding=new Thickness(0),BorderThickness=new Thickness(1),SnapsToDevicePixels=true,Opacity=0,RenderTransform=pillTransform,RenderTransformOrigin=new Point(.5,.5),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
         pillLayer.Children.Add(decorHost);System.Windows.Controls.Panel.SetZIndex(decorHost,0);
         pillLayer.Children.Add(compact);System.Windows.Controls.Panel.SetZIndex(compact,1);
         pill.Child=pillLayer;
@@ -393,16 +398,15 @@ public sealed class RecordingOverlay : ThemedWindow
             }
             EndLivePartial(restoreChrome:false);
         }
-        var vertical=IsVerticalLayout;
-        var width=value?(vertical?VerticalPillWidth:ActiveWidth):IdleWidth;
-        var height=value?(vertical?VerticalPillHeight:ActiveHeight):IdleHeight;
+        var width=value?ActiveWidth:IdleWidth;
+        var height=value?ActiveHeight:IdleHeight;
         var duration=SystemParameters.ClientAreaAnimation?TimeSpan.FromMilliseconds(180):TimeSpan.Zero;
         var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
         pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(width,duration){EasingFunction=ease});
         pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(height,duration){EasingFunction=ease});
         compact.BeginAnimation(OpacityProperty,new DoubleAnimation(value?1:0,duration){EasingFunction=ease});
-        pill.CornerRadius=new CornerRadius(value?(vertical?20:18):IdleHeight/2);
-        pill.Padding=value?(vertical?new Thickness(8,10,8,10):new Thickness(10,4,10,4)):new Thickness(0);
+        pill.CornerRadius=new CornerRadius(value?18:IdleHeight/2);
+        pill.Padding=value?new Thickness(10,4,10,4):new Thickness(0);
         // The pill size changed: anchor it again so the window always contains it.
         SeatPillInWindow();
         SeatSeasonalDecor();
@@ -604,14 +608,13 @@ public sealed class RecordingOverlay : ThemedWindow
     /// </summary>
     private void EnsurePillFits()
     {
-        // The target size of the current mode, never a mid-animation actual size: a pill
-        // that is still shrinking must not re-inflate the window.
-        var target=PillTarget(livePartialActive);
-        var requiredWidth=target.Width+24;
-        var requiredHeight=target.Height+32;
+        // The target size of the current mode (including the 90 degree rotation at the
+        // side zones), never a mid-animation actual size: a pill that is still shrinking
+        // must not re-inflate the window.
+        var required=ContentDrivenWindowSize(livePartialActive);
         var changed=false;
-        if(Width<requiredWidth-.5){Width=requiredWidth;changed=true;}
-        if(Height<requiredHeight-.5){Height=requiredHeight;changed=true;}
+        if(Width<required.Width-.5){Width=required.Width;changed=true;}
+        if(Height<required.Height-.5){Height=required.Height;changed=true;}
         if(changed)UpdateLayout();
     }
     private void PositionOverlay()
@@ -706,42 +709,37 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     /// <summary>
     /// Rearranges the one capsule for the active snap zone: the wide pill at the top and
-    /// bottom, the upright capsule at the left and right edges. There is never a second
-    /// window; live text, timer, waveform and actions share the same rounded surface.
+    /// bottom, the same pill rotated by 90 degrees at the left and right edges. There is
+    /// never a second window; live text, timer, waveform and actions share one surface.
     /// </summary>
     private void ApplySnapLayout()
     {
-        var vertical=IsVerticalLayout;
+        // The side pill is the normal horizontal pill rotated by 90 degrees, so the
+        // content keeps its readable horizontal layout in every zone.
+        rotate.Angle=IsVerticalLayout?-90:0;
         SeatPillInWindow();
-        waveform.Width=vertical?44:51;
+        waveform.Width=51;
         waveform.Height=22;
-        ConfigureRecordingRow(vertical);
-        ConfigureStatusRow(vertical);
+        ConfigureRecordingRow();
+        ConfigureStatusRow();
     }
     /// <summary>
     /// Anchors the pill inside its transparent window: the bottom zone keeps its pill on
-    /// the bottom edge, the top zone on the top edge, and the side zones centre the upright
-    /// capsule. The seasonal hat hangs above the pill, so it is given room too: a four
-    /// pixel inset leaves space for the border and the shadow everywhere else.
+    /// the bottom edge, the top zone on the top edge, and the side zones centre the
+    /// rotated capsule. The seasonal hat hangs above the pill, so it is given room too: a
+    /// four pixel inset leaves space for the border and the shadow everywhere else.
     /// </summary>
     private void SeatPillInWindow()
     {
         var overhang=SeasonalTopOverhang;
         if(IsVerticalLayout)
         {
+            // Rotated: the pill's layout box is larger than the window; centring both
+            // keeps the rotated visual inside the window.
             pillHost.Height=double.NaN;
+            pillHost.VerticalAlignment=VerticalAlignment.Center;
+            pillHost.Margin=new Thickness(0);
             pill.VerticalAlignment=VerticalAlignment.Center;
-            if(overhang>0)
-            {
-                // Top-align below the hat instead of centring it into the window edge.
-                pillHost.VerticalAlignment=VerticalAlignment.Top;
-                pillHost.Margin=new Thickness(0,overhang+4,0,0);
-            }
-            else
-            {
-                pillHost.VerticalAlignment=VerticalAlignment.Center;
-                pillHost.Margin=new Thickness(0);
-            }
             return;
         }
         pillHost.Height=PillTarget(livePartialActive).Height;
@@ -758,25 +756,10 @@ public sealed class RecordingOverlay : ThemedWindow
             pill.VerticalAlignment=VerticalAlignment.Bottom;
         }
     }
-    private void ConfigureRecordingRow(bool vertical)
+    private void ConfigureRecordingRow()
     {
         recordingRow.RowDefinitions.Clear();
         recordingRow.ColumnDefinitions.Clear();
-        if(vertical)
-        {
-            recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-            recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-            for(var row=0;row<3;row++)recordingRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-            Grid.SetRow(recCluster,0);Grid.SetColumn(recCluster,0);Grid.SetColumnSpan(recCluster,2);
-            Grid.SetRow(waveform,1);Grid.SetColumn(waveform,0);Grid.SetColumnSpan(waveform,2);
-            Grid.SetRow(cancelButton,2);Grid.SetColumn(cancelButton,0);Grid.SetColumnSpan(cancelButton,1);
-            Grid.SetRow(stopButton,2);Grid.SetColumn(stopButton,1);Grid.SetColumnSpan(stopButton,1);
-            recCluster.HorizontalAlignment=HorizontalAlignment.Center;
-            waveform.Margin=new Thickness(0,4,0,4);
-            cancelButton.Margin=new Thickness(0,4,2,0);
-            stopButton.Margin=new Thickness(2,4,0,0);
-            return;
-        }
         for(var column=0;column<4;column++)
             recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=column==1?new GridLength(1,GridUnitType.Star):GridLength.Auto});
         recordingRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
@@ -789,26 +772,10 @@ public sealed class RecordingOverlay : ThemedWindow
         cancelButton.Margin=new Thickness(2,0,2,0);
         stopButton.Margin=new Thickness(0);
     }
-    private void ConfigureStatusRow(bool vertical)
+    private void ConfigureStatusRow()
     {
         statusRow.RowDefinitions.Clear();
         statusRow.ColumnDefinitions.Clear();
-        if(vertical)
-        {
-            statusRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-            statusRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-            statusRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-            statusRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-            Grid.SetRow(statusIcon,0);Grid.SetColumn(statusIcon,0);Grid.SetColumnSpan(statusIcon,1);
-            Grid.SetRow(caption,0);Grid.SetColumn(caption,1);Grid.SetColumnSpan(caption,1);
-            Grid.SetRow(detail,1);Grid.SetColumn(detail,0);Grid.SetColumnSpan(detail,2);
-            caption.MaxWidth=VerticalLiveTextWidth;
-            detail.MaxWidth=VerticalLiveTextWidth;
-            detail.Margin=new Thickness(0,2,0,0);
-            detail.TextWrapping=TextWrapping.Wrap;
-            detail.TextTrimming=TextTrimming.None;
-            return;
-        }
         for(var column=0;column<3;column++)
             statusRow.ColumnDefinitions.Add(new ColumnDefinition{Width=column==2?new GridLength(1,GridUnitType.Star):GridLength.Auto});
         statusRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
@@ -1074,8 +1041,7 @@ public sealed class RecordingOverlay : ThemedWindow
     /// <summary>Turns the pill into the live card and grows it with a 200 ms ease-out.</summary>
     private void ApplyLiveChrome()
     {
-        var vertical=IsVerticalLayout;
-        pill.MaxWidth=vertical?VerticalPillWidth:LivePillMaxWidth;
+        pill.MaxWidth=LivePillMaxWidth;
         SeatPillInWindow();
         pill.Background=GlassSurface;
         pill.BorderBrush=GlassEdge;
@@ -1084,16 +1050,16 @@ public sealed class RecordingOverlay : ThemedWindow
         var animated=IsVisible&&SystemParameters.ClientAreaAnimation;
         var duration=animated?TimeSpan.FromMilliseconds(200):TimeSpan.Zero;
         var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
-        pill.CornerRadius=new CornerRadius(vertical?20:16);
-        pill.Padding=vertical?new Thickness(8):new Thickness(12,5,12,5);
-        liveText.MaxWidth=vertical?VerticalLiveTextWidth:LiveTextMaxWidth;
-        liveText.Width=vertical?VerticalLiveTextWidth:double.NaN;
-        liveScroll.Padding=vertical?new Thickness(0):new Thickness(LiveTextPaddingX,LiveTextPaddingTop,LiveTextPaddingX,LiveTextPaddingBottom);
-        var textViewport=vertical?LiveTextHeight:LiveTextHeight+LiveTextPaddingTop+LiveTextPaddingBottom;
+        pill.CornerRadius=new CornerRadius(16);
+        pill.Padding=new Thickness(12,5,12,5);
+        liveText.MaxWidth=LiveTextMaxWidth;
+        liveText.Width=double.NaN;
+        liveScroll.Padding=new Thickness(LiveTextPaddingX,LiveTextPaddingTop,LiveTextPaddingX,LiveTextPaddingBottom);
+        var textViewport=LiveTextHeight+LiveTextPaddingTop+LiveTextPaddingBottom;
         // The pill widens in one step and is revealed by the window animation.
         pill.BeginAnimation(FrameworkElement.WidthProperty,null);
-        pill.Width=vertical?VerticalPillWidth:LivePillMaxWidth;
-        var pillHeight=vertical?VerticalLivePillHeight:LivePillHeight;
+        pill.Width=LivePillMaxWidth;
+        var pillHeight=LivePillHeight;
         if(animated)
         {
             pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(pillHeight,duration){EasingFunction=ease});
@@ -1144,9 +1110,8 @@ public sealed class RecordingOverlay : ThemedWindow
     /// </summary>
     private Size PillTarget(bool live)
     {
-        var vertical=IsVerticalLayout;
-        if(live) return vertical?new Size(VerticalPillWidth,VerticalLivePillHeight):new Size(LivePillMaxWidth,LivePillHeight);
-        if(expanded) return vertical?new Size(VerticalPillWidth,VerticalPillHeight):new Size(ActiveWidth,ActiveHeight);
+        if(live) return new Size(LivePillMaxWidth,LivePillHeight);
+        if(expanded) return new Size(ActiveWidth,ActiveHeight);
         return new Size(IdleWidth,IdleHeight);
     }
     /// <summary>
@@ -1158,10 +1123,12 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         var minimum=OverlaySnapGeometry.WindowSizeFor(controller.Settings.OverlaySnapPosition,live);
         var target=PillTarget(live);
+        // The side pill is rotated: its visual bounding box swaps width and height.
+        var extent=IsVerticalLayout?new Size(target.Height,target.Width):target;
         // 28 px is the documented vertical slack; a hat that reaches higher than 20 px
         // above the pill needs its own 4 px inset on both sides.
-        var height=Math.Max(minimum.Height,Math.Max(target.Height+28,SeasonalTopOverhang+target.Height+8));
-        return new Size(Math.Max(minimum.Width,target.Width+24),height);
+        var height=Math.Max(minimum.Height,Math.Max(extent.Height+28,SeasonalTopOverhang+extent.Height+8));
+        return new Size(Math.Max(minimum.Width,extent.Width+24),height);
     }
     /// <summary>
     /// Sizes the transparent window for the active zone and content. A taller live window

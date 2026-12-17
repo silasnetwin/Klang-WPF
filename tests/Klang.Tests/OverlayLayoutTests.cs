@@ -36,11 +36,11 @@ public sealed class OverlayLayoutTests
     [Theory]
     [InlineData(OverlaySnapPosition.LeftCenter)]
     [InlineData(OverlaySnapPosition.RightCenter)]
-    public void SideZonesUseTheUprightCapsule(OverlaySnapPosition position)
+    public void SideZonesRotateTheWidePill(OverlaySnapPosition position)
     {
         Assert.True(OverlaySnapGeometry.IsVertical(position));
         Assert.Equal(new Size(OverlaySnapGeometry.VerticalWindowWidth, OverlaySnapGeometry.VerticalWindowHeight), OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: false));
-        Assert.Equal(new Size(OverlaySnapGeometry.VerticalWindowWidth, OverlaySnapGeometry.VerticalLiveWindowHeight), OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: true));
+        Assert.Equal(new Size(OverlaySnapGeometry.VerticalLiveWindowWidth, OverlaySnapGeometry.VerticalLiveWindowHeight), OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: true));
     }
 
     [Fact]
@@ -70,8 +70,8 @@ public sealed class OverlayLayoutTests
     [Theory]
     [InlineData(OverlaySnapPosition.BottomCenter, 856.0, 940.0)]
     [InlineData(OverlaySnapPosition.TopCenter, 856.0, 16.0)]
-    [InlineData(OverlaySnapPosition.LeftCenter, 16.0, 450.0)]
-    [InlineData(OverlaySnapPosition.RightCenter, 1712.0, 450.0)]
+    [InlineData(OverlaySnapPosition.LeftCenter, 16.0, 422.0)]
+    [InlineData(OverlaySnapPosition.RightCenter, 1844.0, 422.0)]
     public void TargetOriginPlacesEachZoneAgainstItsEdge(OverlaySnapPosition position, double x, double y)
         => Assert.Equal(new Point(x, y), OverlaySnapGeometry.TargetOrigin(position, Screen, OverlaySnapGeometry.WindowSizeFor(position, false), seasonalIcon: false));
 
@@ -167,26 +167,29 @@ public sealed class OverlayLayoutTests
     });
 
     [Fact]
-    public void SideZonesBuildOneUprightCapsuleForRecordingAndLiveText() => RunWithController(controller =>
+    public void SideZonesRotateOneWidePillForRecordingAndLiveText() => RunWithController(controller =>
     {
         controller.Settings.OverlaySnapPosition = OverlaySnapPosition.RightCenter;
         controller.Settings.SeasonalPreview = "none";
         var overlay = new RecordingOverlay(controller);
         Assert.True(overlay.IsVerticalLayout);
+        Assert.Equal(-90, overlay.PillRotation);
         Assert.Equal(OverlaySnapGeometry.VerticalWindowWidth, overlay.Width);
         Assert.Equal(OverlaySnapGeometry.VerticalWindowHeight, overlay.Height);
 
         overlay.ShowLivePartial("Hallo Welt");
 
         Assert.True(overlay.IsLivePreviewVisible);
+        Assert.Equal(OverlaySnapGeometry.VerticalLiveWindowWidth, overlay.Width);
         Assert.Equal(OverlaySnapGeometry.VerticalLiveWindowHeight, overlay.Height);
-        Assert.Equal(36, overlay.LiveTextViewportHeight);
+        Assert.Equal(52, overlay.LiveTextViewportHeight);
 
-        // Moving the dock to the other side keeps the same upright unit.
+        // Moving the dock to the other side keeps the same rotated unit.
         controller.Settings.OverlaySnapPosition = OverlaySnapPosition.LeftCenter;
         overlay.ResetPosition();
         Assert.True(overlay.IsVerticalLayout);
-        Assert.Equal(OverlaySnapGeometry.VerticalWindowWidth, overlay.Width);
+        Assert.Equal(-90, overlay.PillRotation);
+        Assert.Equal(OverlaySnapGeometry.VerticalLiveWindowWidth, overlay.Width);
         Assert.Equal(OverlaySnapGeometry.VerticalLiveWindowHeight, overlay.Height);
     });
 
@@ -207,10 +210,11 @@ public sealed class OverlayLayoutTests
             // window: WPF window creation depends on the Application lifecycle of other tests.
             var (pillHost, pill, liveViewport) = LayOut(overlay);
             var pillRect = PillRect(overlay, pillHost, pill);
+            var visual = VisualRect(overlay, pillRect);
 
-            Assert.True(WindowHeight(overlay) >= pillRect.Height + 20, $"window={WindowHeight(overlay):0.#}, pill={pillRect.Height:0.#}");
-            Assert.True(pillRect.Top >= 0, $"pill top {pillRect.Top:0.#} is above the window");
-            Assert.True(pillRect.Bottom <= WindowHeight(overlay) + 0.5, $"pill bottom {pillRect.Bottom:0.#} is below the window {WindowHeight(overlay):0.#}");
+            Assert.True(WindowHeight(overlay) >= visual.Height + 20, $"window={WindowHeight(overlay):0.#}, pill={visual.Height:0.#}");
+            Assert.True(visual.Top >= 0, $"pill top {visual.Top:0.#} is above the window");
+            Assert.True(visual.Bottom <= WindowHeight(overlay) + 0.5, $"pill bottom {visual.Bottom:0.#} is below the window {WindowHeight(overlay):0.#}");
 
             var liveOrigin = liveViewport.TransformToAncestor(pill).Transform(new Point(0, 0));
             Assert.True(liveOrigin.Y >= 0);
@@ -238,12 +242,13 @@ public sealed class OverlayLayoutTests
             overlay.ShowNotice("No usable GPU was found. Using the CPU.", true);
             var (pillHost, pill, _) = LayOut(overlay);
             var pillRect = PillRect(overlay, pillHost, pill);
+            var visual = VisualRect(overlay, pillRect);
 
-            Assert.True(WindowHeight(overlay) >= pillRect.Height + 20, $"{position}: window={WindowHeight(overlay):0.#}, pill={pillRect.Height:0.#}");
-            Assert.True(pillRect.Top >= -0.5, $"{position}: pill top {pillRect.Top:0.#}");
-            Assert.True(pillRect.Bottom <= WindowHeight(overlay) + 0.5, $"{position}: pill bottom {pillRect.Bottom:0.#} > window {WindowHeight(overlay):0.#}");
-            Assert.True(pillRect.Left >= -0.5, $"{position}: pill left {pillRect.Left:0.#}");
-            Assert.True(pillRect.Right <= overlay.Width + 0.5, $"{position}: pill right {pillRect.Right:0.#} > window {overlay.Width:0.#}");
+            Assert.True(WindowHeight(overlay) >= visual.Height + 20, $"{position}: window={WindowHeight(overlay):0.#}, pill={visual.Height:0.#}");
+            Assert.True(visual.Top >= -0.5, $"{position}: pill top {visual.Top:0.#}");
+            Assert.True(visual.Bottom <= WindowHeight(overlay) + 0.5, $"{position}: pill bottom {visual.Bottom:0.#} > window {WindowHeight(overlay):0.#}");
+            Assert.True(visual.Left >= -0.5, $"{position}: pill left {visual.Left:0.#}");
+            Assert.True(visual.Right <= overlay.Width + 0.5, $"{position}: pill right {visual.Right:0.#} > window {overlay.Width:0.#}");
         }
         finally
         {
@@ -274,18 +279,20 @@ public sealed class OverlayLayoutTests
             overlay.ShowLivePartial(TwoLineLiveText);
             Assert.True(overlay.IsLivePreviewVisible);
             Assert.Equal(seasonal, overlay.SeasonalIconActive);
-            Assert.Equal(overlay.IsVerticalLayout ? 36 : 52, overlay.LiveTextViewportHeight);
+            Assert.Equal(52, overlay.LiveTextViewportHeight);
 
             var (pillHost, pill, viewport) = LayOut(overlay);
             var pillRect = PillRect(overlay, pillHost, pill);
+            // The side zones rotate the pill: compare its visual bounds, not the slot.
+            var visual = VisualRect(overlay, pillRect);
             var context = $"{position}/{seasonal}";
 
             // The transparent window keeps at least 20 px around the pill.
-            Assert.True(WindowHeight(overlay) >= pillRect.Height + 20, $"{context}: window={WindowHeight(overlay):0.#}, pill={pillRect.Height:0.#}");
-            Assert.True(pillRect.Top >= -0.5, $"{context}: pill top {pillRect.Top:0.#}");
-            Assert.True(pillRect.Bottom <= WindowHeight(overlay) + 0.5, $"{context}: pill bottom {pillRect.Bottom:0.#} > window {WindowHeight(overlay):0.#}");
-            Assert.True(pillRect.Left >= -0.5, $"{context}: pill left {pillRect.Left:0.#}");
-            Assert.True(pillRect.Right <= overlay.Width + 0.5, $"{context}: pill right {pillRect.Right:0.#} > window {overlay.Width:0.#}");
+            Assert.True(WindowHeight(overlay) >= visual.Height + 20, $"{context}: window={WindowHeight(overlay):0.#}, pill={visual.Height:0.#}");
+            Assert.True(visual.Top >= -0.5, $"{context}: pill top {visual.Top:0.#}");
+            Assert.True(visual.Bottom <= WindowHeight(overlay) + 0.5, $"{context}: pill bottom {visual.Bottom:0.#} > window {WindowHeight(overlay):0.#}");
+            Assert.True(visual.Left >= -0.5, $"{context}: pill left {visual.Left:0.#}");
+            Assert.True(visual.Right <= overlay.Width + 0.5, $"{context}: pill right {visual.Right:0.#} > window {overlay.Width:0.#}");
 
             // The live text viewport is inside the pill.
             var viewportOrigin = viewport.TransformToAncestor(pill).Transform(new Point(0, 0));
@@ -299,10 +306,15 @@ public sealed class OverlayLayoutTests
             Assert.True(overlay.LiveTextViewportHeight + stop.Height <= contentHeight + 0.5, $"{context}: viewport {overlay.LiveTextViewportHeight:0.#} + controls {stop.Height:0.#} > pill content {contentHeight:0.#}");
 
             // A hat hanging above the pill stays inside the window, and the entry
-            // slide never pushes the pill past an edge.
-            Assert.True(pillRect.Top >= overlay.SeasonalTopOverhang - 0.5, $"{context}: pill top {pillRect.Top:0.#} < hat overhang {overlay.SeasonalTopOverhang:0.#}");
-            Assert.True(pillRect.Right + overlay.SeasonalAnchorRight <= overlay.Width + 0.5, $"{context}: hat right exceeds window");
-            Assert.InRange(overlay.SlideStartOffset, 0, Math.Max(0, WindowHeight(overlay) - pillRect.Bottom) + 0.5);
+            // slide never pushes the pill past an edge. The rotated side zones centre
+            // the capsule, so the hat-specific checks only apply to the horizontal pill.
+            if(!overlay.IsVerticalLayout)
+            {
+                Assert.True(pillRect.Top >= overlay.SeasonalTopOverhang - 0.5, $"{context}: pill top {pillRect.Top:0.#} < hat overhang {overlay.SeasonalTopOverhang:0.#}");
+                Assert.True(pillRect.Right + overlay.SeasonalAnchorRight <= overlay.Width + 0.5, $"{context}: hat right exceeds window");
+                Assert.InRange(overlay.SlideStartOffset, 0, Math.Max(0, WindowHeight(overlay) - pillRect.Bottom) + 0.5);
+            }
+            else Assert.InRange(overlay.SlideStartOffset, 0, 6);
         }
         finally
         {
@@ -344,8 +356,8 @@ public sealed class OverlayLayoutTests
     [Theory]
     [InlineData(OverlaySnapPosition.BottomCenter, -940.0, 992.0)]
     [InlineData(OverlaySnapPosition.TopCenter, -940.0, 284.0)]
-    [InlineData(OverlaySnapPosition.LeftCenter, -1424.0, 596.0)]
-    [InlineData(OverlaySnapPosition.RightCenter, -208.0, 596.0)]
+    [InlineData(OverlaySnapPosition.LeftCenter, -1424.0, 466.0)]
+    [InlineData(OverlaySnapPosition.RightCenter, -140.0, 466.0)]
     public void SeasonalTargetOriginClampsEveryZoneIntoAnOffsetWorkingArea(OverlaySnapPosition position, double x, double y)
     {
         // A monitor left of the primary one, with the live window and a hat active.
@@ -399,6 +411,14 @@ public sealed class OverlayLayoutTests
 
     /// <summary>The arranged window height when shown; the configured height otherwise.</summary>
     private static double WindowHeight(RecordingOverlay overlay) => overlay.ActualHeight > 0 ? overlay.ActualHeight : overlay.Height;
+
+    /// <summary>
+    /// The pill's visual bounds. The side zones rotate it by 90 degrees around its
+    /// centre, so the layout slot swaps width and height.
+    /// </summary>
+    private static Rect VisualRect(RecordingOverlay overlay, Rect pillRect) => overlay.IsVerticalLayout
+        ? new Rect(pillRect.Left + (pillRect.Width - pillRect.Height) / 2, pillRect.Top + (pillRect.Height - pillRect.Width) / 2, pillRect.Height, pillRect.Width)
+        : pillRect;
 
     private static Rect PillRect(RecordingOverlay overlay, System.Windows.Controls.Grid pillHost, System.Windows.Controls.Border pill)
     {

@@ -23,19 +23,21 @@ public static class OverlaySnapGeometry
     /// well, otherwise the rounded top of the pill is clipped at the window edge.
     /// </summary>
     public const double HorizontalLiveWindowHeight = 132;
-    /// <summary>Transparent window around the upright side capsule.</summary>
-    public const double VerticalWindowWidth = 192;
-    public const double VerticalWindowHeight = 140;
-    /// <summary>Taller side window while the compact live block sits above the controls.</summary>
-    public const double VerticalLiveWindowHeight = 188;
+    /// <summary>Transparent window around the upright side capsule (the wide pill rotated by 90°).</summary>
+    public const double VerticalWindowWidth = 60;
+    public const double VerticalLiveWindowWidth = 124;
+    public const double VerticalWindowHeight = 196;
+    /// <summary>Taller side window while the live card is shown (the rotated live pill).</summary>
+    public const double VerticalLiveWindowHeight = 448;
 
-    /// <summary>The side snap zones use the upright capsule; top and bottom stay horizontal.</summary>
+    /// <summary>The side snap zones rotate the pill; top and bottom stay horizontal.</summary>
     public static bool IsVertical(OverlaySnapPosition position) =>
         position is OverlaySnapPosition.LeftCenter or OverlaySnapPosition.RightCenter;
 
     /// <summary>The transparent overlay window for one zone and the current content.</summary>
     public static Size WindowSizeFor(OverlaySnapPosition position, bool livePanelVisible) => IsVertical(position)
-        ? new(VerticalWindowWidth, livePanelVisible ? VerticalLiveWindowHeight : VerticalWindowHeight)
+        ? new(livePanelVisible ? VerticalLiveWindowWidth : VerticalWindowWidth,
+              livePanelVisible ? VerticalLiveWindowHeight : VerticalWindowHeight)
         : new(livePanelVisible ? HorizontalLiveWindowWidth : HorizontalWindowWidth,
               livePanelVisible ? HorizontalLiveWindowHeight : HorizontalWindowHeight);
 
