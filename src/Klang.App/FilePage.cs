@@ -48,9 +48,19 @@ public sealed partial class MainWindow
         });
         var resetOutput=Ui.Button("Standardordner",()=>{c.Settings.FileOutputFolder="";c.SaveSettings();UpdateOutputSummary();});
         if(!fileRowsHandlerAttached){fileRowsHandlerAttached=true;fileRows.CollectionChanged+=(_,_)=>UpdateFileQueueEmptyState();}
-        var content=Ui.Stack(
-            Ui.Card(Ui.Text("Aufnahmen und Videos in durchsuchbaren Text verwandeln",24),Ui.Text("Audio, Video oder einen Ordner hier ablegen. Dateien werden lokal nacheinander verarbeitet, auch unterstützte Dateien in Unterordnern. Exporte landen in einem Unterordner „Klang Transcripts“ neben der Quelle.",14,true),Ui.Row(Ui.AsyncButton("Dateien wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio und Video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true),Ui.AsyncButton("Ordner wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);})),Ui.Text("Exportformat",12,true),Ui.Choice(new[]{"TXT","SRT","VTT"},exportFormat,x=>exportFormat=x),outputSummary,Ui.Row(chooseOutput,resetOutput)),
-            Ui.Card(Ui.Text("Warteschlange",17),queueProgress,queueProgressBar,queueEmptyState,fileQueueList,Ui.Row(pauseQueueButton,resumeQueueButton,cancelQueueButton)));
+        var importContent=Ui.Stack(
+            Ui.Text("Audio oder Video hier ablegen",20),
+            Ui.Text("Auch Ordner werden nach unterstützten Dateien durchsucht. Die Verarbeitung bleibt auf diesem PC.",13,true),
+            Ui.Row(Ui.AsyncButton("Dateien wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio und Video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true),Ui.AsyncButton("Ordner wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);})),
+            Ui.Text("Exportformat",12,true),Ui.Choice(new[]{"TXT","SRT","VTT"},exportFormat,x=>exportFormat=x),outputSummary,Ui.Row(chooseOutput,resetOutput));
+        var dropZone=new Border{Child=importContent,Padding=new Thickness(22,18,22,18),CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,0,14),AllowDrop=true};
+        dropZone.SetResourceReference(Border.BackgroundProperty,"Card");dropZone.SetResourceReference(Border.BorderBrushProperty,"BorderStrong");
+        dropZone.DragEnter+=(_,e)=>{dropZone.SetResourceReference(Border.BorderBrushProperty,"Accent");e.Effects=System.Windows.DragDropEffects.Copy;e.Handled=true;};
+        dropZone.DragOver+=(_,e)=>{e.Effects=System.Windows.DragDropEffects.Copy;e.Handled=true;};
+        dropZone.DragLeave+=(_,_)=>dropZone.SetResourceReference(Border.BorderBrushProperty,"BorderStrong");
+        dropZone.Drop+=async(_,e)=>{dropZone.SetResourceReference(Border.BorderBrushProperty,"BorderStrong");if(e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] paths)await ProcessFilesAsync(paths);e.Handled=true;};
+        var queueCard=Ui.Card(Ui.Text("Warteschlange",17),queueProgress,queueProgressBar,queueEmptyState,fileQueueList,Ui.Row(pauseQueueButton,resumeQueueButton,cancelQueueButton));
+        var content=Ui.Stack(dropZone,queueCard);
         UpdateFileQueueEmptyState();
         RefreshQueueControls();
         return content;
@@ -65,8 +75,8 @@ public sealed partial class MainWindow
         text.SetValue(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis);
         var template=new DataTemplate{VisualTree=text};
         var list=new ListBox{ItemsSource=fileRows,MinHeight=170,MaxHeight=350,ItemTemplate=template};
-        copyTranscriptMenu=new MenuItem{Header="Copy transcript",Icon=Ui.Icon(Ui.CopySvgIcon,14),IsEnabled=false};
-        openTranscriptMenu=new MenuItem{Header="Open transcript file",Icon=Ui.Icon(Ui.FilesSvgIcon,14),IsEnabled=false};
+        copyTranscriptMenu=new MenuItem{Header="Transkript kopieren",Icon=Ui.Icon(Ui.CopySvgIcon,14),IsEnabled=false};
+        openTranscriptMenu=new MenuItem{Header="Transkriptdatei öffnen",Icon=Ui.Icon(Ui.FilesSvgIcon,14),IsEnabled=false};
         copyTranscriptMenu.Click+=(_,_)=>CopySelectedFileTranscript();
         openTranscriptMenu.Click+=(_,_)=>OpenSelectedFileTranscript();
         list.ContextMenu=new ContextMenu{Items={copyTranscriptMenu,openTranscriptMenu}};
@@ -132,6 +142,12 @@ public sealed partial class MainWindow
         if(pauseQueueButton is not null)pauseQueueButton.IsEnabled=fileQueue is not null&&!queuePaused;
         if(resumeQueueButton is not null)resumeQueueButton.IsEnabled=fileQueue is not null&&queuePaused;
         if(cancelQueueButton is not null)cancelQueueButton.IsEnabled=fileQueue is not null;
+        var visible=fileQueue is not null?Visibility.Visible:Visibility.Collapsed;
+        if(pauseQueueButton is not null)pauseQueueButton.Visibility=fileQueue is not null&&!queuePaused?Visibility.Visible:Visibility.Collapsed;
+        if(resumeQueueButton is not null)resumeQueueButton.Visibility=fileQueue is not null&&queuePaused?Visibility.Visible:Visibility.Collapsed;
+        if(cancelQueueButton is not null)cancelQueueButton.Visibility=visible;
+        if(queueProgressBar is not null)queueProgressBar.Visibility=visible;
+        if(queueProgress is not null)queueProgress.Visibility=visible;
     }
     internal static IReadOnlyList<string> ExpandFileQueuePaths(IEnumerable<string> paths,ISet<string> extensions,ICollection<string>? issues=null)
     {

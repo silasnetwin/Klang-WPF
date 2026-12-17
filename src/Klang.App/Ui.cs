@@ -11,10 +11,10 @@ internal static class Ui
         internal const double SpaceLg = 16;
         internal const double SpaceXl = 24;
         internal const double SpaceXxl = 32;
-        internal const double RadiusControl = 4;
-        internal const double RadiusCard = 12;
-        internal const double RadiusHero = 16;
-        internal static readonly Thickness CardPadding = new(20, 16, 20, 16);
+        internal const double RadiusControl = 10;
+        internal const double RadiusCard = 16;
+        internal const double RadiusHero = 20;
+        internal static readonly Thickness CardPadding = new(24, 20, 24, 20);
     }
 
     internal const string BarChartSvgIcon = "bar-chart";
@@ -215,15 +215,15 @@ internal static class Ui
     internal static Grid CompactSettingRow(string title, string? description, UIElement control)
     {
         var row = SettingRow(title, description, control);
-        row.Margin = new Thickness(0,0,0,2);
-        row.MinHeight = 44;
+        row.Margin = new Thickness(0,0,0,4);
+        row.MinHeight = 60;
         return row;
     }
     internal static Grid SettingRow(string title, string? description, UIElement control)
     {
         if(string.IsNullOrWhiteSpace(AutomationProperties.GetName(control)))AutomationProperties.SetName(control,title);
         if(description is not null&&string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(control)))AutomationProperties.SetHelpText(control,description);
-        var row = new Grid { Margin = new Thickness(0,0,0,14), MinHeight = 56 };
+        var row = new Grid { Margin = new Thickness(0,0,0,12), MinHeight = 64 };
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var copy = new StackPanel { Margin = new Thickness(0,0,24,0), VerticalAlignment = VerticalAlignment.Center };
@@ -238,7 +238,7 @@ internal static class Ui
         }
         row.Children.Add(copy);
         Grid.SetColumn(control,1);
-        if(control is FrameworkElement element){element.VerticalAlignment=VerticalAlignment.Center;element.Margin=new Thickness(0);element.MaxWidth=320;}
+        if(control is FrameworkElement element){element.VerticalAlignment=VerticalAlignment.Center;element.Margin=new Thickness(0);element.MaxWidth=280;if(control is ComboBox or TextBox)element.Width=240;}
         row.Children.Add(control);
         return row;
     }

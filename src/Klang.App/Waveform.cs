@@ -74,7 +74,10 @@ public sealed class Waveform : FrameworkElement
 
     private static System.Windows.Media.Brush CreateInkBrush()
     {
-        var brush=new SolidColorBrush(Color.FromRgb(0xF4,0xF4,0xF6));
+        var brush=new LinearGradientBrush{StartPoint=new System.Windows.Point(0,0),EndPoint=new System.Windows.Point(1,0)};
+        brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x35,0xE0,0xE6),0));
+        brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x2F,0x7C,0xF6),.55));
+        brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x74,0x62,0xFF),1));
         brush.Freeze();
         return brush;
     }

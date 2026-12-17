@@ -25,6 +25,8 @@ public sealed partial class MainWindow
         Button NavButton(string label,string key,string path)
         {
             var button=Ui.Button("",()=>Navigate(key));
+            var labelBlock=new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0),FontSize=13};
+            button.Tag=labelBlock;
             button.Content=new StackPanel
             {
                 Orientation=Orientation.Horizontal,
@@ -32,7 +34,7 @@ public sealed partial class MainWindow
                 Children=
                 {
                     Ui.Icon(path,16),
-                    new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0),FontSize=13}
+                    labelBlock
                 }
             };
             button.HorizontalAlignment=HorizontalAlignment.Stretch;
@@ -49,6 +51,7 @@ public sealed partial class MainWindow
 
         // Align the mark with the navigation rows instead of pinning it to the rail edge.
         var brand=new Border{Child=Ui.BrandLogoTrimmed(30),Margin=new Thickness(20,16,4,18),HorizontalAlignment=HorizontalAlignment.Left};
+        navigationBrand=brand;
         var main=new StackPanel{Margin=new Thickness(12,0,12,0),VerticalAlignment=VerticalAlignment.Top};
         foreach(var (label,key,path) in new[]
         {
@@ -71,12 +74,13 @@ public sealed partial class MainWindow
             BorderThickness=new Thickness(0,0,1,0),
             Padding=new Thickness(0)
         };
+        mainNavigationRail=rail;
         rail.SetResourceReference(Border.BackgroundProperty,"Sidebar");rail.SetResourceReference(Border.BorderBrushProperty,"Line");return rail;
     }
 
     private sealed record SettingsSearchResult(string Label,string Group,string Key,string Match)
     {
-        public string Description=>$"{Group} - Matching setting: {Match}";
+        public string Description=>$"{Group} · Passende Einstellung: {Match}";
         public string AutomationName=>$"{Label} - {Description}";
     }
 
@@ -136,7 +140,7 @@ public sealed partial class MainWindow
         resultStack.AppendChild(resultDescription);
         resultTemplate.VisualTree=resultStack;
         searchResults.ItemTemplate=resultTemplate;
-        var noMatches=Ui.Text("No matching settings found.",12);
+        var noMatches=Ui.Text("Keine passenden Einstellungen gefunden.",12);
         noMatches.Margin=new Thickness(2,8,0,0);
         noMatches.Visibility=Visibility.Collapsed;
         searchPanel.Children.Add(searchLabel);
@@ -179,7 +183,7 @@ public sealed partial class MainWindow
                 settingsGroupExpanded[group.Key]=expanded;
                 groupItems.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;
                 chevron.Data=Geometry.Parse(expanded?"M1,3 L4,6 L7,3":"M3,1 L6,4 L3,7");
-                AutomationProperties.SetHelpText(groupHeader,expanded?"Collapse category":"Expand category");
+                AutomationProperties.SetHelpText(groupHeader,expanded?"Kategorie einklappen":"Kategorie ausklappen");
                 // Cached settings pages must pick up the new category state on their next visit.
                 InvalidateSettingsPageCache();
             };
@@ -191,7 +195,7 @@ public sealed partial class MainWindow
             groupHeader.Padding=new Thickness(12,4,8,4);
             groupHeader.Margin=new Thickness(0,8,0,2);
             AutomationProperties.SetName(groupHeader,$"{group.Key} settings category");
-            AutomationProperties.SetHelpText(groupHeader,groupItems.Visibility==Visibility.Visible?"Collapse category":"Expand category");
+            AutomationProperties.SetHelpText(groupHeader,groupItems.Visibility==Visibility.Visible?"Kategorie einklappen":"Kategorie ausklappen");
             navigation.Children.Add(groupHeader);
             foreach(var destination in destinations)
             {
@@ -201,16 +205,33 @@ public sealed partial class MainWindow
                     Navigate(destination.Key);
                 });
                 button.Style=(Style)FindResource("SidebarNavigationButton");
+                button.Tag=destination.Label;
+                var iconName=destination.Key switch
+                {
+                    "General" or "Advanced" or "Debug"=>Ui.SettingsSvgIcon,
+                    "Dictation" or "Audio"=>Ui.MicSvgIcon,
+                    "Writing" or "Custom Words" or "Snippets"=>Ui.RetrySvgIcon,
+                    "Models"=>Ui.BarChartSvgIcon,
+                    "Applications" or "Privacy"=>Ui.FilesSvgIcon,
+                    "Updates"=>Ui.RetrySvgIcon,
+                    "About" or "Help"=>Ui.HistorySvgIcon,
+                    _=>Ui.SettingsSvgIcon
+                };
+                var labelText=new TextBlock{Text=destination.Label,VerticalAlignment=VerticalAlignment.Center,FontSize=12};
+                labelText.SetResourceReference(TextBlock.ForegroundProperty,destination.Key==selected?"TextPrimary":"TextSecondary");
+                var entryContent=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+                var entryIcon=(FrameworkElement)Ui.Icon(iconName,14);entryIcon.Margin=new Thickness(0,0,8,0);
+                entryContent.Children.Add(entryIcon);entryContent.Children.Add(labelText);button.Content=entryContent;
                 button.HorizontalAlignment=HorizontalAlignment.Stretch;
-                button.Height=36;
-                button.Margin=new Thickness(0,2,0,2);
+                button.Height=34;
+                button.Margin=new Thickness(0,1,0,1);
                 button.FontSize=12;
                 button.HorizontalContentAlignment=HorizontalAlignment.Left;
-                button.Padding=new Thickness(12,4,12,4);
+                button.Padding=new Thickness(10,4,10,4);
                 button.ToolTip=destination.Label;
-                button.SetResourceReference(Control.BackgroundProperty,destination.Key==selected?"SurfaceSelected":"Surface");
+                button.SetResourceReference(Control.BackgroundProperty,destination.Key==selected?"AccentSoft":"Transparent");
                 button.SetResourceReference(Control.ForegroundProperty,destination.Key==selected?"TextPrimary":"TextSecondary");
-                if(destination.Key==selected)button.SetResourceReference(Control.BorderBrushProperty,"Accent");
+                button.BorderBrush=Brushes.Transparent;button.BorderThickness=new Thickness(0);
                 groupItems.Children.Add(button);
             }
             navigation.Children.Add(groupItems);
