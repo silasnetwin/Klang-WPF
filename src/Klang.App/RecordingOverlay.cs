@@ -19,7 +19,7 @@ public sealed class RecordingOverlay : ThemedWindow
     // seasonal hat must never touch the window edge.
     internal const double SafeWidth=OverlaySnapGeometry.HorizontalWindowWidth, SafeHeight=OverlaySnapGeometry.HorizontalWindowHeight;
     internal const double VerticalSafeWidth=OverlaySnapGeometry.VerticalWindowWidth, VerticalSafeHeight=OverlaySnapGeometry.VerticalWindowHeight;
-    internal const double IdleWidth=30, IdleHeight=6;
+    internal const double IdleWidth=46, IdleHeight=9;
     internal const double ActiveWidth=168, ActiveHeight=36;
     internal const double ErrorWidth=168, ErrorHeight=36;
     internal const double StopButtonSize=24;
@@ -210,7 +210,7 @@ public sealed class RecordingOverlay : ThemedWindow
         recordingRow.Visibility=Visibility.Collapsed;
         Grid.SetRow(recordingRow,2);compact.Children.Add(recordingRow);
 
-        pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(3),Padding=new Thickness(0),BorderThickness=new Thickness(1),SnapsToDevicePixels=true,Opacity=0,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
+        pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(IdleHeight/2),Padding=new Thickness(0),BorderThickness=new Thickness(1),SnapsToDevicePixels=true,Opacity=0,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
         pillLayer.Children.Add(decorHost);System.Windows.Controls.Panel.SetZIndex(decorHost,0);
         pillLayer.Children.Add(compact);System.Windows.Controls.Panel.SetZIndex(compact,1);
         pill.Child=pillLayer;
@@ -401,7 +401,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(width,duration){EasingFunction=ease});
         pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(height,duration){EasingFunction=ease});
         compact.BeginAnimation(OpacityProperty,new DoubleAnimation(value?1:0,duration){EasingFunction=ease});
-        pill.CornerRadius=new CornerRadius(value?(vertical?20:18):3);
+        pill.CornerRadius=new CornerRadius(value?(vertical?20:18):IdleHeight/2);
         pill.Padding=value?(vertical?new Thickness(8,10,8,10):new Thickness(10,4,10,4)):new Thickness(0);
         // The pill size changed: anchor it again so the window always contains it.
         SeatPillInWindow();
