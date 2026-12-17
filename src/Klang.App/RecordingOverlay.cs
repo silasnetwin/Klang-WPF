@@ -71,7 +71,6 @@ public sealed class RecordingOverlay : ThemedWindow
     private bool livePartialActive;
     private readonly Border pill;
     private readonly Grid pillLayer=new();
-    private readonly Border glassRim=new(){BorderThickness=new Thickness(1),IsHitTestVisible=false,CornerRadius=new CornerRadius(17)};
     private static readonly LinearGradientBrush GlassSurface=CreateGlassSurface();
     private static readonly LinearGradientBrush GlassEdge=CreateGlassEdge();
     private readonly Grid pillHost=new(){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,10),Height=ActiveHeight};
@@ -212,11 +211,8 @@ public sealed class RecordingOverlay : ThemedWindow
         Grid.SetRow(recordingRow,2);compact.Children.Add(recordingRow);
 
         pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(3),Padding=new Thickness(0),BorderThickness=new Thickness(1),SnapsToDevicePixels=true,Opacity=0,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
-        glassRim.BorderBrush=GlassEdge;
         pillLayer.Children.Add(decorHost);System.Windows.Controls.Panel.SetZIndex(decorHost,0);
-        // A glossy rim above the surface, below the controls, gives the pill its glass edge.
-        pillLayer.Children.Add(glassRim);System.Windows.Controls.Panel.SetZIndex(glassRim,1);
-        pillLayer.Children.Add(compact);System.Windows.Controls.Panel.SetZIndex(compact,2);
+        pillLayer.Children.Add(compact);System.Windows.Controls.Panel.SetZIndex(compact,1);
         pill.Child=pillLayer;
         compact.Opacity=0;
         RenderOptions.SetEdgeMode(pill, EdgeMode.Unspecified);
@@ -405,7 +401,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(width,duration){EasingFunction=ease});
         pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(height,duration){EasingFunction=ease});
         compact.BeginAnimation(OpacityProperty,new DoubleAnimation(value?1:0,duration){EasingFunction=ease});
-        SetPillRadius(new CornerRadius(value?(vertical?20:18):3));
+        pill.CornerRadius=new CornerRadius(value?(vertical?20:18):3);
         pill.Padding=value?(vertical?new Thickness(8,10,8,10):new Thickness(10,4,10,4)):new Thickness(0);
         // The pill size changed: anchor it again so the window always contains it.
         SeatPillInWindow();
@@ -928,7 +924,7 @@ public sealed class RecordingOverlay : ThemedWindow
         Width=size.Width;Height=size.Height;
         pill.Margin=new Thickness(0);
         pill.Background=GlassSurface;
-        pill.BorderBrush=new SolidColorBrush(Slate);
+        pill.BorderBrush=GlassEdge;
         pill.BorderThickness=new Thickness(1);
         pill.Effect=CreateShadow();
         waveform.Visibility=Visibility.Visible;
@@ -950,14 +946,6 @@ public sealed class RecordingOverlay : ThemedWindow
         var brush=new LinearGradientBrush(Color.FromArgb(0x78,0xFF,0xFF,0xFF),Color.FromArgb(0x10,0xFF,0xFF,0xFF),new Point(0,0),new Point(0,1));
         brush.Freeze();
         return brush;
-    }
-    /// <summary>Keeps the glossy rim one pixel inside the pill's rounded outline.</summary>
-    private void SetPillRadius(CornerRadius radius)
-    {
-        pill.CornerRadius=radius;
-        glassRim.CornerRadius=new CornerRadius(
-            Math.Max(0,radius.TopLeft-1),Math.Max(0,radius.TopRight-1),
-            Math.Max(0,radius.BottomRight-1),Math.Max(0,radius.BottomLeft-1));
     }
     private void StopOpacityAnimation()
     {
@@ -1090,13 +1078,13 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.MaxWidth=vertical?VerticalPillWidth:LivePillMaxWidth;
         SeatPillInWindow();
         pill.Background=GlassSurface;
-        pill.BorderBrush=new SolidColorBrush(Slate);
+        pill.BorderBrush=GlassEdge;
         pill.BorderThickness=new Thickness(1);
         pill.Effect=CreateShadow();
         var animated=IsVisible&&SystemParameters.ClientAreaAnimation;
         var duration=animated?TimeSpan.FromMilliseconds(200):TimeSpan.Zero;
         var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
-        SetPillRadius(new CornerRadius(vertical?20:16));
+        pill.CornerRadius=new CornerRadius(vertical?20:16);
         pill.Padding=vertical?new Thickness(8):new Thickness(12,5,12,5);
         liveText.MaxWidth=vertical?VerticalLiveTextWidth:LiveTextMaxWidth;
         liveText.Width=vertical?VerticalLiveTextWidth:double.NaN;
@@ -1137,7 +1125,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.MaxWidth=double.PositiveInfinity;
         SeatPillInWindow();
         pill.Background=GlassSurface;
-        pill.BorderBrush=new SolidColorBrush(Slate);
+        pill.BorderBrush=GlassEdge;
         pill.BorderThickness=new Thickness(1);
         pill.Effect=CreateShadow();
         ApplyWindowSize(live:false,animate:IsVisible);
