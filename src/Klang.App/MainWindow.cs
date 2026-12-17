@@ -1088,10 +1088,11 @@ public sealed partial class MainWindow : ThemedWindow
     private FrameworkElement BuildHomeSelectors()
     {
         var micChoices = new List<DeviceChoice> { new(null, "Windows-Standard") };
-        micChoices.AddRange(c.Audio.Microphones().Select(device => new DeviceChoice(device.Id, device.Name)));
+        micChoices.AddRange(c.Audio.Microphones().Select(device => new DeviceChoice(device.Id, FriendlyMicrophoneName(device.Name))));
         var micSelector = HomeComboBox(micChoices, micChoices.FirstOrDefault(device => device.Id == c.Settings.MicrophoneId) ?? micChoices[0]);
-        // Wide enough for "Windows-Standard" and typical device names without clipping.
-        micSelector.Width = 165;
+        // Wide enough for "Windows-Standard" and the shortened device names; the item
+        // template trims with an ellipsis instead of cutting a trailing parenthesis.
+        micSelector.Width = 200;
         AutomationProperties.SetName(micSelector, "Mikrofon");
         micSelector.SelectionChanged += (_, _) =>
         {
@@ -1281,6 +1282,35 @@ public sealed partial class MainWindow : ThemedWindow
         return row;
     }
 
+    /// <summary>
+    /// Shortens Windows device names for the microphone dropdown. A generic
+    /// "Microphone (…)" wrapper is dropped so the descriptive part stays readable;
+    /// the item template trims anything longer with an ellipsis.
+    /// </summary>
+    internal static string FriendlyMicrophoneName(string? name)
+    {
+        var trimmed=(name??"").Trim();
+        if(trimmed.Length==0)return "Windows-Standard";
+        var open=trimmed.IndexOf('(');
+        var close=trimmed.EndsWith(")",StringComparison.Ordinal)?trimmed.LastIndexOf(')'):-1;
+        if(open>0&&close>open+1)
+        {
+            var prefix=trimmed[..open].Trim();
+            var inner=trimmed[(open+1)..close].Trim();
+            if(inner.Length>0&&(prefix.Equals("Microphone",StringComparison.OrdinalIgnoreCase)||prefix.Equals("Mikrofon",StringComparison.OrdinalIgnoreCase)))
+                return inner;
+        }
+        return trimmed;
+    }
+
+    /// <summary>
+    /// The Echtzeit badge describes the selected model, never the mere presence of a
+    /// downloaded streaming model: every offline model reads "Lokal".
+    /// </summary>
+    internal static bool ShowsRealtimeBadge(ModelDefinition? selected,bool liveModelInstalled,bool liveTextEnabled) =>
+        selected is not null&&AppController.IsLivePreviewModel(selected)&&liveModelInstalled&&liveTextEnabled;
+
+
     private void UpdateHome()
     {
         var pill = homeMic;
@@ -1416,9 +1446,10 @@ public sealed partial class MainWindow : ThemedWindow
         }
         if (homeModelBadgeText is not null)
         {
-            var realtime = homeLiveModelAvailable && c.Settings.ShowLiveTextInPill;
+            var selected = homeModelSelector?.SelectedItem as ModelDefinition ?? c.EffectiveSpeechModelDefinition;
+            var realtime = ShowsRealtimeBadge(selected, homeLiveModelAvailable, c.Settings.ShowLiveTextInPill);
             homeModelBadgeText.Text = realtime ? "Echtzeit" : "Lokal";
-            homeModelBadgeText.ToolTip = realtime ? "Live-Vorschau läuft mit dem installierten Streaming-Modell." : "Erkennung läuft lokal mit dem gewählten Modell.";
+            homeModelBadgeText.ToolTip = realtime ? "Live-Vorschau läuft mit dem ausgewählten Streaming-Modell." : "Erkennung läuft lokal mit dem gewählten Modell.";
         }
         if (homeAutoInsertSwitch is not null)
         {
@@ -2265,7 +2296,25 @@ public sealed partial class MainWindow : ThemedWindow
             UpdateActions();
         }
         list.SelectionChanged+=(_,_)=>UpdateActions(); search.TextChanged+=(_,_)=>Refresh(); range.SelectionChanged+=(_,_)=>Refresh();Refresh();
-        return Ui.Stack(Ui.Card(Ui.Text("Deine Wörter wiederfinden",22),Ui.Text("Suche",12,true),search,range,list,empty,emptyAction,Ui.Row(copy,reuse,delete,clear)));
+        // Keep the scrolling cards and the actions in separate rows: the list can never
+        // slide behind the buttons, no matter how many entries are in the history.
+        var listArea=new Grid{MinHeight=250};
+        listArea.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
+        listArea.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        Grid.SetRow(list,0);listArea.Children.Add(list);
+        var emptyHost=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
+        emptyHost.Children.Add(empty);emptyHost.Children.Add(emptyAction);
+        Grid.SetRow(emptyHost,0);listArea.Children.Add(emptyHost);
+        var actionBar=new Border
+        {
+            Background=new SolidColorBrush(Color.FromRgb(0x1C,0x1C,0x1E)),
+            BorderBrush=new SolidColorBrush(Color.FromRgb(0x2C,0x2C,0x2E)),
+            BorderThickness=new Thickness(0,1,0,0),
+            Padding=new Thickness(0,10,0,0),
+            Child=Ui.Row(copy,reuse,delete,clear)
+        };
+        Grid.SetRow(actionBar,1);listArea.Children.Add(actionBar);
+        return Ui.Stack(Ui.Card(Ui.Text("Deine Wörter wiederfinden",22),Ui.Text("Suche",12,true),search,range,listArea));
     }
     private UIElement Privacy()=>Ui.Stack(
         Ui.CompactCard(
