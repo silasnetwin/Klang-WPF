@@ -105,6 +105,18 @@ public sealed class InsertionVerificationTests
     }
 
     [Fact]
+    public void TerminalsUseCompatibilityInsertionByDefault()
+    {
+        var settings = new AppSettings();
+        foreach (var executable in new[] { "WindowsTerminal.exe", "conhost.exe", "OpenConsole.exe", "cmd.exe", "powershell.exe", "pwsh.exe" })
+        {
+            var profile = settings.ProfileFor(executable);
+            Assert.Equal(InsertionStrategy.Compatibility, profile.Strategy);
+            Assert.False(profile.PressEnter);
+        }
+    }
+
+    [Fact]
     public void UnconfirmedValuePatternChangeIsNotConfirmedAndMustNotRetryBlindly()
     {
         var disposition = TextInsertionService.EvaluateInsertionAttempt("different text", "expected text", "before");

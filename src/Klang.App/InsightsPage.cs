@@ -43,6 +43,7 @@ public sealed partial class MainWindow
     private static SolidColorBrush insightsSurfaceAlt=FrozenBrush(0x28,0x2B,0x37);
     private static SolidColorBrush insightsBorder=FrozenBrush(0x40,0x44,0x55);
     private static SolidColorBrush insightsBorderStrong=FrozenBrush(0x58,0x5F,0x73);
+    private static SolidColorBrush insightsCardBorder=FrozenBrush(0x40,0x44,0x55);
     private static SolidColorBrush insightsInk=FrozenBrush(0xF4,0xF6,0xFB);
     private static SolidColorBrush insightsLabelInk=FrozenBrush(0xB5,0xBB,0xD0);
     private static SolidColorBrush insightsNoteInk=FrozenBrush(0x9B,0xA2,0xB6);
@@ -60,6 +61,7 @@ public sealed partial class MainWindow
         static void Set(SolidColorBrush brush,string value)=>brush.Color=(Color)ColorConverter.ConvertFromString(value);
         Set(insightsPage,palette.WindowBackground);Set(insightsSurface,palette.Card);Set(insightsSurfaceAlt,palette.SurfaceElevated);
         Set(insightsBorder,palette.Border);Set(insightsBorderStrong,palette.BorderStrong);Set(insightsInk,palette.TextPrimary);
+        Set(insightsCardBorder,palette.Border);
         Set(insightsLabelInk,palette.TextSecondary);Set(insightsNoteInk,palette.TextTertiary);Set(insightsDarkInk,palette.AccentInk);
         Set(insightsTeal,palette.Accent);Set(insightsTealDeep,palette.Action);Set(insightsTrack,palette.SurfaceElevated);Set(insightsHeatEmpty,palette.SurfaceElevated);
         var color=(Color)ColorConverter.ConvertFromString(palette.Accent);
@@ -143,10 +145,10 @@ public sealed partial class MainWindow
         => new()
         {
             Background=background??insightsSurface,
-            BorderBrush=insightsBorder,
+            BorderBrush=insightsCardBorder,
             BorderThickness=new Thickness(1),
             CornerRadius=new CornerRadius(16),
-            Padding=padding??new Thickness(20,18,20,18),
+            Padding=padding??new Thickness(20),
             Margin=new Thickness(0,0,0,12),
             Child=child
         };
@@ -406,11 +408,11 @@ public sealed partial class MainWindow
         => new()
         {
             CornerRadius=new CornerRadius(16),
-            BorderBrush=FrozenTealAlpha(0x40),
+            BorderBrush=insightsCardBorder,
             BorderThickness=new Thickness(1),
-            Padding=new Thickness(24,22,24,22),
+            Padding=new Thickness(20),
             Margin=new Thickness(0,0,0,14),
-            Background=new LinearGradientBrush(Color.FromArgb(0x2E,0x0D,0x94,0x88),Color.FromArgb(0x0A,0x24,0x24,0x26),new Point(0,0),new Point(1,1)),
+            Background=insightsSurface,
             Child=Ui.Stack(elements)
         };
 
@@ -534,7 +536,7 @@ public sealed partial class MainWindow
         percentile.MaxWidth=190;
         percentile.Margin=new Thickness(0,0,0,6);
         gauge.Children.Add(percentile);
-        return StudioCard(Ui.Stack(number,caption,gauge),new Thickness(20,18,20,14));
+        return StudioCard(Ui.Stack(number,caption,gauge));
     }
 
     private static Grid CorrectionRow(string label,int value,string automationName)
@@ -565,7 +567,7 @@ public sealed partial class MainWindow
             CorrectionRow("Wörter korrigiert",profile.CleanupCorrections,"Wörter korrigiert value"),
             CorrectionRow("Wörterbuch-Korrekturen",profile.DictionaryCorrections,"Wörterbuch-Korrekturen value"));
         rows.Margin=new Thickness(0,12,0,0);
-        return StudioCard(Ui.Stack(number,label,rows),new Thickness(20,18,20,18));
+        return StudioCard(Ui.Stack(number,label,rows));
     }
 
     private static Border InsightWordsCard(InsightsProfileData profile)
@@ -600,7 +602,7 @@ public sealed partial class MainWindow
         Grid.SetColumn(platformWords,2);
         platform.Children.Add(platformWords);
         var divider=new Border{Height=1,Background=insightsBorder,Margin=new Thickness(0,12,0,0)};
-        return StudioCard(Ui.Stack(number,pill,label,divider,platform),new Thickness(20,18,20,18));
+        return StudioCard(Ui.Stack(number,pill,label,divider,platform));
     }
 
     private static bool InsightCategoryMatches(string category,string canonical,string german)
@@ -654,7 +656,7 @@ public sealed partial class MainWindow
             stack.Children.Add(line);
             stack.Children.Add(bar);
         }
-        return StudioCard(stack,new Thickness(20,18,20,16));
+        return StudioCard(stack);
     }
 
     private Border InsightActivityCard(IReadOnlyDictionary<DateOnly,(long Words,long Dictations,double Seconds)> dailyByDate,InsightsProfileData profile,DateOnly today)
@@ -688,7 +690,7 @@ public sealed partial class MainWindow
         var range=StudioText($"{window.Start.ToString("dd.MM.yyyy",InsightsCulture)} – {window.End.ToString("dd.MM.yyyy",InsightsCulture)}",10,insightsNoteInk);
         range.Margin=new Thickness(0,2,0,0);
 
-        return StudioCard(Ui.Stack(titleRow,streakRow,range,heatmap),new Thickness(20,18,20,16));
+        return StudioCard(Ui.Stack(titleRow,streakRow,range,heatmap));
     }
 
     private static FrameworkElement? BuildSevenDaySpark(IReadOnlyList<int> days)
@@ -861,14 +863,20 @@ public sealed partial class MainWindow
             Grid.SetColumn(cell,week+1);
             grid.Children.Add(cell);
         }
-        var legend=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(20,0,0,0)};
-        legend.Children.Add(StudioText("Mehr",9,insightsNoteInk));
-        for(var level=5;level>=1;level--)
-            legend.Children.Add(new Border{Width=9,Height=9,Margin=new Thickness(3,0,0,0),CornerRadius=new CornerRadius(2),Background=HeatBrush(level),VerticalAlignment=VerticalAlignment.Center});
-        var less=StudioText("Weniger",9,insightsNoteInk);
-        less.Margin=new Thickness(5,0,0,0);
-        legend.Children.Add(less);
+        var legend=BuildHeatmapLegend();
         return new StackPanel{Children={grid,legend}};
+    }
+    /// <summary>Heatmap key: the dark tile means fewer words, the light teal tile more.</summary>
+    internal static StackPanel BuildHeatmapLegend()
+    {
+        var legend=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(20,0,0,0)};
+        legend.Children.Add(StudioText("Weniger",9,insightsNoteInk));
+        for(var level=1;level<=5;level++)
+            legend.Children.Add(new Border{Width=9,Height=9,Margin=new Thickness(3,0,0,0),CornerRadius=new CornerRadius(2),Background=HeatBrush(level),VerticalAlignment=VerticalAlignment.Center});
+        var more=StudioText("Mehr",9,insightsNoteInk);
+        more.Margin=new Thickness(5,0,0,0);
+        legend.Children.Add(more);
+        return legend;
     }
 
     private Border InsightDetailsCard(InsightsSnapshot snapshot)
@@ -922,7 +930,7 @@ public sealed partial class MainWindow
             timeRow,
             toggle,
             editorHost,
-            historyState),new Thickness(20,18,20,16));
+            historyState));
     }
 
     private static Grid DetailRow(string label,string value,string automationName,string note)
@@ -1019,7 +1027,7 @@ public sealed partial class MainWindow
         return StudioCard(Ui.Stack(
             StudioLabel("KATEGORIEN ZUORDNEN"),
             StudioText("Anwendungsnamen kommen aus dem lokalen Verlauf; Kategorien nur aus deinen eigenen Zuordnungen – keine Browser- oder Fenstererkennung.",10.5,insightsNoteInk,null,14),
-            host),new Thickness(16));
+            host));
     }
 
     private Border InsightTypingSpeedEditor(Action refresh)
@@ -1072,7 +1080,7 @@ public sealed partial class MainWindow
             baseline,
             StudioText("Wörter pro Minute",11,insightsLabelInk),
             save);
-        return StudioCard(Ui.Stack(StudioLabel("TIPPGESCHWINDIGKEIT"),row,status),new Thickness(16));
+        return StudioCard(Ui.Stack(StudioLabel("TIPPGESCHWINDIGKEIT"),row,status));
     }
 
     private static FrameworkElement InsightVoicePanel(InsightsProfileData profile)
@@ -1085,7 +1093,7 @@ public sealed partial class MainWindow
             StudioText(voiceTitle,24,insightsInk,FontWeights.SemiBold,30),
             StudioText(voiceSummary,12.5,insightsLabelInk,null,18));
         copy.MaxWidth=520;
-        var profileCard=StudioCard(InsightPair(640,copy,InsightVoiceIllustration()),new Thickness(22,20,22,20),insightsSurfaceAlt);
+        var profileCard=StudioCard(InsightPair(640,copy,InsightVoiceIllustration()));
         var secrets=Ui.Stack(
             InsightSecretCard("LIEBLINGSPHRASE",profile.TopPhrase),
             InsightSecretCard("HÄUFIGSTES WORT",profile.TopWord),
@@ -1132,7 +1140,7 @@ public sealed partial class MainWindow
         ApplyRow();
         var bar=new ProgressBar{Value=progress,Maximum=100,Height=6,Margin=new Thickness(0,10,0,0),Foreground=insightsTeal,Background=insightsTrack,BorderThickness=new Thickness(0)};
         AutomationProperties.SetName(bar,"Fortschritt zum nächsten Stimmprofil-Update");
-        return StudioCard(Ui.Stack(row,bar),new Thickness(18,14,18,14));
+        return StudioCard(Ui.Stack(row,bar));
     }
 
     private static Border InsightSecretCard(string label,string value)
@@ -1188,7 +1196,7 @@ public sealed partial class MainWindow
         head.Children.Add(caption);
         Grid.SetColumn(toggle,1);
         head.Children.Add(toggle);
-        var card=StudioCard(Ui.Stack(head,text),new Thickness(16,12,16,14));
+        var card=StudioCard(Ui.Stack(head,text));
         card.Margin=new Thickness(0,0,0,10);
         return card;
     }
@@ -1212,7 +1220,7 @@ public sealed partial class MainWindow
         };
         if(string.IsNullOrWhiteSpace(profile.ActiveApp)||profile.ActiveApp=="–")appPill.Visibility=Visibility.Collapsed;
         var description=StudioText(string.IsNullOrWhiteSpace(profile.ActiveTimeDescription)?"Sobald du diktierst, erscheint hier deine aktivste Zeit und App.":profile.ActiveTimeDescription,12,insightsLabelInk,null,18);
-        return StudioCard(Ui.Stack(logo,title,StudioLabel("DEINE AKTIVSTE ZEIT & APP"),appPill,description),new Thickness(22,20,22,20),insightsSurfaceAlt);
+        return StudioCard(Ui.Stack(logo,title,StudioLabel("DEINE AKTIVSTE ZEIT & APP"),appPill,description));
     }
 
     private static FrameworkElement InsightVoiceIllustration()

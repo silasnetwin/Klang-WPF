@@ -16,16 +16,28 @@ public static class OverlaySnapGeometry
     /// <summary>Transparent window around the horizontal pill.</summary>
     public const double HorizontalWindowWidth = 208;
     public const double HorizontalWindowHeight = 84;
-    /// <summary>Transparent window while the two-line live card is shown above the controls.</summary>
+    /// <summary>Transparent window while the live card is shown above the controls.</summary>
     public const double HorizontalLiveWindowWidth = 440;
+    /// <summary>
+    /// The live card grows downwards inside the window. The window itself must grow as
+    /// well, otherwise the rounded top of the pill is clipped at the window edge.
+    /// </summary>
+    public const double HorizontalLiveWindowHeight = 132;
+    /// <summary>Transparent window around the upright side capsule.</summary>
+    public const double VerticalWindowWidth = 192;
+    public const double VerticalWindowHeight = 140;
+    /// <summary>Taller side window while the compact live block sits above the controls.</summary>
+    public const double VerticalLiveWindowHeight = 188;
 
-    /// <summary>The pill is horizontal in every snap zone.</summary>
-    public static bool IsVertical(OverlaySnapPosition position) => false;
+    /// <summary>The side snap zones use the upright capsule; top and bottom stay horizontal.</summary>
+    public static bool IsVertical(OverlaySnapPosition position) =>
+        position is OverlaySnapPosition.LeftCenter or OverlaySnapPosition.RightCenter;
 
-    /// <summary>The transparent overlay window for one zone; every zone uses the horizontal pill.</summary>
-    public static Size WindowSizeFor(OverlaySnapPosition position, bool livePanelVisible) => new(
-        livePanelVisible ? HorizontalLiveWindowWidth : HorizontalWindowWidth,
-        HorizontalWindowHeight);
+    /// <summary>The transparent overlay window for one zone and the current content.</summary>
+    public static Size WindowSizeFor(OverlaySnapPosition position, bool livePanelVisible) => IsVertical(position)
+        ? new(VerticalWindowWidth, livePanelVisible ? VerticalLiveWindowHeight : VerticalWindowHeight)
+        : new(livePanelVisible ? HorizontalLiveWindowWidth : HorizontalWindowWidth,
+              livePanelVisible ? HorizontalLiveWindowHeight : HorizontalWindowHeight);
 
     /// <summary>Top-left corner the pill should occupy for one snap zone, clamped into the working area.</summary>
     public static Point TargetOrigin(OverlaySnapPosition position, Rect workingArea, Size windowSize, bool seasonalIcon)
@@ -40,6 +52,7 @@ public static class OverlaySnapGeometry
         {
             OverlaySnapPosition.TopCenter => workingArea.Top + EdgeMargin + (seasonalIcon ? SeasonalTopBuffer : 0),
             OverlaySnapPosition.LeftCenter or OverlaySnapPosition.RightCenter => workingArea.Top + (workingArea.Height - windowSize.Height) / 2,
+            // A taller live window keeps its bottom edge on the taskbar and moves its top upwards.
             _ => workingArea.Bottom - windowSize.Height - EdgeMargin
         };
         // A pill larger than the working area still starts at the top-left corner instead of off-screen.

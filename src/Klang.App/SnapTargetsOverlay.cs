@@ -136,13 +136,15 @@ public sealed class SnapTargetsOverlay : Window
         layoutWidth=width;layoutHeight=height;
         root.Width=width;root.Height=height;
         var thickness=Math.Min(ZoneThickness,Math.Min(width,height)/3);
-        // Every zone previews the same wide pill, so side targets are horizontal capsules too.
-        var length=Math.Min(ZoneLength,Math.Max(thickness,width-ZoneInset*2));
+        // The top and bottom previews are wide pills; the side previews are upright
+        // capsules, matching the vertical pill layout used at the left and right edges.
+        var horizontalLength=Math.Min(ZoneLength,Math.Max(thickness,width-ZoneInset*2));
+        var verticalLength=Math.Min(ZoneLength,Math.Max(thickness,height-ZoneInset*2));
         var radius=new CornerRadius(Math.Min(ZoneCornerRadius,thickness/2));
-        Place(OverlaySnapPosition.BottomCenter,(width-length)/2,height-thickness-ZoneInset,length,thickness,radius);
-        Place(OverlaySnapPosition.TopCenter,(width-length)/2,ZoneInset,length,thickness,radius);
-        Place(OverlaySnapPosition.LeftCenter,ZoneInset,(height-thickness)/2,length,thickness,radius);
-        Place(OverlaySnapPosition.RightCenter,width-length-ZoneInset,(height-thickness)/2,length,thickness,radius);
+        Place(OverlaySnapPosition.BottomCenter,(width-horizontalLength)/2,height-thickness-ZoneInset,horizontalLength,thickness,radius);
+        Place(OverlaySnapPosition.TopCenter,(width-horizontalLength)/2,ZoneInset,horizontalLength,thickness,radius);
+        Place(OverlaySnapPosition.LeftCenter,ZoneInset,(height-verticalLength)/2,thickness,verticalLength,radius);
+        Place(OverlaySnapPosition.RightCenter,width-thickness-ZoneInset,(height-verticalLength)/2,thickness,verticalLength,radius);
     }
 
     private void Place(OverlaySnapPosition position,double left,double top,double width,double height,CornerRadius radius)
