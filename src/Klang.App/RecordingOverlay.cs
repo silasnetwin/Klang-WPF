@@ -129,6 +129,8 @@ public sealed class RecordingOverlay : ThemedWindow
     internal Thickness LiveTextPadding=>liveScroll.Padding;
     /// <summary>The live text viewport scrolls (hidden scrollbar) instead of clipping older lines.</summary>
     internal ScrollBarVisibility LiveTextScrollbar=>liveScroll.VerticalScrollBarVisibility;
+    /// <summary>The live recording clock shown next to the red dot.</summary>
+    internal string RecordingTimerText=>timerText.Text;
     /// <summary>Right anchor of the seasonal icon relative to the pill's outer right edge (positive = outside the pill).</summary>
     internal double SeasonalAnchorRight=>-decorHost.Margin.Right-pill.Padding.Right-pill.BorderThickness.Right;
     public RecordingOverlay(AppController controller)
@@ -660,6 +662,8 @@ public sealed class RecordingOverlay : ThemedWindow
             ShowRecordingLayout(true);
             UpdateRecIndicator();UpdateActionAvailability();
             clock.Restart();lastTimerText="0:00";timerText.Text="0:00";timerText.Visibility=Visibility.Visible;
+            // The ticking timer is what turns the frozen 0:00 into the recording time.
+            timer.Start();
             waveform.BeginListening();
             caption.Text="";pill.ToolTip="Aufnahme läuft · 0:00";
             System.Windows.Automation.AutomationProperties.SetName(pill,"Aufnahme läuft 0:00");

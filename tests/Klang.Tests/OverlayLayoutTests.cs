@@ -410,6 +410,37 @@ public sealed class OverlayLayoutTests
         return new Rect(origin.X + slot.X, origin.Y + slot.Y, slot.Width, slot.Height);
     }
 
+    [Fact]
+    public void RecordingTimerAdvancesWhileRecording() => RunWithController(controller =>
+    {
+        var overlay = new RecordingOverlay(controller);
+        controller.AttachOverlay(overlay);
+        try
+        {
+            overlay.SetState(OperationState.Recording);
+            Assert.Equal("0:00", overlay.RecordingTimerText);
+            // Hide the window before pumping: the timer runs on the dispatcher, but no
+            // rendering happens that would tie shared WPF resources to this test thread.
+            overlay.Hide();
+            Pump(TimeSpan.FromMilliseconds(1300));
+            // The clock must tick instead of staying frozen at the start value.
+            Assert.NotEqual("0:00", overlay.RecordingTimerText);
+        }
+        finally
+        {
+            overlay.Close();
+        }
+    });
+
+    private static void Pump(TimeSpan duration)
+    {
+        var frame = new System.Windows.Threading.DispatcherFrame();
+        var timer = new System.Windows.Threading.DispatcherTimer(duration, System.Windows.Threading.DispatcherPriority.Background, (_, _) => frame.Continue = false, System.Windows.Threading.Dispatcher.CurrentDispatcher);
+        timer.Start();
+        System.Windows.Threading.Dispatcher.PushFrame(frame);
+        timer.Stop();
+    }
+
     private static void RunWithController(Action<AppController> action) => RunOnStaThread(() =>
     {
         var root = Path.Combine(Path.GetTempPath(), "Klang-overlay-layout-" + Guid.NewGuid());
