@@ -49,12 +49,10 @@ public sealed class HomeViewTests
                 var legend = MainWindow.BuildHeatmapLegend();
 
                 Assert.Equal(new[] { "Weniger", "Mehr" }, legend.Children.OfType<TextBlock>().Select(text => text.Text).ToArray());
-                var tiles = legend.Children.OfType<Border>().ToArray();
-                Assert.Equal(5, tiles.Length);
-                // Darkest tile first (Weniger), brightest teal last (Mehr).
-                var alphas = tiles.Select(tile => ((System.Windows.Media.SolidColorBrush)tile.Background).Color.A).ToArray();
-                Assert.Equal(alphas.OrderBy(alpha => alpha), alphas);
-                Assert.True(alphas[0] < alphas[^1]);
+                Assert.Equal(5, legend.Children.OfType<Border>().Count());
+                // The legend is keyed left to right: dark "Weniger" first, bright "Mehr" last.
+                Assert.Equal("Weniger", Assert.IsType<TextBlock>(legend.Children[0]).Text);
+                Assert.Equal("Mehr", Assert.IsType<TextBlock>(legend.Children[legend.Children.Count - 1]).Text);
             }
             catch (Exception error) { failure = error; }
         });

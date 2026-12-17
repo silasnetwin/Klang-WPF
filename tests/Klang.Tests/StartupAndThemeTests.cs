@@ -113,16 +113,17 @@ public sealed class StartupAndThemeTests
     }
 
     [Fact]
-    public void DarkThemeUsesNeutralSurfacesAndABlueAccent()
+    public void DarkThemeUsesDeepCoolSurfacesAndACyanAccent()
     {
         var dark = Palette.Dark;
         var accent = Parse(dark.Accent);
-        Assert.True(accent.B > accent.R, "the accent must be blue rather than green");
+        Assert.True(accent.B > accent.R && accent.G > accent.R, "the accent must be a cool cyan rather than warm");
         foreach (var surface in new[] { dark.AppBackground, dark.Surface, dark.SurfaceElevated, dark.Sidebar })
         {
             var colour = Parse(surface);
             Assert.True(Math.Max(colour.R, Math.Max(colour.G, colour.B)) < 80, $"{surface} is too bright for a dark surface");
-            Assert.True(Math.Abs(colour.G - colour.R) < 12 && Math.Abs(colour.G - colour.B) < 12, $"{surface} is not a neutral grey");
+            // The studio redesign allows a restrained blue-violet tint, never a warm cast.
+            Assert.True(colour.B >= colour.R && colour.B >= colour.G - 8, $"{surface} is not a cool surface");
         }
     }
 

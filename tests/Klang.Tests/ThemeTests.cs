@@ -247,6 +247,12 @@ public class ThemeTests
                         categoryPicker.SelectedItem=label;windowContent.UpdateLayout();
                         Assert.Equal(key,window.CurrentPage);
                     }
+                    // The header save button only appears for unsaved changes. A real routed
+                    // input event marks the document dirty, exactly like a user interaction.
+                    window.Navigate("General");windowContent.UpdateLayout();
+                    var dirtySource=Descendants(window).OfType<CheckBox>().First();
+                    dirtySource.RaiseEvent(new System.Windows.Input.MouseButtonEventArgs(System.Windows.Input.Mouse.PrimaryDevice,Environment.TickCount,System.Windows.Input.MouseButton.Left){RoutedEvent=UIElement.PreviewMouseDownEvent});
+                    windowContent.UpdateLayout();
                     foreach(var (pageName,shouldSave) in new[]
                     {
                         ("General",true),("Dictation",true),("Writing",true),("Languages",true),("Audio",true),
@@ -257,7 +263,7 @@ public class ThemeTests
                         window.Navigate(pageName);windowContent.UpdateLayout();
                         var saveButton=Descendants(window).OfType<Button>().SingleOrDefault(button=>AutomationProperties.GetName(button)=="Einstellungen speichern");
                         Assert.True(saveButton is not null,$"{pageName}: no save button.");
-                        Assert.Equal(shouldSave?Visibility.Visible:Visibility.Collapsed,saveButton!.Visibility);
+                        Assert.True((saveButton!.Visibility==Visibility.Visible)==shouldSave,$"{pageName}: expected save={(shouldSave?"visible":"collapsed")}, actual {saveButton.Visibility}");
                     }
                     window.Navigate("History");windowContent.UpdateLayout();
                     var pageRecord=Descendants(window).OfType<Button>().Single(button=>AutomationProperties.GetHelpText(button)=="Start, stop or cancel dictation from this page.");
