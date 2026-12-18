@@ -476,38 +476,37 @@ public sealed partial class MainWindow : ThemedWindow
             path.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextSecondary");
             return path;
         }
-        Button Caption(string name, System.Windows.Shapes.Path glyph, Action action, string hoverKey, bool lightGlyphOnHover = false)
+        Button Caption(string name, System.Windows.Shapes.Path glyph, Action action, string hoverKey, string glyphHoverKey)
         {
-            // The hover wash lives on an inner border so it can follow the palette without
-            // freezing a literal colour into the template.
-            var box = new Border { Background = Brushes.Transparent, CornerRadius = new CornerRadius(7), Child = glyph };
+            // Full-height, flush caption targets like Windows 11: the hover wash covers the
+            // whole 46x38 cell (the template paints Button.Background) and the glyph brightens.
             var button = new Button
             {
-                Width = 44, Height = 38, Padding = new Thickness(0), Margin = new Thickness(0),
+                Width = 46, Height = 38, Padding = new Thickness(0), Margin = new Thickness(0),
                 Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-                Focusable = false, IsTabStop = false, Content = box, ToolTip = name,
+                Focusable = false, IsTabStop = false, Content = glyph, ToolTip = name,
                 Template = (ControlTemplate)FindResource("CaptionButtonTemplate")
             };
             AutomationProperties.SetName(button, name);
             System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(button, true);
             button.MouseEnter += (_, _) =>
             {
-                box.SetResourceReference(Border.BackgroundProperty, hoverKey);
-                if (lightGlyphOnHover) glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "OverlayInk");
+                button.SetResourceReference(Control.BackgroundProperty, hoverKey);
+                glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, glyphHoverKey);
             };
             button.MouseLeave += (_, _) =>
             {
-                box.Background = Brushes.Transparent;
+                button.Background = Brushes.Transparent;
                 glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextSecondary");
             };
             button.Click += (_, _) => action();
             return button;
         }
 
-        var minimize = Caption("Minimieren", Glyph("M1,5 H9"), () => WindowState = WindowState.Minimized, "SurfaceElevated");
+        var minimize = Caption("Minimieren", Glyph("M1,5 H9"), () => WindowState = WindowState.Minimized, "Hover", "TextPrimary");
         var maximizeGlyph = Glyph("M1.5,1.5 H8.5 V8.5 H1.5 Z");
-        var maximize = Caption("Maximieren", maximizeGlyph, () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, "SurfaceElevated");
-        var close = Caption("Schließen", Glyph("M1.5,1.5 L8.5,8.5 M8.5,1.5 L1.5,8.5"), Close, "Error", lightGlyphOnHover: true);
+        var maximize = Caption("Maximieren", maximizeGlyph, () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, "Hover", "TextPrimary");
+        var close = Caption("Schließen", Glyph("M1.5,1.5 L8.5,8.5 M8.5,1.5 L1.5,8.5"), Close, "Error", "OverlayInk");
         StateChanged += (_, _) =>
         {
             var restored = WindowState == WindowState.Maximized;
@@ -627,7 +626,7 @@ public sealed partial class MainWindow : ThemedWindow
         {
             if(button.Tag is TextBlock label)label.Visibility=collapsed?Visibility.Collapsed:Visibility.Visible;
             button.HorizontalContentAlignment=collapsed?HorizontalAlignment.Center:HorizontalAlignment.Left;
-            button.Padding=collapsed?new Thickness(4):new Thickness(12,4,12,4);
+            button.Padding=collapsed?new Thickness(4):new Thickness(20,4,12,4);
             button.ToolTip=button.Tag is TextBlock text?text.Text:null;
         }
     }
@@ -684,7 +683,7 @@ public sealed partial class MainWindow : ThemedWindow
     /// </summary>
     private void SchedulePagePrefetch(string cacheKey, string name)
     {
-        if (InSettingsWorkspace(name) || name is "Welcome" or "DictationHome") return;
+        if (InSettingsWorkspace(name) || name is "Welcome" or "DictationHome" or "History" or "Insights") return;
         if (!pageCache.ContainsKey(cacheKey)) return;
         if (DateTime.UtcNow - pageCacheStamp[cacheKey] < TimeSpan.FromMilliseconds(750)) return;
         pagePrefetch?.Abort();
@@ -2131,6 +2130,7 @@ public sealed partial class MainWindow : ThemedWindow
         ScrollViewer.SetVerticalScrollBarVisibility(list,ScrollBarVisibility.Auto);
         var refreshGeneration=0;
         var refreshTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(180)};
+        Task? pendingSearch=null;
         void ScheduleRefresh(){refreshTimer.Stop();refreshTimer.Start();}
         var empty=Ui.Text("",13,true);empty.Margin=new Thickness(0,2,0,8);
         var emptyAction=Ui.Button("Datenschutz öffnen",()=>Navigate("Privacy"));emptyAction.Visibility=Visibility.Collapsed;
@@ -2231,19 +2231,7 @@ public sealed partial class MainWindow : ThemedWindow
         card.AppendChild(stack);
         cardBorder.AppendChild(card);
         list.ItemTemplate=new DataTemplate{VisualTree=cardBorder};
-        // Keep the themed selection visuals, but drop the tall default item chrome.
-        var itemStyle=new Style(typeof(ListBoxItem));
-        if(list.TryFindResource(typeof(ListBoxItem)) is Style baseItemStyle)itemStyle.BasedOn=baseItemStyle;
-        itemStyle.Setters.Add(new Setter(FrameworkElement.MinHeightProperty,0d));
-        itemStyle.Setters.Add(new Setter(FrameworkElement.MarginProperty,new Thickness(0)));
-        itemStyle.Setters.Add(new Setter(Control.PaddingProperty,new Thickness(2)));
-        list.ItemContainerStyle=itemStyle;
-        var groupText=new FrameworkElementFactory(typeof(TextBlock));
-        groupText.SetBinding(TextBlock.TextProperty,new Binding("Name"){StringFormat="{}{0:dddd, d. MMMM}"});
-        groupText.SetValue(TextBlock.FontWeightProperty,FontWeights.SemiBold);
-        groupText.SetValue(FrameworkElement.MarginProperty,new Thickness(2,10,0,6));
-        groupText.SetValue(TextBlock.ForegroundProperty,new DynamicResourceExtension("TextSecondary"));
-        list.GroupStyle.Add(new GroupStyle{HeaderTemplate=new DataTemplate{VisualTree=groupText}});
+        list.ItemContainerStyle=(Style)FindResource("PlainListBoxItem");
         list.BorderThickness = new Thickness(0);
         list.Padding = new Thickness(6,6,10,6);
         // No horizontal scrolling: entries must wrap inside the card instead of running off-screen.
@@ -2252,7 +2240,15 @@ public sealed partial class MainWindow : ThemedWindow
         HistoryEntry? SelectedEntry()=>list.SelectedItem is HistoryDisplayRow row?row.Entry:null;
         void CopySelected(){if(SelectedEntry() is{} entry)c.Clipboard.SetText(entry.Text);}
         void ReuseSelected(){if(SelectedEntry() is{} entry){c.SetResult(entry.Text);Navigate("Overview");}}
-        void DeleteSelected(){if(SelectedEntry() is{} entry&&Confirm("Diesen Verlaufseintrag löschen?")){c.History.Delete(entry.Id);RefreshAsync();}}
+        // Drops any queued or in-flight search before a write, so ClearHistory's exclusive
+        // VACUUM can never collide with a background read.
+        async Task SettleSearchAsync()
+        {
+            refreshTimer.Stop();
+            refreshGeneration++;
+            if(pendingSearch is{} running) { try { await running; } catch(Exception error) { SafeLog.Write("History",error); } }
+        }
+        async void DeleteSelected(){if(SelectedEntry() is{} entry&&Confirm("Diesen Verlaufseintrag löschen?")){await SettleSearchAsync();c.History.Delete(entry.Id);RefreshAsync();}}
         void ShowSelectedDetails()
         {
             if(SelectedEntry() is not{} entry)return;
@@ -2270,7 +2266,7 @@ public sealed partial class MainWindow : ThemedWindow
             clear.IsEnabled=list.Items.Count>0;
         }
         delete.Click+=(_,_)=>DeleteSelected();
-        clear.Click+=(_,_)=>{if(Confirm("Permanently delete all transcription history? Lifetime statistics will remain.")){c.History.ClearHistory();RefreshAsync();}};
+        clear.Click+=async(_,_)=>{if(Confirm("Permanently delete all transcription history? Lifetime statistics will remain.")){await SettleSearchAsync();c.History.ClearHistory();RefreshAsync();}};
         list.ContextMenuOpening+=(_,_)=>UpdateActions();
         EventHandler refreshTimerTick=(sender,args)=>{refreshTimer.Stop();RefreshAsync();};
         refreshTimer.Tick+=refreshTimerTick;
@@ -2282,13 +2278,14 @@ public sealed partial class MainWindow : ThemedWindow
             var query=search.Text;
             var generation=++refreshGeneration;
             IReadOnlyList<HistoryEntry> entries;
-            try { entries=await Task.Run(()=>c.History.Search(query,start)); }
+            var searchTask=Task.Run(()=>c.History.Search(query,start));
+            pendingSearch=searchTask;
+            try { entries=await searchTask; }
             catch(Exception error) { SafeLog.Write("History",error); return; }
+            finally { if(ReferenceEquals(pendingSearch,searchTask))pendingSearch=null; }
             if(generation!=refreshGeneration)return;
             var rows=entries.Select(entry=>new HistoryDisplayRow(entry,DateOnly.FromDateTime(entry.Timestamp.LocalDateTime))).ToList();
             var view=CollectionViewSource.GetDefaultView(rows);
-            view.SortDescriptions.Add(new SortDescription(nameof(HistoryDisplayRow.GroupDate),ListSortDirection.Descending));
-            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(HistoryDisplayRow.GroupDate)));
             list.ItemsSource=view;
             empty.Text=entries.Count>0?"":!string.IsNullOrWhiteSpace(query)?"Keine Diktate passen zu dieser Suche.":c.Settings.StoreHistory?"Noch keine Diktate. Beende ein Diktat – es erscheint dann hier.":"Verlauf ist aus. Aktiviere ihn unter Datenschutz, um künftige Diktate zu speichern.";
             empty.Visibility=entries.Count==0?Visibility.Visible:Visibility.Collapsed;
@@ -2297,6 +2294,7 @@ public sealed partial class MainWindow : ThemedWindow
             UpdateActions();
         }
         list.SelectionChanged+=(_,_)=>UpdateActions(); search.TextChanged+=(_,_)=>ScheduleRefresh(); range.SelectionChanged+=(_,_)=>ScheduleRefresh();ScheduleRefresh();
+        list.Unloaded+=(_,_)=>refreshTimer.Stop();
         // Keep the scrolling cards and the actions in separate rows: the list can never
         // slide behind the buttons, no matter how many entries are in the history.
         // Clipping bounds the scrolling cards to their row, and the z-order keeps the

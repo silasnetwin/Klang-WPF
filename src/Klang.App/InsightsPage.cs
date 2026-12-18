@@ -170,8 +170,8 @@ public sealed partial class MainWindow
             Background=background??insightsSurface,
             BorderBrush=insightsCardBorder,
             BorderThickness=new Thickness(1),
-            CornerRadius=new CornerRadius(16),
-            Padding=padding??new Thickness(20),
+            CornerRadius=new CornerRadius(12),
+            Padding=padding??new Thickness(18),
             Margin=new Thickness(0,0,0,12),
             Child=child
         };
@@ -418,9 +418,9 @@ public sealed partial class MainWindow
         var frame=new Border
         {
             Background=insightsPage,
-            CornerRadius=new CornerRadius(16),
-            Padding=new Thickness(20,18,20,22),
-            Margin=new Thickness(0,0,0,10),
+            CornerRadius=new CornerRadius(12),
+            Padding=new Thickness(16,14,16,18),
+            Margin=new Thickness(0,0,0,8),
             Child=root
         };
         frame.Loaded+=(_,_)=>CollapseHeader();
@@ -479,23 +479,21 @@ public sealed partial class MainWindow
 
     private static TabVisual InsightTab(string text)
     {
-        var label=StudioText(text,15,insightsLabelInk,FontWeights.SemiBold);
-        var underline=new Border
+        var label=StudioText(text,13,insightsLabelInk,FontWeights.SemiBold);
+        label.Margin=new Thickness(0);
+        // The "underline" slot now carries the pill background of a segmented control.
+        var pill=new Border
         {
-            Height=2,
-            CornerRadius=new CornerRadius(1),
-            Background=insightsTeal,
-            Margin=new Thickness(0,8,0,0),
-            Visibility=Visibility.Collapsed
+            CornerRadius=new CornerRadius(8),
+            Padding=new Thickness(14,6,14,6),
+            Background=Brushes.Transparent,
+            Child=label
         };
-        var stack=new StackPanel();
-        stack.Children.Add(label);
-        stack.Children.Add(underline);
         var button=new Button
         {
-            Content=stack,
-            Padding=new Thickness(0,2,0,2),
-            Margin=new Thickness(0,0,26,0),
+            Content=pill,
+            Padding=new Thickness(0),
+            Margin=new Thickness(0,0,8,0),
             MinHeight=0,
             Background=Brushes.Transparent,
             BorderThickness=new Thickness(0),
@@ -503,23 +501,23 @@ public sealed partial class MainWindow
             Cursor=Cursors.Hand
         };
         AutomationProperties.SetName(button,text);
-        return new TabVisual(button,underline,label);
+        return new TabVisual(button,pill,label);
     }
 
     private static FrameworkElement InsightTabs(ContentControl host,FrameworkElement usage,FrameworkElement voice)
     {
         var usageTab=InsightTab("Deine Nutzung");
         var voiceTab=InsightTab("Deine Stimme");
-        var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,16)};
+        var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,18)};
         row.Children.Add(usageTab.Button);
         row.Children.Add(voiceTab.Button);
         void Select(bool showUsage)
         {
             host.Content=showUsage?usage:voice;
-            usageTab.Underline.Visibility=showUsage?Visibility.Visible:Visibility.Collapsed;
-            voiceTab.Underline.Visibility=showUsage?Visibility.Collapsed:Visibility.Visible;
-            usageTab.Label.Foreground=showUsage?insightsInk:insightsLabelInk;
-            voiceTab.Label.Foreground=showUsage?insightsLabelInk:insightsInk;
+            usageTab.Underline.Background=showUsage?insightsSurfaceAlt:Brushes.Transparent;
+            voiceTab.Underline.Background=showUsage?Brushes.Transparent:insightsSurfaceAlt;
+            usageTab.Label.Foreground=showUsage?insightsTeal:insightsLabelInk;
+            voiceTab.Label.Foreground=showUsage?insightsLabelInk:insightsTeal;
         }
         usageTab.Button.Click+=(_,_)=>Select(true);
         voiceTab.Button.Click+=(_,_)=>Select(false);

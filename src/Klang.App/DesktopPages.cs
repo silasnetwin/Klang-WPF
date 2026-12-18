@@ -40,7 +40,7 @@ public sealed partial class MainWindow
             button.HorizontalAlignment=HorizontalAlignment.Stretch;
             button.HorizontalContentAlignment=HorizontalAlignment.Left;
             button.Style=(Style)FindResource("SidebarNavigationButton");
-            button.MinHeight=40;button.Height=40;button.Padding=new Thickness(12,4,12,4);button.Margin=new Thickness(0,2,0,2);button.BorderThickness=new Thickness(0);
+            button.MinHeight=40;button.Height=40;button.Padding=new Thickness(20,4,12,4);button.Margin=new Thickness(0,2,0,2);button.BorderThickness=new Thickness(0);
             button.SetResourceReference(Control.BackgroundProperty,"Sidebar");
             button.SetResourceReference(Control.ForegroundProperty,"TextSecondary");
             railButtons[key]=button;
@@ -52,7 +52,7 @@ public sealed partial class MainWindow
         // Align the mark with the navigation rows instead of pinning it to the rail edge.
         var brand=new Border{Child=Ui.BrandLogoTrimmed(30),Margin=new Thickness(20,16,4,18),HorizontalAlignment=HorizontalAlignment.Left};
         navigationBrand=brand;
-        var main=new StackPanel{Margin=new Thickness(12,0,12,0),VerticalAlignment=VerticalAlignment.Top};
+        var main=new StackPanel{Margin=new Thickness(0,0,0,0),VerticalAlignment=VerticalAlignment.Top};
         foreach(var (label,key,path) in new[]
         {
             ("Diktat","DictationHome",Ui.MicSvgIcon),
@@ -62,7 +62,7 @@ public sealed partial class MainWindow
         }) main.Children.Add(NavButton(label,key,path));
         // Settings is pinned to the bottom, visually detached from the four main destinations.
         var settings=NavButton("Einstellungen","Settings",Ui.SettingsSvgIcon);
-        settings.Margin=new Thickness(12,0,12,14);
+        settings.Margin=new Thickness(0,0,0,14);
         var panel=new DockPanel();
         DockPanel.SetDock(brand,Dock.Top);panel.Children.Add(brand);
         DockPanel.SetDock(settings,Dock.Bottom);panel.Children.Add(settings);
@@ -223,7 +223,7 @@ public sealed partial class MainWindow
                 var entryIcon=(FrameworkElement)Ui.Icon(iconName,14);entryIcon.Margin=new Thickness(0,0,8,0);
                 entryContent.Children.Add(entryIcon);entryContent.Children.Add(labelText);button.Content=entryContent;
                 button.HorizontalAlignment=HorizontalAlignment.Stretch;
-                button.Height=34;
+                button.Height=32;
                 button.Margin=new Thickness(0,1,0,1);
                 button.FontSize=12;
                 button.HorizontalContentAlignment=HorizontalAlignment.Left;

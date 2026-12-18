@@ -223,16 +223,17 @@ internal static class Ui
     {
         if(string.IsNullOrWhiteSpace(AutomationProperties.GetName(control)))AutomationProperties.SetName(control,title);
         if(description is not null&&string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(control)))AutomationProperties.SetHelpText(control,description);
-        var row = new Grid { Margin = new Thickness(0,0,0,8), MinHeight = 48 };
+        var row = new Grid { Margin = new Thickness(0,0,0,2), MinHeight = 48 };
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        var copy = new StackPanel { Margin = new Thickness(0,0,24,0), VerticalAlignment = VerticalAlignment.Center };
+        var copy = new StackPanel { Margin = new Thickness(0,0,16,0), VerticalAlignment = VerticalAlignment.Center };
         var titleBlock = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, TextWrapping = TextWrapping.Wrap };
         titleBlock.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
         copy.Children.Add(titleBlock);
         if(description is not null)
         {
-            var descriptionBlock = new TextBlock { Text = description, FontSize = 12, Margin = new Thickness(0,3,0,0), LineHeight = 17, TextWrapping = TextWrapping.Wrap };
+            // Exactly one calm line; the full explanation stays available as a tooltip.
+            var descriptionBlock = new TextBlock { Text = description, FontSize = 12, Margin = new Thickness(0,2,0,0), TextWrapping = TextWrapping.NoWrap, TextTrimming = TextTrimming.CharacterEllipsis, ToolTip = description };
             descriptionBlock.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
             copy.Children.Add(descriptionBlock);
         }

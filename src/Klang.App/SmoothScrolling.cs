@@ -49,7 +49,6 @@ internal static class SmoothScrolling
         e.Handled = true;
         Scroll(viewer, e.Delta);
     }
-
     private static bool HasAncestor<T>(DependencyObject source) where T : DependencyObject
     {
         for (var current = source; current is not null;)
@@ -72,24 +71,24 @@ internal static class SmoothScrolling
 
     private static bool CanScroll(ScrollViewer viewer, int delta)
     {
-        if (viewer.ScrollableHeight <= 0) return false;
+        if (!viewer.IsVisible || !viewer.IsEnabled || viewer.ScrollableHeight <= 0) return false;
         return delta > 0 ? viewer.VerticalOffset > 0.5 : viewer.VerticalOffset < viewer.ScrollableHeight - 0.5;
     }
 
     private static void Scroll(ScrollViewer viewer, int delta)
     {
         active ??= [];
-        var target = Math.Clamp(viewer.VerticalOffset - delta / 120.0 * PixelsPerNotch, 0, viewer.ScrollableHeight);
+        var pixels = delta / 120.0 * PixelsPerNotch;
         var existing = active.FirstOrDefault(tween => ReferenceEquals(tween.Viewer, viewer));
         if (existing is null)
         {
-            active.Add(new ScrollTween { Viewer = viewer, From = viewer.VerticalOffset, To = target, Started = Environment.TickCount64 });
+            active.Add(new ScrollTween { Viewer = viewer, From = viewer.VerticalOffset, To = Math.Clamp(viewer.VerticalOffset - pixels, 0, viewer.ScrollableHeight), Started = Environment.TickCount64 });
         }
         else
         {
             // A new notch continues from where the animation is, never from a stale target.
             existing.From = viewer.VerticalOffset;
-            existing.To = Math.Clamp(existing.To - delta / 120.0 * PixelsPerNotch, 0, viewer.ScrollableHeight);
+            existing.To = Math.Clamp(existing.To - pixels, 0, viewer.ScrollableHeight);
             existing.Started = Environment.TickCount64;
         }
         EnsureTimer();
