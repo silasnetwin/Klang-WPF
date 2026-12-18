@@ -35,6 +35,8 @@ public sealed partial class MainWindow
         queueEmptyState=Ui.Text("Noch keine Dateien in der Warteschlange. Dateien oder Ordner auswählen oder hierher ziehen.",13,true);
         queueEmptyState.Margin=new Thickness(0,12,0,12);
         fileQueueList=CreateFileQueueList();
+        var exportChoice=Ui.Choice(new[]{"TXT","SRT","VTT"},exportFormat,x=>exportFormat=x);
+        exportChoice.Width=220;exportChoice.HorizontalAlignment=HorizontalAlignment.Left;
         var outputSummary=Ui.Text("",12,true);
         void UpdateOutputSummary()=>outputSummary.Text=string.IsNullOrWhiteSpace(c.Settings.FileOutputFolder)
             ?"Ausgabe: „Klang Transcripts“ neben jeder Quelldatei"
@@ -52,8 +54,8 @@ public sealed partial class MainWindow
             Ui.Text("Audio oder Video hier ablegen",20),
             Ui.Text("Auch Ordner werden nach unterstützten Dateien durchsucht. Die Verarbeitung bleibt auf diesem PC.",13,true),
             Ui.Row(Ui.AsyncButton("Dateien wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio und Video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true),Ui.AsyncButton("Ordner wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);})),
-            Ui.Text("Exportformat",12,true),Ui.Choice(new[]{"TXT","SRT","VTT"},exportFormat,x=>exportFormat=x),outputSummary,Ui.Row(chooseOutput,resetOutput));
-        var dropZone=new Border{Child=importContent,Padding=new Thickness(22,18,22,18),CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,0,14),AllowDrop=true};
+            Ui.Text("Exportformat",12,true),exportChoice,outputSummary,Ui.Row(chooseOutput,resetOutput));
+        var dropZone=new Border{Child=importContent,Padding=new Thickness(22,18,22,18),CornerRadius=new CornerRadius(12),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,0,12),AllowDrop=true};
         dropZone.SetResourceReference(Border.BackgroundProperty,"Card");dropZone.SetResourceReference(Border.BorderBrushProperty,"BorderStrong");
         dropZone.DragEnter+=(_,e)=>{dropZone.SetResourceReference(Border.BorderBrushProperty,"Accent");e.Effects=System.Windows.DragDropEffects.Copy;e.Handled=true;};
         dropZone.DragOver+=(_,e)=>{e.Effects=System.Windows.DragDropEffects.Copy;e.Handled=true;};

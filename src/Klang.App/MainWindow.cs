@@ -906,14 +906,14 @@ public sealed partial class MainWindow : ThemedWindow
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
-            Padding = new Thickness(20, 16, 20, 18),
+            Padding = new Thickness(24, 10, 24, 20),
             Focusable = false,
             IsTabStop = false
         };
         var root = new Border
         {
-            Background = HomeStudioBackground,
-            CornerRadius = new CornerRadius(16),
+            Background = Brushes.Transparent,
+            CornerRadius = new CornerRadius(0),
             Child = scroll
         };
         // Fill the page viewport even when the studio content is short, so the dark
@@ -1054,14 +1054,16 @@ public sealed partial class MainWindow : ThemedWindow
             var bar = new Border
             {
                 Width = 12,
-                Height = dayWords <= 0 ? 3 : 5 + Math.Min(30, dayWords / (double)maximum * 30),
+                Height = 5 + Math.Min(30, dayWords / (double)maximum * 30),
                 CornerRadius = new CornerRadius(3),
-                Background = isToday ? HomeStudioAccent : HomeStudioMutedBar,
+                Background = isToday ? HomeStudioAccent : HomeStudioTertiary,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Bottom
             };
             var plot = new Grid { Height = 42 };
-            plot.Children.Add(bar);
+            // A quiet track keeps days without dictation readable instead of invisible.
+            plot.Children.Add(new Border { Width = 12, Height = 34, CornerRadius = new CornerRadius(3), Background = HomeStudioHairline, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom });
+            if (dayWords > 0) plot.Children.Add(bar);
             var label = new TextBlock
             {
                 Text = isToday ? "Heute" : HomeCulture.DateTimeFormat.AbbreviatedDayNames[(int)day.DayOfWeek].TrimEnd('.'),
@@ -1203,12 +1205,15 @@ public sealed partial class MainWindow : ThemedWindow
         for(var index=0;index<cells.Length;index++)
         {
             var stack=new StackPanel{Margin=new Thickness(index==0?0:8,0,8,0)};
-            var label=new TextBlock{Text=cells[index].Item1,FontSize=12,FontWeight=FontWeights.SemiBold,Margin=new Thickness(0,0,0,6)};label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");stack.Children.Add(label);
+            var label=new TextBlock{Text=cells[index].Item1,FontSize=12,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center};
+            label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+            var labelRow=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,6)};
+            labelRow.Children.Add(label);
+            if(index==1){modelBadge.Margin=new Thickness(6,0,0,0);modelBadge.VerticalAlignment=VerticalAlignment.Center;labelRow.Children.Add(modelBadge);}
+            stack.Children.Add(labelRow);
             var control=cells[index].Item2;control.HorizontalAlignment=HorizontalAlignment.Stretch;
             if(control is ComboBox combo)combo.Width=double.NaN;
             stack.Children.Add(control);
-            if(index==1)stack.Children.Add(modelBadge);
-            if(index==3&&homeAutoInsertHint is not null){homeAutoInsertHint.Margin=new Thickness(0,4,0,0);stack.Children.Add(homeAutoInsertHint);}
             rows.Children.Add(stack);
         }
         rows.SizeChanged+=(_,_)=>{rows.Columns=rows.ActualWidth<660?2:4;rows.Rows=rows.ActualWidth<660?2:1;};
@@ -1441,12 +1446,16 @@ public sealed partial class MainWindow : ThemedWindow
             homeAutoInsertSwitch.IsChecked = c.Settings.Clipboard != ClipboardMode.Replace;
             updatingHomeControls = false;
         }
-        if (homeAutoInsertHint is not null) homeAutoInsertHint.Text = c.Settings.Clipboard switch
+        if (homeAutoInsertHint is not null)
         {
-            ClipboardMode.Replace => "Text bleibt in der Zwischenablage.",
-            ClipboardMode.Ask => "Fragt vor dem Einfügen.",
-            _ => "Zwischenablage bleibt erhalten."
-        };
+            homeAutoInsertHint.Text = c.Settings.Clipboard switch
+            {
+                ClipboardMode.Replace => "Text bleibt in der Zwischenablage.",
+                ClipboardMode.Ask => "Fragt vor dem Einfügen.",
+                _ => "Zwischenablage bleibt erhalten."
+            };
+            if (homeAutoInsertSwitch is not null) homeAutoInsertSwitch.ToolTip = homeAutoInsertHint.Text;
+        }
     }
 
     private long TodayDictationCount()
@@ -2132,7 +2141,7 @@ public sealed partial class MainWindow : ThemedWindow
     }
     private UIElement History()
     {
-        var search=Ui.Input(); search.Margin=new Thickness(0,0,10,0); var list=new ListBox { MinHeight=0 }; var range=Ui.Choice(new[]{"Gesamte Zeit","Heute","Letzte Woche","Letzter Monat"},"Gesamte Zeit",_=>{});
+        var search=Ui.Input(); search.Margin=new Thickness(0,0,10,0); search.Height=36; var list=new ListBox { MinHeight=0 }; var range=Ui.Choice(new[]{"Gesamte Zeit","Heute","Letzte Woche","Letzter Monat"},"Gesamte Zeit",_=>{}); range.Height=36;
         // The list keeps its own scroll host so the page height stays bounded and the
         // virtualizing panel recycles row containers instead of materialising every card.
         ScrollViewer.SetVerticalScrollBarVisibility(list,ScrollBarVisibility.Auto);
@@ -2318,9 +2327,16 @@ public sealed partial class MainWindow : ThemedWindow
         var actionBar=new Border
         {
             BorderThickness=new Thickness(0,1,0,0),
-            Padding=new Thickness(0,10,0,0),
+            Padding=new Thickness(0,8,0,2),
             VerticalAlignment=VerticalAlignment.Bottom,
-            Child=Ui.Row(copy,reuse,delete,clear)
+            Child=new Grid
+            {
+                Children=
+                {
+                    new StackPanel{Orientation=Orientation.Horizontal,Children={copy,reuse}},
+                    new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Children={delete,clear}}
+                }
+            }
         };
         actionBar.SetResourceReference(Border.BackgroundProperty,"WindowBackground");
         actionBar.SetResourceReference(Border.BorderBrushProperty,"Border");

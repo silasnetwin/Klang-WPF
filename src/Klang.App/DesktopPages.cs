@@ -152,8 +152,8 @@ public sealed partial class MainWindow
         var firstGroup=true;
         foreach(var group in SettingsDestinations.GroupBy(x=>x.Group))
         {
-            var groupLabel=Ui.Text(group.Key,10.5,true);
-            groupLabel.Margin=new Thickness(firstGroup?2:16,0,8,0);
+            var groupLabel=Ui.Text(group.Key,10,true);
+            groupLabel.Margin=new Thickness(firstGroup?2:12,0,6,0);
             groupLabel.VerticalAlignment=VerticalAlignment.Center;
             groupLabel.FontWeight=FontWeights.SemiBold;
             categories.Children.Add(groupLabel);
@@ -171,18 +171,18 @@ public sealed partial class MainWindow
                     "About" or "Help"=>Ui.HistorySvgIcon,
                     _=>Ui.SettingsSvgIcon
                 };
-                var label=new TextBlock{Text=destination.Label,FontSize=11.5,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center};
+                var label=new TextBlock{Text=destination.Label,FontSize=11,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center};
                 var entry=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-                var entryIcon=(FrameworkElement)Ui.Icon(iconName,13);entryIcon.Margin=new Thickness(0,0,6,0);
+                var entryIcon=(FrameworkElement)Ui.Icon(iconName,12);entryIcon.Margin=new Thickness(0,0,5,0);
                 entry.Children.Add(entryIcon);entry.Children.Add(label);
                 var pill=new Button
                 {
                     Content=entry,
-                    Height=30,
+                    Height=26,
                     MinHeight=0,
-                    Padding=new Thickness(10,0,10,0),
-                    Margin=new Thickness(0,0,6,6),
-                    FontSize=11.5,
+                    Padding=new Thickness(8,0,8,0),
+                    Margin=new Thickness(0,0,4,4),
+                    FontSize=11,
                     BorderThickness=new Thickness(1),
                     HorizontalContentAlignment=HorizontalAlignment.Center,
                     Cursor=System.Windows.Input.Cursors.Hand,

@@ -408,55 +408,28 @@ public sealed partial class MainWindow
         return InsightPageRoot(root);
     }
 
-    /// <summary>Owns the page headline: the shared page header is hidden while Insights is open.</summary>
-    private FrameworkElement InsightPageRoot(FrameworkElement root)
-    {
-        // The currentPage guard keeps a background prefetch of Insights from collapsing the
-        // header while the user is reading another page.
-        void CollapseHeader(){ if(pageHeader is not null&&currentPage=="Insights")pageHeader.Visibility=Visibility.Collapsed; }
-        CollapseHeader();
-        var frame=new Border
-        {
-            Background=insightsPage,
-            CornerRadius=new CornerRadius(12),
-            Padding=new Thickness(16,14,16,18),
-            Margin=new Thickness(0,0,0,8),
-            Child=root
-        };
-        frame.Loaded+=(_,_)=>CollapseHeader();
-        return frame;
-    }
+    /// <summary>The page uses the shared header; Insights adds no second frame or title.</summary>
+    private FrameworkElement InsightPageRoot(FrameworkElement root) => root;
 
     private static Border StudioHero(params UIElement[] elements)
         => new()
         {
-            CornerRadius=new CornerRadius(16),
+            CornerRadius=new CornerRadius(12),
             BorderBrush=insightsCardBorder,
             BorderThickness=new Thickness(1),
-            Padding=new Thickness(20),
-            Margin=new Thickness(0,0,0,14),
+            Padding=new Thickness(18),
+            Margin=new Thickness(0,0,0,12),
             Background=insightsSurface,
             Child=Ui.Stack(elements)
         };
 
     private FrameworkElement InsightHeader()
     {
-        var title=new TextBlock
-        {
-            Text="Insights",
-            FontSize=30,
-            FontWeight=FontWeights.SemiBold,
-            Foreground=insightsInk,
-            TextWrapping=TextWrapping.Wrap,
-            VerticalAlignment=VerticalAlignment.Center,
-            Margin=new Thickness(0)
-        };
         var share=InsightShareButton(()=>ShareRequested?.Invoke());
         if(insightShareProfile is null)share.Visibility=Visibility.Collapsed;
-        var row=new Grid{Margin=new Thickness(0,0,0,12)};
+        var row=new Grid{Margin=new Thickness(0,0,0,10)};
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        row.Children.Add(title);
         Grid.SetColumn(share,1);
         row.Children.Add(share);
         return row;
@@ -541,7 +514,7 @@ public sealed partial class MainWindow
 
     private static Border InsightWpmCard(InsightsProfileData profile)
     {
-        var number=StudioText(GermanCount(profile.Wpm),40,insightsInk,FontWeights.SemiBold,44);
+        var number=StudioText(GermanCount(profile.Wpm),32,insightsInk,FontWeights.SemiBold,36);
         var caption=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,2,0,0)};
         var label=StudioLabel("WÖRTER PRO MINUTE");
         label.VerticalAlignment=VerticalAlignment.Center;
@@ -582,7 +555,7 @@ public sealed partial class MainWindow
 
     private static Border InsightCorrectionsCard(InsightsProfileData profile)
     {
-        var number=StudioText(GermanCount(profile.Corrections),40,insightsInk,FontWeights.SemiBold,44);
+        var number=StudioText(GermanCount(profile.Corrections),32,insightsInk,FontWeights.SemiBold,36);
         var label=StudioLabel("KORREKTUREN DURCH KLANG");
         var rows=Ui.Stack(
             CorrectionRow("Wörter korrigiert",profile.CleanupCorrections,"Wörter korrigiert value"),
@@ -593,7 +566,7 @@ public sealed partial class MainWindow
 
     private static Border InsightWordsCard(InsightsProfileData profile)
     {
-        var number=StudioText(GermanCount(profile.TotalWords),40,insightsInk,FontWeights.SemiBold,44);
+        var number=StudioText(GermanCount(profile.TotalWords),32,insightsInk,FontWeights.SemiBold,36);
         var monthly=double.IsFinite(profile.MonthlyPercent)?profile.MonthlyPercent:0;
         var sign=monthly>=0?"+":"−";
         var pillText=StudioText($"{sign}{Math.Abs(monthly).ToString("N1",InsightsCulture)} % diesen Monat",10.5,insightsTeal,FontWeights.SemiBold);
@@ -605,7 +578,7 @@ public sealed partial class MainWindow
             BorderBrush=FrozenTealAlpha(0x55),
             BorderThickness=new Thickness(1),
             HorizontalAlignment=HorizontalAlignment.Left,
-            Margin=new Thickness(0,6,0,8),
+            Margin=new Thickness(0,8,0,6),
             Child=pillText
         };
         var label=StudioLabel("DIKTIERTE WÖRTER GESAMT");
@@ -623,7 +596,7 @@ public sealed partial class MainWindow
         Grid.SetColumn(platformWords,2);
         platform.Children.Add(platformWords);
         var divider=new Border{Height=1,Background=insightsBorder,Margin=new Thickness(0,12,0,0)};
-        return StudioCard(Ui.Stack(number,pill,label,divider,platform));
+        return StudioCard(Ui.Stack(number,label,pill,divider,platform));
     }
 
     private static bool InsightCategoryMatches(string category,string canonical,string german)
@@ -660,19 +633,24 @@ public sealed partial class MainWindow
             line.ColumnDefinitions.Add(new ColumnDefinition());
             line.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             line.Children.Add(CategoryIcon(index));
-            var label=StudioText(category.Label,9.5,insightsLabelInk,FontWeights.SemiBold);
+            var label=StudioText(category.Label,11,insightsLabelInk,FontWeights.SemiBold);
             label.VerticalAlignment=VerticalAlignment.Center;
             Grid.SetColumn(label,1);
             line.Children.Add(label);
-            var amount=StudioText(GermanCount(words),10.5,insightsInk,FontWeights.SemiBold);
+            var percentText=StudioText(percent.ToString("N0",InsightsCulture)+" %",10.5,insightsNoteInk);
+            percentText.VerticalAlignment=VerticalAlignment.Center;
+            percentText.Margin=new Thickness(0,0,10,0);
+            var amount=StudioText(GermanCount(words),11.5,insightsInk,FontWeights.SemiBold);
             amount.VerticalAlignment=VerticalAlignment.Center;
-            Grid.SetColumn(amount,2);
-            line.Children.Add(amount);
+            var right=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+            right.Children.Add(percentText);right.Children.Add(amount);
+            Grid.SetColumn(right,2);
+            line.Children.Add(right);
             var summary=$"{category.Label}: {GermanCount(words)} Wörter · {GermanCount(dictations)} Diktate · {percent.ToString("N0",InsightsCulture)} %";
             line.ToolTip=summary;
             AutomationProperties.SetName(line,summary);
-            var bar=StudioBar(percent,$"{percent.ToString("N0",InsightsCulture)} %",16);
-            bar.Margin=new Thickness(21,0,0,4);
+            var bar=StudioBar(percent,null,5);
+            bar.Margin=new Thickness(21,0,0,6);
             bar.ToolTip=summary;
             stack.Children.Add(line);
             stack.Children.Add(bar);
