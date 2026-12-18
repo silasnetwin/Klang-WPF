@@ -6,7 +6,6 @@ namespace Klang.App;
 public sealed partial class MainWindow
 {
     private readonly Dictionary<string,Button> railButtons=new();
-    private readonly Dictionary<string,bool> settingsGroupExpanded=new(StringComparer.Ordinal);
     private string settingsSearchText="";
     private string? settingsSearchTargetKey;
     private static ControlTemplate RailTemplate()
@@ -106,17 +105,18 @@ public sealed partial class MainWindow
     ];
     private static bool InSettingsWorkspace(string page)=>SettingsDestinations.Any(x=>x.Key==page);
 
+    /// <summary>
+    /// One sidebar (the app rail) and a single content column. Categories are a horizontal
+    /// pill strip on wide windows and collapse into one picker on narrow ones.
+    /// </summary>
     private UIElement SettingsWorkspace(string selected,UIElement content)
     {
         var root=new Grid();
-        root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        root.RowDefinitions.Add(new RowDefinition());
-        var searchPanel=new StackPanel{Margin=new Thickness(0,0,0,16)};
-        var searchLabel=Ui.Text("Einstellungen durchsuchen",12,true);
-        searchLabel.Margin=new Thickness(0,0,0,8);
+
+        // Search stays at the top of the content column.
         var searchBox=Ui.Input(settingsSearchText);
         searchBox.ToolTip="Nach Kategorie oder Einstellungsname suchen";
-        searchBox.Padding=new Thickness(30,0,0,0);
+        searchBox.Padding=new Thickness(30,0,12,0);
         AutomationProperties.SetName(searchBox,"Search settings");
         var searchRow=new Grid();
         searchRow.Children.Add(searchBox);
@@ -124,6 +124,11 @@ public sealed partial class MainWindow
         searchIcon.HorizontalAlignment=HorizontalAlignment.Left;searchIcon.VerticalAlignment=VerticalAlignment.Center;
         searchIcon.Margin=new Thickness(9,0,0,0);searchIcon.IsHitTestVisible=false;
         searchRow.Children.Add(searchIcon);
+
+        var noMatches=Ui.Text("Keine passenden Einstellungen gefunden.",12);
+        noMatches.Margin=new Thickness(2,8,0,0);
+        noMatches.Visibility=Visibility.Collapsed;
+
         var searchResults=new ListBox{MaxHeight=176,Margin=new Thickness(0,8,0,0),Visibility=Visibility.Collapsed};
         AutomationProperties.SetName(searchResults,"Matching settings");
         var resultTemplate=new DataTemplate(typeof(SettingsSearchResult));
@@ -140,72 +145,21 @@ public sealed partial class MainWindow
         resultStack.AppendChild(resultDescription);
         resultTemplate.VisualTree=resultStack;
         searchResults.ItemTemplate=resultTemplate;
-        var noMatches=Ui.Text("Keine passenden Einstellungen gefunden.",12);
-        noMatches.Margin=new Thickness(2,8,0,0);
-        noMatches.Visibility=Visibility.Collapsed;
-        searchPanel.Children.Add(searchLabel);
-        searchPanel.Children.Add(searchRow);
-        searchPanel.Children.Add(searchResults);
-        searchPanel.Children.Add(noMatches);
-        root.Children.Add(searchPanel);
 
-        var grid=new Grid();
-        grid.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        grid.RowDefinitions.Add(new RowDefinition());
-        grid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(176)});
-        grid.ColumnDefinitions.Add(new ColumnDefinition());
-        var navigation=new StackPanel{Margin=new Thickness(0,0,16,0)};
+        // Category pills wrap instead of disappearing off the right edge, grouped with
+        // quiet section labels.
+        var categories=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};
+        var firstGroup=true;
         foreach(var group in SettingsDestinations.GroupBy(x=>x.Group))
         {
-            var destinations=group.ToArray();
-            var groupItems=new StackPanel{Visibility=settingsGroupExpanded.GetValueOrDefault(group.Key,true)?Visibility.Visible:Visibility.Collapsed};
-            var chevron=new System.Windows.Shapes.Path
+            var groupLabel=Ui.Text(group.Key,10.5,true);
+            groupLabel.Margin=new Thickness(firstGroup?2:16,0,8,0);
+            groupLabel.VerticalAlignment=VerticalAlignment.Center;
+            groupLabel.FontWeight=FontWeights.SemiBold;
+            categories.Children.Add(groupLabel);
+            firstGroup=false;
+            foreach(var destination in group)
             {
-                Width=8,
-                Height=8,
-                StrokeThickness=1.5,
-                Data=Geometry.Parse(groupItems.Visibility==Visibility.Visible?"M1,3 L4,6 L7,3":"M3,1 L6,4 L3,7"),
-                VerticalAlignment=VerticalAlignment.Center
-            };
-            chevron.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"TextSecondary");
-            var groupTitle=Ui.Text(group.Key,12,true);
-            groupTitle.FontWeight=FontWeights.SemiBold;
-            var groupHeaderContent=new Grid();
-            groupHeaderContent.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(16)});
-            groupHeaderContent.ColumnDefinitions.Add(new ColumnDefinition());
-            groupHeaderContent.Children.Add(chevron);
-            Grid.SetColumn(groupTitle,1);
-            groupHeaderContent.Children.Add(groupTitle);
-            var groupHeader=new Button();
-            groupHeader.Click+=(_,_) =>
-            {
-                var expanded=groupItems.Visibility!=Visibility.Visible;
-                settingsGroupExpanded[group.Key]=expanded;
-                groupItems.Visibility=expanded?Visibility.Visible:Visibility.Collapsed;
-                chevron.Data=Geometry.Parse(expanded?"M1,3 L4,6 L7,3":"M3,1 L6,4 L3,7");
-                AutomationProperties.SetHelpText(groupHeader,expanded?"Kategorie einklappen":"Kategorie ausklappen");
-                // Cached settings pages must pick up the new category state on their next visit.
-                InvalidateSettingsPageCache();
-            };
-            groupHeader.Content=groupHeaderContent;
-            groupHeader.Style=(Style)FindResource("SidebarNavigationButton");
-            groupHeader.HorizontalAlignment=HorizontalAlignment.Stretch;
-            groupHeader.HorizontalContentAlignment=HorizontalAlignment.Left;
-            groupHeader.Height=32;
-            groupHeader.Padding=new Thickness(12,4,8,4);
-            groupHeader.Margin=new Thickness(0,8,0,2);
-            AutomationProperties.SetName(groupHeader,$"{group.Key} settings category");
-            AutomationProperties.SetHelpText(groupHeader,groupItems.Visibility==Visibility.Visible?"Kategorie einklappen":"Kategorie ausklappen");
-            navigation.Children.Add(groupHeader);
-            foreach(var destination in destinations)
-            {
-                var button=Ui.Button(destination.Label,()=>
-                {
-                    settingsSearchTargetKey=null;
-                    Navigate(destination.Key);
-                });
-                button.Style=(Style)FindResource("SidebarNavigationButton");
-                button.Tag=destination.Label;
                 var iconName=destination.Key switch
                 {
                     "General" or "Advanced" or "Debug"=>Ui.SettingsSvgIcon,
@@ -217,30 +171,43 @@ public sealed partial class MainWindow
                     "About" or "Help"=>Ui.HistorySvgIcon,
                     _=>Ui.SettingsSvgIcon
                 };
-                var labelText=new TextBlock{Text=destination.Label,VerticalAlignment=VerticalAlignment.Center,FontSize=12};
-                labelText.SetResourceReference(TextBlock.ForegroundProperty,destination.Key==selected?"TextPrimary":"TextSecondary");
-                var entryContent=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-                var entryIcon=(FrameworkElement)Ui.Icon(iconName,14);entryIcon.Margin=new Thickness(0,0,8,0);
-                entryContent.Children.Add(entryIcon);entryContent.Children.Add(labelText);button.Content=entryContent;
-                button.HorizontalAlignment=HorizontalAlignment.Stretch;
-                button.Height=32;
-                button.Margin=new Thickness(0,1,0,1);
-                button.FontSize=12;
-                button.HorizontalContentAlignment=HorizontalAlignment.Left;
-                button.Padding=new Thickness(10,4,10,4);
-                button.ToolTip=destination.Label;
-                button.SetResourceReference(Control.BackgroundProperty,destination.Key==selected?"AccentSoft":"Transparent");
-                button.SetResourceReference(Control.ForegroundProperty,destination.Key==selected?"TextPrimary":"TextSecondary");
-                button.BorderBrush=Brushes.Transparent;button.BorderThickness=new Thickness(0);
-                groupItems.Children.Add(button);
+                var label=new TextBlock{Text=destination.Label,FontSize=11.5,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center};
+                var entry=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+                var entryIcon=(FrameworkElement)Ui.Icon(iconName,13);entryIcon.Margin=new Thickness(0,0,6,0);
+                entry.Children.Add(entryIcon);entry.Children.Add(label);
+                var pill=new Button
+                {
+                    Content=entry,
+                    Height=30,
+                    MinHeight=0,
+                    Padding=new Thickness(10,0,10,0),
+                    Margin=new Thickness(0,0,6,6),
+                    FontSize=11.5,
+                    BorderThickness=new Thickness(1),
+                    HorizontalContentAlignment=HorizontalAlignment.Center,
+                    Cursor=System.Windows.Input.Cursors.Hand,
+                    ToolTip=destination.Label
+                };
+                AutomationProperties.SetName(pill,destination.Label);
+                var isSelected=destination.Key==selected;
+                pill.SetResourceReference(Control.BackgroundProperty,isSelected?"AccentSoft":"Transparent");
+                pill.SetResourceReference(Control.ForegroundProperty,isSelected?"Accent":"TextSecondary");
+                pill.SetResourceReference(Control.BorderBrushProperty,isSelected?"Accent":"Transparent");
+                pill.Click+=(_,_)=>{ settingsSearchTargetKey=null; Navigate(destination.Key); };
+                categories.Children.Add(pill);
             }
-            navigation.Children.Add(groupItems);
         }
-        var navScroll=new ScrollViewer{Content=navigation,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,8,0)};
-        // A readable measure: settings copy never stretches across the whole window.
-        var bodyHost=new Grid{HorizontalAlignment=HorizontalAlignment.Stretch,MaxWidth=760};
-        bodyHost.Children.Add(content);
-        var bodyScroll=new ScrollViewer{Content=bodyHost,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,HorizontalContentAlignment=HorizontalAlignment.Stretch,Padding=new Thickness(0,0,4,16)};
+        var categoryBar=new ScrollViewer
+        {
+            Content=categories,
+            HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
+            VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,
+            Padding=new Thickness(0,0,0,2),
+            Focusable=false
+        };
+        AutomationProperties.SetName(categoryBar,"Settings categories");
+
+        // The same destinations as one combo on narrow windows.
         var compactChoice=Ui.Choice(SettingsDestinations.Select(x=>x.Label),SettingsDestinations.First(x=>x.Key==selected).Label,label=>
         {
             var destination=SettingsDestinations.First(x=>x.Label==label);
@@ -250,21 +217,34 @@ public sealed partial class MainWindow
                 Navigate(destination.Key);
             }
         });
-        compactChoice.Margin=new Thickness(0,0,0,12);
+        compactChoice.Margin=new Thickness(0,0,0,8);
         compactChoice.HorizontalAlignment=HorizontalAlignment.Stretch;
         compactChoice.Visibility=Visibility.Collapsed;
-        AutomationProperties.SetName(navScroll,"Settings categories");
-        AutomationProperties.SetName(bodyScroll,"Settings content");
         AutomationProperties.SetName(compactChoice,"Settings category");
-        Grid.SetRowSpan(navScroll,2);
-        Grid.SetRowSpan(bodyScroll,2);
-        Grid.SetColumn(bodyScroll,1);
-        Grid.SetColumnSpan(compactChoice,2);
-        grid.Children.Add(navScroll);
-        grid.Children.Add(bodyScroll);
-        grid.Children.Add(compactChoice);
-        Grid.SetRow(grid,1);
-        root.Children.Add(grid);
+
+        var toolbar=new StackPanel{Margin=new Thickness(0,0,0,8),MaxWidth=760,HorizontalAlignment=HorizontalAlignment.Stretch};
+        toolbar.Children.Add(searchRow);
+        toolbar.Children.Add(searchResults);
+        toolbar.Children.Add(noMatches);
+        toolbar.Children.Add(categoryBar);
+        toolbar.Children.Add(compactChoice);
+        root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        root.RowDefinitions.Add(new RowDefinition());
+        root.Children.Add(toolbar);
+
+        var bodyHost=new Grid{HorizontalAlignment=HorizontalAlignment.Stretch,MaxWidth=760};
+        bodyHost.Children.Add(content);
+        var bodyScroll=new ScrollViewer
+        {
+            Content=bodyHost,
+            VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
+            HorizontalContentAlignment=HorizontalAlignment.Stretch,
+            Padding=new Thickness(0,0,4,16)
+        };
+        AutomationProperties.SetName(bodyScroll,"Settings content");
+        Grid.SetRow(bodyScroll,1);
+        root.Children.Add(bodyScroll);
 
         void UpdateSearchResults(bool restoreTarget)
         {
@@ -304,29 +284,27 @@ public sealed partial class MainWindow
         }
 
         UpdateSearchResults(restoreTarget:true);
-        searchBox.TextChanged+=(_,_) =>
+        searchBox.TextChanged+=(_,_)=>
         {
             settingsSearchTargetKey=null;
             UpdateSearchResults(restoreTarget:false);
         };
-        searchResults.SelectionChanged+=(_,_) =>
+        searchResults.SelectionChanged+=(_,_)=>
         {
             if(searchResults.SelectedItem is not SettingsSearchResult result)return;
             settingsSearchText=searchBox.Text;
             settingsSearchTargetKey=result.Key;
             Navigate(result.Key);
         };
-        grid.SizeChanged+=(_,_) =>
+
+        void ApplyLayout()
         {
-            var compact=grid.ActualWidth<680;
-            grid.ColumnDefinitions[0].Width=compact?new GridLength(0):new GridLength(176);
-            navScroll.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+            var compact=root.ActualWidth>0&&root.ActualWidth<700;
+            categoryBar.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
             compactChoice.Visibility=compact?Visibility.Visible:Visibility.Collapsed;
-            Grid.SetRow(bodyScroll,compact?1:0);
-            Grid.SetRowSpan(bodyScroll,compact?1:2);
-            Grid.SetColumn(bodyScroll,compact?0:1);
-            Grid.SetColumnSpan(bodyScroll,compact?2:1);
-        };
+        }
+        root.SizeChanged+=(_,_)=>ApplyLayout();
+        ApplyLayout();
         return root;
     }
 }

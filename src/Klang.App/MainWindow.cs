@@ -473,7 +473,7 @@ public sealed partial class MainWindow : ThemedWindow
                 StrokeEndLineCap = PenLineCap.Round,
                 StrokeLineJoin = PenLineJoin.Round
             };
-            path.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextSecondary");
+            path.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextPrimary");
             return path;
         }
         Button Caption(string name, System.Windows.Shapes.Path glyph, Action action, string hoverKey, string glyphHoverKey)
@@ -497,7 +497,7 @@ public sealed partial class MainWindow : ThemedWindow
             button.MouseLeave += (_, _) =>
             {
                 button.Background = Brushes.Transparent;
-                glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextSecondary");
+                glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextPrimary");
             };
             button.Click += (_, _) => action();
             return button;
@@ -614,19 +614,19 @@ public sealed partial class MainWindow : ThemedWindow
     private void UpdateNavigationRailState()
     {
         if(mainNavigationRail is null)return;
-        var collapsed=InSettingsWorkspace(currentPage);
-        mainNavigationRail.Width=collapsed?64:176;
+        // The rail stays complete on every page: settings no longer stacks a second sidebar.
+        mainNavigationRail.Width=176;
         if(navigationBrand is not null)
         {
-            navigationBrand.Child=collapsed?Ui.SidebarLogo(28):Ui.BrandLogoTrimmed(30);
-            navigationBrand.Margin=collapsed?new Thickness(18,16,4,18):new Thickness(20,16,4,18);
+            navigationBrand.Child=Ui.BrandLogoTrimmed(30);
+            navigationBrand.Margin=new Thickness(20,16,4,18);
         }
         if(appLayout is not null)appLayout.ColumnDefinitions[0].Width=GridLength.Auto;
         foreach(var button in railButtons.Values)
         {
-            if(button.Tag is TextBlock label)label.Visibility=collapsed?Visibility.Collapsed:Visibility.Visible;
-            button.HorizontalContentAlignment=collapsed?HorizontalAlignment.Center:HorizontalAlignment.Left;
-            button.Padding=collapsed?new Thickness(4):new Thickness(20,4,12,4);
+            if(button.Tag is TextBlock label)label.Visibility=Visibility.Visible;
+            button.HorizontalContentAlignment=HorizontalAlignment.Left;
+            button.Padding=new Thickness(20,4,12,4);
             button.ToolTip=button.Tag is TextBlock text?text.Text:null;
         }
     }
