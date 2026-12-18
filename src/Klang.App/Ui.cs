@@ -11,10 +11,10 @@ internal static class Ui
         internal const double SpaceLg = 16;
         internal const double SpaceXl = 24;
         internal const double SpaceXxl = 32;
-        internal const double RadiusControl = 10;
-        internal const double RadiusCard = 16;
-        internal const double RadiusHero = 20;
-        internal static readonly Thickness CardPadding = new(24, 20, 24, 20);
+        internal const double RadiusControl = 8;
+        internal const double RadiusCard = 12;
+        internal const double RadiusHero = 16;
+        internal static readonly Thickness CardPadding = new(20, 16, 20, 16);
     }
 
     internal const string BarChartSvgIcon = "bar-chart";
@@ -191,7 +191,7 @@ internal static class Ui
     internal static Border Panel(params UIElement[] elements)
     {
         // A clear but fine contour keeps content from floating in the background.
-        var panel = new Border { BorderThickness = new Thickness(1), Padding = new Thickness(24,20,24,20), Margin = new Thickness(0,0,0,16), Child = Stack(elements), CornerRadius = new CornerRadius(12) };
+        var panel = new Border { BorderThickness = new Thickness(1), Padding = new Thickness(20,16,20,16), Margin = new Thickness(0,0,0,12), Child = Stack(elements), CornerRadius = new CornerRadius(12) };
         panel.SetResourceReference(Border.BackgroundProperty,"Card");
         panel.SetResourceReference(Border.BorderBrushProperty,"Border");
         return panel;
@@ -204,7 +204,7 @@ internal static class Ui
         panel.Margin = new Thickness(0,0,0,10);
         return panel;
     }
-    internal static Border Hero(params UIElement[] elements) { var panel=Panel(elements); panel.Padding=new Thickness(28,26,28,26); panel.SetResourceReference(Border.BackgroundProperty,"AccentSoft"); panel.CornerRadius=new CornerRadius(Tokens.RadiusHero); return panel; }
+    internal static Border Hero(params UIElement[] elements) { var panel=Panel(elements); panel.Padding=new Thickness(24,20,24,20); panel.SetResourceReference(Border.BackgroundProperty,"AccentSoft"); panel.CornerRadius=new CornerRadius(Tokens.RadiusHero); return panel; }
     /// <summary>Small uppercase label that groups a section without another container.</summary>
     internal static TextBlock SectionLabel(string text)
     {
@@ -216,14 +216,14 @@ internal static class Ui
     {
         var row = SettingRow(title, description, control);
         row.Margin = new Thickness(0,0,0,4);
-        row.MinHeight = 60;
+        row.MinHeight = 48;
         return row;
     }
     internal static Grid SettingRow(string title, string? description, UIElement control)
     {
         if(string.IsNullOrWhiteSpace(AutomationProperties.GetName(control)))AutomationProperties.SetName(control,title);
         if(description is not null&&string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(control)))AutomationProperties.SetHelpText(control,description);
-        var row = new Grid { Margin = new Thickness(0,0,0,12), MinHeight = 64 };
+        var row = new Grid { Margin = new Thickness(0,0,0,8), MinHeight = 48 };
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var copy = new StackPanel { Margin = new Thickness(0,0,24,0), VerticalAlignment = VerticalAlignment.Center };

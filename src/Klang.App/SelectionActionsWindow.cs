@@ -34,15 +34,17 @@ public sealed class SelectionActionsWindow : ThemedWindow
     private const string BulletsIcon = "M4.5,5 H17.5 M4.5,10 H17.5 M4.5,15 H17.5 M2,5 V5.1 M2,10 V10.1 M2,15 V15.1";
     private const string ChecklistIcon = "M2.5,4 H6.5 V8 H2.5 Z M9,6 H17.5 M2.5,12 H6.5 V16 H2.5 Z M9,14 H17.5 M3.4,6 L4.5,7 L5.8,5.3 M3.4,14 L4.5,15 L5.8,13.3";
 
-    private static readonly Color SurfaceColor = Color.FromRgb(0x1C, 0x1C, 0x1F);
-    private static readonly Color LineColor = Color.FromRgb(0x2C, 0x2C, 0x30);
-    private static readonly Color InputColor = Color.FromRgb(0x11, 0x11, 0x13);
-    private static readonly Color HoverColor = Color.FromRgb(0x27, 0x27, 0x2B);
-    private static readonly Color PrimaryColor = Color.FromRgb(0xFA, 0xFA, 0xFA);
-    private static readonly Color MutedColor = Color.FromRgb(0xA1, 0xA1, 0xAA);
-    private static readonly Color AccentColor = Color.FromRgb(0x7D, 0xD3, 0xFC);
-    private static readonly Color ErrorColor = Color.FromRgb(0xF8, 0x71, 0x71);
-    private static readonly Color RecordColor = Color.FromRgb(0xEF, 0x44, 0x44);
+    // Floating selection card: every tone comes from the shared palette.
+    private static Color From(string hex)=>(Color)ColorConverter.ConvertFromString(hex);
+    private static readonly Color SurfaceColor = From(Palette.Dark.WindowBackground);
+    private static readonly Color LineColor = From(Palette.Dark.Border);
+    private static readonly Color InputColor = From(Palette.Dark.AppBackground);
+    private static readonly Color HoverColor = From(Palette.Dark.SurfaceElevated);
+    private static readonly Color PrimaryColor = From(Palette.Dark.TextPrimary);
+    private static readonly Color MutedColor = From(Palette.Dark.TextSecondary);
+    private static readonly Color AccentColor = From(Palette.Dark.Accent);
+    private static readonly Color ErrorColor = From(Palette.Dark.Error);
+    private static readonly Color RecordColor = From(Palette.Dark.Error);
 
     private static readonly SolidColorBrush SurfaceBrush = Frozen(SurfaceColor);
     private static readonly SolidColorBrush LineBrush = Frozen(LineColor);

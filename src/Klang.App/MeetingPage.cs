@@ -45,7 +45,10 @@ public sealed partial class MainWindow
             emptyDescription.Text=noMatches?"Try a different search or folder filter.":"Create a meeting note or import a transcript to get started.";
             emptyState.Visibility=recent.Items.Count==0?Visibility.Visible:Visibility.Collapsed;
         }
-        search.TextChanged+=(_,_)=>Reload();folderFilter.TextChanged+=(_,_)=>Reload();Reload();
+        var reloadTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(180)};
+        reloadTimer.Tick+=(_,_)=>{reloadTimer.Stop();Reload();};
+        void ScheduleReload(){reloadTimer.Stop();reloadTimer.Start();}
+        search.TextChanged+=(_,_)=>ScheduleReload();folderFilter.TextChanged+=(_,_)=>ScheduleReload();Reload();
         recent.SelectionChanged+=(_,_)=>{if(c.Busy)return;if(recent.SelectedItem is MeetingNote selected){SaveNoteEdits();currentNote=c.Notes.Get(selected.Id);LoadEditingLists();Navigate("Meetings");}};
         var left=new DockPanel();var searchGroup=Ui.Stack(Ui.Text("Search",12,true),search);var filterFolderGroup=Ui.Stack(Ui.Text("Filter folder",12,true),folderFilter);var filterFields=new UniformGrid{Columns=1};filterFields.Children.Add(searchGroup);filterFields.Children.Add(filterFolderGroup);var filters=Ui.Stack(Ui.Text("Meeting notes",16),filterFields);left.SizeChanged+=(_,_)=>{var twoColumns=left.ActualWidth>=480;filterFields.Columns=twoColumns?2:1;filterFolderGroup.Margin=twoColumns?new Thickness(8,0,0,0):new Thickness(0);};DockPanel.SetDock(filters,Dock.Top);left.Children.Add(filters);var noteActionsRow=Ui.Row(Ui.Button("New meeting note",()=>{if(c.Busy)return;SaveNoteEdits();currentNote=MeetingNote.Create();LoadEditingLists();c.Notes.Save(currentNote);Navigate("Meetings");}),Ui.AsyncButton("Import transcript…",ImportNoteAsync));DockPanel.SetDock(noteActionsRow,Dock.Bottom);left.Children.Add(noteActionsRow);recent.MaxHeight=double.PositiveInfinity;recent.MinHeight=64;var listSurface=new Grid();listSurface.Children.Add(recent);listSurface.Children.Add(emptyState);left.Children.Add(listSurface);
         var editor=new StackPanel();noteStatus=Ui.Text("Meeting notes stay on this PC.",12,true);editor.Children.Add(noteStatus);

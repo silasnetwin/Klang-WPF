@@ -236,10 +236,11 @@ public sealed partial class MainWindow
             }
             navigation.Children.Add(groupItems);
         }
-        var navScroll=new ScrollViewer{Content=navigation,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled};
-        var bodyHost=new Grid{HorizontalAlignment=HorizontalAlignment.Stretch};
+        var navScroll=new ScrollViewer{Content=navigation,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,Padding=new Thickness(0,0,8,0)};
+        // A readable measure: settings copy never stretches across the whole window.
+        var bodyHost=new Grid{HorizontalAlignment=HorizontalAlignment.Stretch,MaxWidth=760};
         bodyHost.Children.Add(content);
-        var bodyScroll=new ScrollViewer{Content=bodyHost,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,HorizontalContentAlignment=HorizontalAlignment.Stretch,Padding=new Thickness(0,0,8,12)};
+        var bodyScroll=new ScrollViewer{Content=bodyHost,VerticalScrollBarVisibility=ScrollBarVisibility.Auto,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,HorizontalContentAlignment=HorizontalAlignment.Stretch,Padding=new Thickness(0,0,4,16)};
         var compactChoice=Ui.Choice(SettingsDestinations.Select(x=>x.Label),SettingsDestinations.First(x=>x.Key==selected).Label,label=>
         {
             var destination=SettingsDestinations.First(x=>x.Label==label);

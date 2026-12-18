@@ -27,39 +27,43 @@ public sealed class RecordingOverlay : ThemedWindow
     internal const double LivePillMaxWidth=420;
     private const double LivePillHeight=100, LiveTextHeight=36, LiveTextMaxWidth=390;
     private const double LiveTextPaddingX=14, LiveTextPaddingTop=10, LiveTextPaddingBottom=6;
-    private static readonly Color Slate=Color.FromRgb(0x38,0x38,0x40);
-    private static readonly Color RecRed=Color.FromRgb(0xEF,0x44,0x44);
-    private static readonly Color PauseAmber=Color.FromRgb(0xF5,0xA5,0x24);
-    private static readonly Color Neutral=Color.FromRgb(0x8E,0x8E,0x93);
-    private static readonly Color SuccessGreen=Color.FromRgb(0x57,0xD9,0xA3);
-    private static readonly Color ErrorRed=Color.FromRgb(0xFF,0x6B,0x6B);
-    private static readonly Color StopBase=Color.FromRgb(0x2E,0x2E,0x36);
-    private static readonly Color StopHover=Color.FromRgb(0x3F,0x3F,0x4A);
+    // The pill and its menu keep a dark glass palette in both themes; every tone comes from
+    // the single palette so the overlay matches the studio surfaces.
+    private static Color From(string hex)=>(Color)ColorConverter.ConvertFromString(hex);
+    private static Color Alpha(string hex,byte alpha){var color=From(hex);return Color.FromArgb(alpha,color.R,color.G,color.B);}
+    private static readonly Color Slate=From(Palette.Dark.BorderStrong);
+    private static readonly Color RecRed=From(Palette.Dark.Error);
+    private static readonly Color PauseAmber=From(Palette.Dark.Warning);
+    private static readonly Color Neutral=From(Palette.Dark.TextTertiary);
+    private static readonly Color SuccessGreen=From(Palette.Dark.Success);
+    private static readonly Color ErrorRed=From(Palette.Dark.Error);
+    private static readonly Color StopBase=From(Palette.Dark.SurfaceElevated);
+    private static readonly Color StopHover=From(Palette.Dark.SurfacePressed);
     // The pill menu keeps its own dark palette in both themes, like the pill itself.
-    private static readonly Color MenuSurface=Color.FromRgb(0x18,0x18,0x1B);
-    private static readonly Color MenuBorder=Color.FromRgb(0x2F,0x2F,0x35);
-    private static readonly Color MenuInk=Color.FromRgb(0xF5,0xF5,0xF7);
-    private static readonly Color MenuAccent=Color.FromRgb(0x0A,0x84,0xFF);
-    private static readonly Color MenuHover=Color.FromRgb(0x2A,0x2A,0x30);
+    private static readonly Color MenuSurface=From(Palette.Dark.WindowBackground);
+    private static readonly Color MenuBorder=From(Palette.Dark.Border);
+    private static readonly Color MenuInk=From(Palette.Dark.TextPrimary);
+    private static readonly Color MenuAccent=From(Palette.Dark.Accent);
+    private static readonly Color MenuHover=From(Palette.Dark.SurfaceElevated);
     private readonly AppController controller;
     private readonly TextBlock caption=new(){FontSize=11,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap};
     private readonly TextBlock detail=new(){FontSize=10,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap,Margin=new Thickness(4,0,8,0),Visibility=Visibility.Collapsed};
     private readonly Waveform waveform=new(){Width=51,Height=22};
     private readonly ContentControl statusIcon=new(){Width=13,Height=14,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,5,0)};
     private readonly System.Windows.Shapes.Ellipse recDot=new(){Width=8,Height=8,Fill=new SolidColorBrush(RecRed),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,RenderTransformOrigin=new System.Windows.Point(.5,.5)};
-    private readonly System.Windows.Shapes.Ellipse recHalo=new(){Width=14,Height=14,Fill=new SolidColorBrush(Color.FromArgb(0x38,0xEF,0x44,0x44)),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,RenderTransformOrigin=new System.Windows.Point(.5,.5)};
+    private readonly System.Windows.Shapes.Ellipse recHalo=new(){Width=14,Height=14,Fill=new SolidColorBrush(Alpha(Palette.Dark.Error,0x38)),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,RenderTransformOrigin=new System.Windows.Point(.5,.5)};
     private readonly ScaleTransform recDotScale=new(1,1);
     private readonly ScaleTransform recHaloScale=new(1,1);
     private readonly Grid recBadge;
-    private readonly TextBlock timerText=new(){FontSize=10,FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(Color.FromRgb(0xC8,0xCC,0xD2)),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0),MinWidth=24,Text="0:00"};
+    private readonly TextBlock timerText=new(){FontSize=10,FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary)),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0),MinWidth=24,Text="0:00"};
     private readonly SolidColorBrush stopFill=new(StopBase);
     private readonly Button cancelButton;
     private readonly Button stopButton;
     private readonly Grid statusRow=new();
     private readonly Grid recordingRow=new();
     private readonly Grid liveRow=new();
-    private readonly TextBlock liveText=new(){FontSize=14,FontStyle=FontStyles.Italic,Foreground=new SolidColorBrush(Color.FromRgb(0xF5,0xF5,0xF7)),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.None,MaxWidth=LiveTextMaxWidth,LineHeight=18,LineStackingStrategy=LineStackingStrategy.BlockLineHeight,VerticalAlignment=VerticalAlignment.Bottom};
-    private readonly TextBlock liveCursor=new(){Text="|",FontSize=14,FontStyle=FontStyles.Italic,Foreground=new SolidColorBrush(Color.FromRgb(0xF5,0xF5,0xF7)),VerticalAlignment=VerticalAlignment.Bottom};
+    private readonly TextBlock liveText=new(){FontSize=14,FontStyle=FontStyles.Italic,Foreground=new SolidColorBrush(From(Palette.Dark.TextPrimary)),TextWrapping=TextWrapping.Wrap,TextTrimming=TextTrimming.None,MaxWidth=LiveTextMaxWidth,LineHeight=18,LineStackingStrategy=LineStackingStrategy.BlockLineHeight,VerticalAlignment=VerticalAlignment.Bottom};
+    private readonly TextBlock liveCursor=new(){Text="|",FontSize=14,FontStyle=FontStyles.Italic,Foreground=new SolidColorBrush(From(Palette.Dark.TextPrimary)),VerticalAlignment=VerticalAlignment.Bottom};
     private readonly System.Windows.Documents.InlineUIContainer liveCursorHost=new();
     // Hidden (not disabled) so the newest words can be scrolled into view while the
     // block only ever shows two lines.
@@ -138,7 +142,7 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         this.controller=controller;Width=SafeWidth;Height=SafeHeight;WindowStyle=WindowStyle.None;ResizeMode=ResizeMode.NoResize;AllowsTransparency=true;Background=Brushes.Transparent;Topmost=true;ShowActivated=false;ShowInTaskbar=false;WindowStartupLocation=WindowStartupLocation.Manual;
         caption.Foreground=Brushes.White;
-        detail.Foreground=new SolidColorBrush(Color.FromRgb(0xC8,0xCC,0xD2));
+        detail.Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary));
         waveform.HorizontalAlignment=HorizontalAlignment.Center;
         waveform.VerticalAlignment=VerticalAlignment.Center;
         waveform.Margin=new Thickness(3,0,3,0);
@@ -169,9 +173,9 @@ public sealed class RecordingOverlay : ThemedWindow
         cancelButton=new Button
         {
             Width=18,Height=18,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
-            Foreground=new SolidColorBrush(Color.FromRgb(0xA7,0xA9,0xB0)),Background=Brushes.Transparent,BorderThickness=new Thickness(0),
+            Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary)),Background=Brushes.Transparent,BorderThickness=new Thickness(0),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,2,0),
-            Content=Ui.Icon(Ui.CloseSvgIcon,9),ToolTip="Abbrechen (Esc)",Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Color.FromArgb(0x24,0xFF,0xFF,0xFF)),5,Brushes.White)
+            Content=Ui.Icon(Ui.CloseSvgIcon,9),ToolTip="Abbrechen (Esc)",Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),5,Brushes.White)
         };
         System.Windows.Automation.AutomationProperties.SetName(cancelButton,"Abbrechen");
         ToolTipService.SetShowOnDisabled(cancelButton,true);
@@ -186,7 +190,7 @@ public sealed class RecordingOverlay : ThemedWindow
         {
             Width=StopButtonSize,Height=StopButtonSize,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
             Background=Brushes.Transparent,BorderThickness=new Thickness(0),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
-            Content=new Border{Width=8,Height=8,CornerRadius=new CornerRadius(2),Background=new SolidColorBrush(Color.FromRgb(0xF5,0xF5,0xF7))},
+            Content=new Border{Width=8,Height=8,CornerRadius=new CornerRadius(2),Background=new SolidColorBrush(From(Palette.Dark.TextPrimary))},
             ToolTip="Aufnahme stoppen",Template=FlatButtonTemplate(stopFill,new SolidColorBrush(StopHover),StopButtonSize/2)
         };
         System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme stoppen");
@@ -225,7 +229,7 @@ public sealed class RecordingOverlay : ThemedWindow
         var root=new Grid{ClipToBounds=false,SnapsToDevicePixels=true};
         root.Children.Add(pillHost);
         Content=root;
-        statusIcon.Foreground=new SolidColorBrush(Color.FromRgb(0xC8,0xCC,0xD2));
+        statusIcon.Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary));
         SetStatusIcon(Ui.Icon(Ui.MicSvgIcon,12));
         UseCompact();
         waveform.ShowIdle();
@@ -326,7 +330,7 @@ public sealed class RecordingOverlay : ThemedWindow
         errorDetails="Mikrofon nicht verfügbar. Beispiel für die Fehleranzeige der Pill.";
         SetStatusIcon(WarningIcon());
         SetStatus("Achtung",errorDetails,"OverlayError",errorDetails);
-        pill.BorderBrush=new SolidColorBrush(Color.FromRgb(0x7A,0x30,0x38));
+        pill.BorderBrush=new SolidColorBrush(Alpha(Palette.Dark.Error,0x7A));
         Reveal();
     }
     private void ExitDemo()
@@ -844,7 +848,7 @@ public sealed class RecordingOverlay : ThemedWindow
         timer.Stop();waveform.Stop();waveform.Visibility=Visibility.Visible;
         SetStatusIcon(WarningIcon());
         SetStatus("Achtung",text,"OverlayError",text);
-        pill.BorderBrush=new SolidColorBrush(Color.FromRgb(0x7A,0x30,0x38));
+        pill.BorderBrush=new SolidColorBrush(Alpha(Palette.Dark.Error,0x7A));
         Shake();
         Reveal();
         dismiss.Stop();dismiss.Interval=TimeSpan.FromSeconds(4);dismiss.Start();
@@ -855,7 +859,7 @@ public sealed class RecordingOverlay : ThemedWindow
         dismiss.Stop();errorDetails=null;state=OperationState.Idle;pillState=PillVisualState.Success;timer.Stop();waveform.Stop();UseCompact();SetExpanded(true);ShowRecordingLayout(false);StopPulse();
         SetStatusIcon(CheckIcon());
         SetStatus("Text eingefügt","Bereit zum Diktieren");
-        pill.BorderBrush=new SolidColorBrush(Color.FromRgb(0x2E,0x5A,0x4A));
+        pill.BorderBrush=new SolidColorBrush(Alpha(Palette.Dark.Success,0x5A));
         if(!persist&&!controller.Settings.ShowSuccessConfirmation){Dismiss();return;}
         notice=true;System.Windows.Automation.AutomationProperties.SetName(this,"Dictation completed");
         Reveal();
@@ -898,21 +902,21 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.Effect=CreateShadow();
         waveform.Visibility=Visibility.Visible;
         statusIcon.Visibility=Visibility.Visible;
-        caption.Foreground=Brushes.White;detail.Foreground=new SolidColorBrush(Color.FromRgb(0xC8,0xCC,0xD2));
+        caption.Foreground=Brushes.White;detail.Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary));
         if(IsVisible&&!pointerDown)PositionOverlay();
     }
     private static System.Windows.Media.Effects.DropShadowEffect CreateShadow()=>new(){Color=Colors.Black,BlurRadius=14,ShadowDepth=0,Direction=270,Opacity=.5};
     /// <summary>Glass surface: a soft sheen at the top-left over the dark studio base.</summary>
     private static LinearGradientBrush CreateGlassSurface()
     {
-        var brush=new LinearGradientBrush(Color.FromArgb(0xE8,0x28,0x28,0x30),Color.FromArgb(0xCE,0x12,0x12,0x16),new Point(0,0),new Point(1,1));
+        var brush=new LinearGradientBrush(Alpha(Palette.Dark.SurfaceElevated,0xE8),Alpha(Palette.Dark.WindowBackground,0xCE),new Point(0,0),new Point(1,1));
         brush.Freeze();
         return brush;
     }
     /// <summary>Bright top rim that fades to nothing at the bottom, like a glass edge.</summary>
     private static LinearGradientBrush CreateGlassEdge()
     {
-        var brush=new LinearGradientBrush(Color.FromArgb(0x78,0xFF,0xFF,0xFF),Color.FromArgb(0x10,0xFF,0xFF,0xFF),new Point(0,0),new Point(0,1));
+        var brush=new LinearGradientBrush(Alpha(Palette.Dark.TextPrimary,0x78),Alpha(Palette.Dark.TextPrimary,0x10),new Point(0,0),new Point(0,1));
         brush.Freeze();
         return brush;
     }
@@ -1195,7 +1199,7 @@ public sealed class RecordingOverlay : ThemedWindow
         menu.Resources["Line"] = new SolidColorBrush(MenuBorder);
         menu.Resources["Hover"] = new SolidColorBrush(MenuHover);
         menu.Resources["SurfaceSelected"] = new SolidColorBrush(MenuHover);
-        menu.Resources["TextSecondary"] = new SolidColorBrush(Color.FromRgb(0xA1, 0xA1, 0xA6));
+        menu.Resources["TextSecondary"] = new SolidColorBrush(From(Palette.Dark.TextSecondary));
 
         if (errorDetails is string message)
         {

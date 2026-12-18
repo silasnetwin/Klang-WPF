@@ -21,10 +21,12 @@ public sealed class SnapTargetsOverlay : Window
     private const int MdtEffectiveDpi=0;
     private const int GwlExStyle=-20;
     private const long WsExTransparent=0x00000020;
-    private static readonly Color IdleFill=Color.FromArgb(0x40,0xFF,0xFF,0xFF);
-    private static readonly Color IdleBorder=Color.FromArgb(0x66,0xFF,0xFF,0xFF);
-    private static readonly Color ActiveFill=Color.FromArgb(0x33,0x0A,0x84,0xFF);
-    private static readonly Color ActiveBorder=Color.FromArgb(0xFF,0x0A,0x84,0xFF);
+    private static Color From(string hex)=>(Color)ColorConverter.ConvertFromString(hex);
+    private static Color Alpha(string hex,byte alpha){var color=From(hex);return Color.FromArgb(alpha,color.R,color.G,color.B);}
+    private static readonly Color IdleFill=Alpha(Palette.Dark.TextPrimary,0x40);
+    private static readonly Color IdleBorder=Alpha(Palette.Dark.TextPrimary,0x66);
+    private static readonly Color ActiveFill=Alpha(Palette.Dark.Accent,0x33);
+    private static readonly Color ActiveBorder=From(Palette.Dark.Accent);
     private readonly Canvas root=new(){IsHitTestVisible=false,Opacity=0};
     private readonly Dictionary<OverlaySnapPosition,Zone> zones=new();
     private OverlaySnapPosition? active;
@@ -53,7 +55,7 @@ public sealed class SnapTargetsOverlay : Window
         {
             var fill=new SolidColorBrush(IdleFill);
             var border=new SolidColorBrush(IdleBorder);
-            var glow=new DropShadowEffect{Color=Color.FromRgb(0x0A,0x84,0xFF),BlurRadius=22,ShadowDepth=0,Opacity=0};
+            var glow=new DropShadowEffect{Color=From(Palette.Dark.Accent),BlurRadius=22,ShadowDepth=0,Opacity=0};
             var shape=new Border{Background=fill,BorderBrush=border,BorderThickness=new Thickness(1),CornerRadius=new CornerRadius(ZoneCornerRadius),Effect=glow,IsHitTestVisible=false};
             zones[position]=new Zone(shape,fill,border,glow);
             root.Children.Add(shape);

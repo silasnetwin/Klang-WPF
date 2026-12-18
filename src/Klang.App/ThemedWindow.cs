@@ -21,6 +21,9 @@ public class ThemedWindow : Window
         taskbarIcon.Freeze();
         Icon = taskbarIcon;
         SetResourceReference(StyleProperty,"AppWindow");
+        // One wheel router for every window: inner lists never swallow a notch, and offsets
+        // ease instead of jumping.
+        SmoothScrolling.Enable(this);
         SourceInitialized+=(_,_)=>Theme.ApplyWindow(this);
     }
     [System.Runtime.InteropServices.DllImport("user32.dll")] private static extern uint GetDpiForSystem();

@@ -36,8 +36,9 @@ public sealed partial class MainWindow
 
     private static readonly CultureInfo InsightsCulture=CultureInfo.GetCultureInfo("de-DE");
 
-    // The studio palette: graphite surfaces, a single teal accent and light ink that keeps
-    // its contrast on the dark cards in both application themes.
+    // The studio palette: graphite surfaces, the single blue accent and light ink that keeps
+    // its contrast on the dark cards in both application themes. The defaults come from
+    // Palette.cs and are refreshed by ApplyInsightsPalette when the theme changes.
     // WPF brushes have thread affinity; WPF tests create windows on several STA threads.
     // Thread-local instances keep each thread's visuals consistent (production has one
     // UI thread, so it uses exactly one set).
@@ -53,25 +54,25 @@ public sealed partial class MainWindow
     [ThreadStatic] private static SolidColorBrush? insightsDarkInkBrush;
     [ThreadStatic] private static SolidColorBrush? insightsTealBrush;
     [ThreadStatic] private static SolidColorBrush? insightsTealDeepBrush;
-    private static Color insightsAccentColor=Color.FromRgb(0x35,0xE0,0xE6);
+    private static Color insightsAccentColor=(Color)ColorConverter.ConvertFromString(Palette.Dark.Accent);
     [ThreadStatic] private static SolidColorBrush? insightsTrackBrush;
     [ThreadStatic] private static SolidColorBrush? insightsHeatEmptyBrush;
     [ThreadStatic] private static SolidColorBrush[]? insightsHeatLevelsForThread;
     [ThreadStatic] private static LinearGradientBrush? insightsTealGradientForThread;
-    private static SolidColorBrush insightsPage=>insightsPageBrush??=FrozenBrush(0x15,0x16,0x1C);
-    private static SolidColorBrush insightsSurface=>insightsSurfaceBrush??=FrozenBrush(0x1E,0x20,0x29);
-    private static SolidColorBrush insightsSurfaceAlt=>insightsSurfaceAltBrush??=FrozenBrush(0x28,0x2B,0x37);
-    private static SolidColorBrush insightsBorder=>insightsBorderBrush??=FrozenBrush(0x40,0x44,0x55);
-    private static SolidColorBrush insightsBorderStrong=>insightsBorderStrongBrush??=FrozenBrush(0x58,0x5F,0x73);
-    private static SolidColorBrush insightsCardBorder=>insightsCardBorderBrush??=FrozenBrush(0x40,0x44,0x55);
-    private static SolidColorBrush insightsInk=>insightsInkBrush??=FrozenBrush(0xF4,0xF6,0xFB);
-    private static SolidColorBrush insightsLabelInk=>insightsLabelInkBrush??=FrozenBrush(0xB5,0xBB,0xD0);
-    private static SolidColorBrush insightsNoteInk=>insightsNoteInkBrush??=FrozenBrush(0x9B,0xA2,0xB6);
-    private static SolidColorBrush insightsDarkInk=>insightsDarkInkBrush??=FrozenBrush(0x10,0x15,0x1B);
-    private static SolidColorBrush insightsTeal=>insightsTealBrush??=FrozenBrush(0x35,0xE0,0xE6);
-    private static SolidColorBrush insightsTealDeep=>insightsTealDeepBrush??=FrozenBrush(0x2F,0x7C,0xF6);
-    private static SolidColorBrush insightsTrack=>insightsTrackBrush??=FrozenBrush(0x28,0x2B,0x37);
-    private static SolidColorBrush insightsHeatEmpty=>insightsHeatEmptyBrush??=FrozenBrush(0x28,0x2B,0x37);
+    private static SolidColorBrush insightsPage=>insightsPageBrush??=From(Palette.Dark.WindowBackground);
+    private static SolidColorBrush insightsSurface=>insightsSurfaceBrush??=From(Palette.Dark.Card);
+    private static SolidColorBrush insightsSurfaceAlt=>insightsSurfaceAltBrush??=From(Palette.Dark.SurfaceElevated);
+    private static SolidColorBrush insightsBorder=>insightsBorderBrush??=From(Palette.Dark.Border);
+    private static SolidColorBrush insightsBorderStrong=>insightsBorderStrongBrush??=From(Palette.Dark.BorderStrong);
+    private static SolidColorBrush insightsCardBorder=>insightsCardBorderBrush??=From(Palette.Dark.Border);
+    private static SolidColorBrush insightsInk=>insightsInkBrush??=From(Palette.Dark.TextPrimary);
+    private static SolidColorBrush insightsLabelInk=>insightsLabelInkBrush??=From(Palette.Dark.TextSecondary);
+    private static SolidColorBrush insightsNoteInk=>insightsNoteInkBrush??=From(Palette.Dark.TextTertiary);
+    private static SolidColorBrush insightsDarkInk=>insightsDarkInkBrush??=From(Palette.Dark.AccentInk);
+    private static SolidColorBrush insightsTeal=>insightsTealBrush??=From(Palette.Dark.Accent);
+    private static SolidColorBrush insightsTealDeep=>insightsTealDeepBrush??=From(Palette.Dark.Action);
+    private static SolidColorBrush insightsTrack=>insightsTrackBrush??=From(Palette.Dark.SurfaceElevated);
+    private static SolidColorBrush insightsHeatEmpty=>insightsHeatEmptyBrush??=From(Palette.Dark.SurfaceElevated);
     private static SolidColorBrush[] insightsHeatLevels=>insightsHeatLevelsForThread??=[FrozenTealAlpha(0x33),FrozenTealAlpha(0x59),FrozenTealAlpha(0x80),FrozenTealAlpha(0xA6),FrozenTealAlpha(0xCC)];
     private static LinearGradientBrush insightsTealGradient=>insightsTealGradientForThread??=CreateTealGradient();
 
@@ -112,6 +113,9 @@ public sealed partial class MainWindow
         return brush;
     }
 
+    /// <summary>A brush for one of the palette's colour strings.</summary>
+    private static SolidColorBrush From(string hex) => new((Color)ColorConverter.ConvertFromString(hex));
+
     private static SolidColorBrush FrozenTealAlpha(byte alpha)
     {
         var brush=new SolidColorBrush(Color.FromArgb(alpha,insightsAccentColor.R,insightsAccentColor.G,insightsAccentColor.B));
@@ -120,7 +124,7 @@ public sealed partial class MainWindow
 
     private static LinearGradientBrush CreateTealGradient()
     {
-        var brush=new LinearGradientBrush(Color.FromRgb(0x0D,0x94,0x88),Color.FromRgb(0x2D,0xD4,0xBF),new Point(0,0),new Point(1,0));
+        var brush=new LinearGradientBrush((Color)ColorConverter.ConvertFromString(Palette.Dark.Accent),(Color)ColorConverter.ConvertFromString(Palette.Dark.AccentHover),new Point(0,0),new Point(1,0));
         return brush;
     }
 

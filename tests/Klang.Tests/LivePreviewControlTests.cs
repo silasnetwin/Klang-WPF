@@ -192,7 +192,7 @@ public sealed class LivePreviewControlTests
         controller.AttachOverlay(overlay);
         var menu = Assert.IsType<ContextMenu>(overlay.CreateOverlayContextMenu());
         Assert.Equal(Color.FromRgb(0x18, 0x18, 0x1B), Assert.IsType<SolidColorBrush>(menu.Background).Color);
-        Assert.Equal(Color.FromRgb(0x2F, 0x2F, 0x35), Assert.IsType<SolidColorBrush>(menu.BorderBrush).Color);
+        Assert.Equal((Color)System.Windows.Media.ColorConverter.ConvertFromString(Palette.Dark.Border), Assert.IsType<SolidColorBrush>(menu.BorderBrush).Color);
         Assert.Equal(Color.FromRgb(0x0A, 0x84, 0xFF), Assert.IsType<SolidColorBrush>(menu.Resources["Accent"]).Color);
 
         var toggle = menu.Items.OfType<MenuItem>().Single(item => item.Header?.ToString() == "Live-Text in Pill anzeigen");

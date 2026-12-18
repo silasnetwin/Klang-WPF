@@ -156,7 +156,7 @@ public sealed partial class MainWindow
             {
                 CornerRadius = new CornerRadius(24), Padding = new Thickness(28), Margin = new Thickness(0,0,0,10),
                 BorderThickness = new Thickness(1),
-                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0x10,0xA8,0xFF), BlurRadius = 28, ShadowDepth = 0, Opacity = 0.35 }
+                Effect = new System.Windows.Media.Effects.DropShadowEffect { Color = (Color)ColorConverter.ConvertFromString(Palette.Dark.Accent), BlurRadius = 28, ShadowDepth = 0, Opacity = 0.35 }
             };
             glow.SetResourceReference(Border.BackgroundProperty, "AccentSoft");
             glow.SetResourceReference(Border.BorderBrushProperty, "Accent");

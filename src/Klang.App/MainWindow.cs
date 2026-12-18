@@ -85,8 +85,9 @@ public sealed partial class MainWindow : ThemedWindow
     private string? homeRenderedLastText;
     private OperationState? homeWaveState;
     private bool homeMicIsRecording;
-    private readonly SolidColorBrush homeRecordingBrush = new(Color.FromRgb(0xFF, 0x45, 0x3A));
-    private static readonly LinearGradientBrush HomeMicIdleBrush = CreateHomeMicBrush();
+    private readonly SolidColorBrush homeRecordingBrush = new((Color)ColorConverter.ConvertFromString(Palette.Dark.Error));
+    private static LinearGradientBrush? homeMicBrush;
+    private static LinearGradientBrush HomeMicIdleBrush => homeMicBrush ??= CreateHomeMicBrush(Palette.Dark);
     private bool selectingPage;
     // Shared destination names preserve existing links and tray actions.
     private static readonly (string Label,string Key)[] PageCatalog =
@@ -192,13 +193,10 @@ public sealed partial class MainWindow : ThemedWindow
         logo.ToolTip = "Klang";
         logo.MouseLeftButtonDown += (_, e) => {
             e.Handled = true;
+            // A single calm turn of the mark; no scale, no bounce.
             var rt = new RotateTransform(0, 16, 16);
-            var sc = new ScaleTransform(1, 1, 16, 16);
-            var tg = new TransformGroup(); tg.Children.Add(sc); tg.Children.Add(rt);
-            logo.RenderTransform = tg;
+            logo.RenderTransform = rt;
             rt.BeginAnimation(RotateTransform.AngleProperty, new System.Windows.Media.Animation.DoubleAnimation(0, 360, TimeSpan.FromMilliseconds(600)) { EasingFunction = new System.Windows.Media.Animation.CubicEase { EasingMode = System.Windows.Media.Animation.EasingMode.EaseInOut } });
-            sc.BeginAnimation(ScaleTransform.ScaleXProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 1.12, TimeSpan.FromMilliseconds(180)) { AutoReverse = true });
-            sc.BeginAnimation(ScaleTransform.ScaleYProperty, new System.Windows.Media.Animation.DoubleAnimation(1, 1.12, TimeSpan.FromMilliseconds(180)) { AutoReverse = true });
             c.Inform("Psst. Klang hört nur zu, wenn du es willst.");
         };
         brand.Children.Add(logo);
@@ -213,12 +211,14 @@ public sealed partial class MainWindow : ThemedWindow
             CornerRadius = new CornerRadius(8),
             Padding = new Thickness(7, 2, 7, 2),
             Margin = new Thickness(8, 1, 0, 0),
-            Background = new SolidColorBrush(Color.FromArgb(0x22, 0x10, 0xA8, 0xFF)),
-            BorderBrush = new SolidColorBrush(Color.FromArgb(0x55, 0x10, 0xA8, 0xFF)),
             BorderThickness = new Thickness(1),
-            VerticalAlignment = VerticalAlignment.Center,
-            Child = new TextBlock { Text = "BETA", FontSize = 9, FontWeight = FontWeights.Bold, Foreground = new SolidColorBrush(Color.FromRgb(0x7D, 0xC9, 0xFF)) }
+            VerticalAlignment = VerticalAlignment.Center
         };
+        badge.SetResourceReference(Border.BackgroundProperty, "AccentSoft");
+        badge.SetResourceReference(Border.BorderBrushProperty, "Accent");
+        var badgeText = new TextBlock { Text = "BETA", FontSize = 9, FontWeight = FontWeights.Bold };
+        badgeText.SetResourceReference(TextBlock.ForegroundProperty, "AccentHover");
+        badge.Child = badgeText;
         nameRow.Children.Add(badge);
                 var byline = Ui.Text("by SilasNet · " + Brand.Version, 10, true);
         byline.Margin = new Thickness(0);
@@ -387,11 +387,12 @@ public sealed partial class MainWindow : ThemedWindow
     }
     private void ControllerChanged(object? sender,PropertyChangedEventArgs e)
     {
-        Dispatcher.BeginInvoke(()=>{UpdateFooter();UpdateHome();});
+        // UpdateFooter already refreshes the home page; one dispatcher hop per burst.
+        Dispatcher.BeginInvoke(UpdateFooter);
     }
     private void MachineChanged(OperationState state)
     {
-        Dispatcher.BeginInvoke(()=>{UpdateFooter();UpdateWaveformState();UpdateHome();});
+        Dispatcher.BeginInvoke(()=>{UpdateFooter();UpdateWaveformState();});
     }
     private void AudioLevel(float level) => Dispatcher.BeginInvoke(()=>homeWave?.Add(level));
     private void UpdateWaveformState() => UpdateHomeWaveState();
@@ -457,58 +458,56 @@ public sealed partial class MainWindow : ThemedWindow
         var bar = new Grid { Height = 38, Background = Brushes.Transparent };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
 
-        System.Windows.Shapes.Path Glyph(string data) => new()
+        System.Windows.Shapes.Path Glyph(string data)
         {
-            Data = Geometry.Parse(data),
-            Stroke = new SolidColorBrush(Color.FromRgb(0xA1, 0xA1, 0xA6)),
-            StrokeThickness = 1.2,
-            Width = 10,
-            Height = 10,
-            Stretch = Stretch.Uniform,
-            HorizontalAlignment = HorizontalAlignment.Center,
-            VerticalAlignment = VerticalAlignment.Center,
-            StrokeStartLineCap = PenLineCap.Round,
-            StrokeEndLineCap = PenLineCap.Round,
-            StrokeLineJoin = PenLineJoin.Round
-        };
-        Button Caption(string name, System.Windows.Shapes.Path glyph, Action action, Color hover, bool whiteOnHover = false)
+            var path = new System.Windows.Shapes.Path
+            {
+                Data = Geometry.Parse(data),
+                StrokeThickness = 1.2,
+                Width = 10,
+                Height = 10,
+                Stretch = Stretch.Uniform,
+                HorizontalAlignment = HorizontalAlignment.Center,
+                VerticalAlignment = VerticalAlignment.Center,
+                StrokeStartLineCap = PenLineCap.Round,
+                StrokeEndLineCap = PenLineCap.Round,
+                StrokeLineJoin = PenLineJoin.Round
+            };
+            path.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextSecondary");
+            return path;
+        }
+        Button Caption(string name, System.Windows.Shapes.Path glyph, Action action, string hoverKey, bool lightGlyphOnHover = false)
         {
-            var stroke = (SolidColorBrush)glyph.Stroke;
+            // The hover wash lives on an inner border so it can follow the palette without
+            // freezing a literal colour into the template.
+            var box = new Border { Background = Brushes.Transparent, CornerRadius = new CornerRadius(7), Child = glyph };
             var button = new Button
             {
                 Width = 44, Height = 38, Padding = new Thickness(0), Margin = new Thickness(0),
                 Background = Brushes.Transparent, BorderThickness = new Thickness(0),
-                Focusable = false, IsTabStop = false, Content = glyph, ToolTip = name
+                Focusable = false, IsTabStop = false, Content = box, ToolTip = name,
+                Template = (ControlTemplate)FindResource("CaptionButtonTemplate")
             };
             AutomationProperties.SetName(button, name);
             System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(button, true);
-            var chrome = new FrameworkElementFactory(typeof(Border), "Chrome");
-            chrome.SetValue(Border.BackgroundProperty, Brushes.Transparent);
-            var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-            presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-            presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-            chrome.AppendChild(presenter);
-            var template = new ControlTemplate(typeof(Button)) { VisualTree = chrome };
-            var over = new Trigger { Property = IsMouseOverProperty, Value = true };
-            over.Setters.Add(new Setter(Border.BackgroundProperty, new SolidColorBrush(hover), "Chrome"));
-            template.Triggers.Add(over);
-            var pressed = new Trigger { Property = System.Windows.Controls.Primitives.ButtonBase.IsPressedProperty, Value = true };
-            pressed.Setters.Add(new Setter(UIElement.OpacityProperty, .75, "Chrome"));
-            template.Triggers.Add(pressed);
-            button.Template = template;
-            if (whiteOnHover)
+            button.MouseEnter += (_, _) =>
             {
-                button.MouseEnter += (_, _) => stroke.Color = Colors.White;
-                button.MouseLeave += (_, _) => stroke.Color = Color.FromRgb(0xA1, 0xA1, 0xA6);
-            }
+                box.SetResourceReference(Border.BackgroundProperty, hoverKey);
+                if (lightGlyphOnHover) glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "OverlayInk");
+            };
+            button.MouseLeave += (_, _) =>
+            {
+                box.Background = Brushes.Transparent;
+                glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextSecondary");
+            };
             button.Click += (_, _) => action();
             return button;
         }
 
-        var minimize = Caption("Minimieren", Glyph("M1,5 H9"), () => WindowState = WindowState.Minimized, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
+        var minimize = Caption("Minimieren", Glyph("M1,5 H9"), () => WindowState = WindowState.Minimized, "SurfaceElevated");
         var maximizeGlyph = Glyph("M1.5,1.5 H8.5 V8.5 H1.5 Z");
-        var maximize = Caption("Maximieren", maximizeGlyph, () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF));
-        var close = Caption("Schließen", Glyph("M1.5,1.5 L8.5,8.5 M8.5,1.5 L1.5,8.5"), Close, Color.FromRgb(0xE8, 0x11, 0x23), whiteOnHover: true);
+        var maximize = Caption("Maximieren", maximizeGlyph, () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, "SurfaceElevated");
+        var close = Caption("Schließen", Glyph("M1.5,1.5 L8.5,8.5 M8.5,1.5 L1.5,8.5"), Close, "Error", lightGlyphOnHover: true);
         StateChanged += (_, _) =>
         {
             var restored = WindowState == WindowState.Maximized;
@@ -601,8 +600,8 @@ public sealed partial class MainWindow : ThemedWindow
         }
         lastPageKey = cacheKey;
         lastPageName = name;
-        // The dictation page owns its scrolling (history list only); every other page scrolls as a whole.
-        pageScroll.VerticalScrollBarVisibility=name=="DictationHome"?ScrollBarVisibility.Disabled:ScrollBarVisibility.Auto;
+        // The dictation and history pages own their scrolling; every other page scrolls as a whole.
+        pageScroll.VerticalScrollBarVisibility=name is "DictationHome" or "History"?ScrollBarVisibility.Disabled:ScrollBarVisibility.Auto;
         page.Content=destination;
         // A short, shallow fade keeps navigation calm without delaying interaction.
         if(SystemParameters.ClientAreaAnimation)
@@ -610,6 +609,7 @@ public sealed partial class MainWindow : ThemedWindow
         else page.Opacity=1;
         if (pageScrollOffsets.TryGetValue(cacheKey, out var scrollOffset)) pageScroll.ScrollToVerticalOffset(scrollOffset);
         else pageScroll.ScrollToTop();
+        if (name == "DictationHome") UpdateHome();
         UpdateFooter();
     }
     private void UpdateNavigationRailState()
@@ -698,18 +698,16 @@ public sealed partial class MainWindow : ThemedWindow
             pageCacheStamp[cacheKey] = DateTime.UtcNow;
         }));
     }
-    // Studio palette for the dictation home. Literal brushes keep the dark studio
-    // readable in both themes, the same way the Insights dashboard does it.
+    // Studio palette for the dictation home. The brushes are filled from the single palette
+    // (Palette.cs) so no view owns a private colour; thread-local instances keep each
+    // test thread's visuals consistent, and production has a single UI thread.
     private static readonly System.Globalization.CultureInfo HomeCulture = System.Globalization.CultureInfo.GetCultureInfo("de-DE");
-    private static SolidColorBrush HomeBrush(byte red, byte green, byte blue)
+    private static SolidColorBrush HomeFrom(string hex) => new((Color)ColorConverter.ConvertFromString(hex));
+    private static Color HomeColor(string hex) => (Color)ColorConverter.ConvertFromString(hex);
+    private static SolidColorBrush HomeAlpha(string hex, byte alpha)
     {
-        var brush = new SolidColorBrush(Color.FromRgb(red, green, blue));
-        return brush;
-    }
-    private static SolidColorBrush HomeArgb(byte alpha, byte red, byte green, byte blue)
-    {
-        var brush = new SolidColorBrush(Color.FromArgb(alpha, red, green, blue));
-        return brush;
+        var color = HomeColor(hex);
+        return new SolidColorBrush(Color.FromArgb(alpha, color.R, color.G, color.B));
     }
     // WPF brushes have thread affinity, and the test suite creates windows on several
     // STA threads. Thread-local instances keep each thread's visuals consistent;
@@ -725,17 +723,19 @@ public sealed partial class MainWindow : ThemedWindow
     [ThreadStatic] private static SolidColorBrush? homeStudioHairline;
     [ThreadStatic] private static SolidColorBrush? homeStudioMutedBar;
     [ThreadStatic] private static SolidColorBrush? homeStudioWarm;
-    private static SolidColorBrush HomeStudioBackground=>homeStudioBackground??=HomeBrush(0x15,0x16,0x1C);
-    private static SolidColorBrush HomeStudioCard=>homeStudioCard??=HomeBrush(0x1E,0x20,0x29);
-    private static SolidColorBrush HomeStudioInk=>homeStudioInk??=HomeBrush(0xF4,0xF6,0xFB);
-    private static SolidColorBrush HomeStudioSecondary=>homeStudioSecondary??=HomeBrush(0xB5,0xBB,0xD0);
-    private static SolidColorBrush HomeStudioTertiary=>homeStudioTertiary??=HomeBrush(0x9B,0xA2,0xB6);
-    private static SolidColorBrush HomeStudioAccent=>homeStudioAccent??=HomeBrush(0x35,0xE0,0xE6);
-    private static SolidColorBrush HomeStudioAccentInk=>homeStudioAccentInk??=HomeBrush(0x35,0xE0,0xE6);
-    private static SolidColorBrush HomeStudioAccentSoft=>homeStudioAccentSoft??=HomeArgb(0x30,0x35,0xE0,0xE6);
-    private static SolidColorBrush HomeStudioHairline=>homeStudioHairline??=HomeArgb(0x2A,0x9B,0xA2,0xB6);
-    private static SolidColorBrush HomeStudioMutedBar=>homeStudioMutedBar??=HomeBrush(0x40,0x44,0x55);
-    private static SolidColorBrush HomeStudioWarm=>homeStudioWarm??=HomeBrush(0xFF,0xB0,0x55);
+    [ThreadStatic] private static SolidColorBrush? homeStudioSuccess;
+    private static SolidColorBrush HomeStudioBackground=>homeStudioBackground??=HomeFrom(Palette.Dark.WindowBackground);
+    private static SolidColorBrush HomeStudioCard=>homeStudioCard??=HomeFrom(Palette.Dark.Card);
+    private static SolidColorBrush HomeStudioInk=>homeStudioInk??=HomeFrom(Palette.Dark.TextPrimary);
+    private static SolidColorBrush HomeStudioSecondary=>homeStudioSecondary??=HomeFrom(Palette.Dark.TextSecondary);
+    private static SolidColorBrush HomeStudioTertiary=>homeStudioTertiary??=HomeFrom(Palette.Dark.TextTertiary);
+    private static SolidColorBrush HomeStudioAccent=>homeStudioAccent??=HomeFrom(Palette.Dark.Accent);
+    private static SolidColorBrush HomeStudioAccentInk=>homeStudioAccentInk??=HomeFrom(Palette.Dark.Accent);
+    private static SolidColorBrush HomeStudioAccentSoft=>homeStudioAccentSoft??=HomeFrom(Palette.Dark.AccentSoft);
+    private static SolidColorBrush HomeStudioHairline=>homeStudioHairline??=HomeFrom(Palette.Dark.Line);
+    private static SolidColorBrush HomeStudioMutedBar=>homeStudioMutedBar??=HomeFrom(Palette.Dark.SurfaceElevated);
+    private static SolidColorBrush HomeStudioWarm=>homeStudioWarm??=HomeFrom(Palette.Dark.Warning);
+    private static SolidColorBrush HomeStudioSuccess=>homeStudioSuccess??=HomeFrom(Palette.Dark.Success);
 
     internal static void ApplyHomePalette(Palette palette)
     {
@@ -744,6 +744,9 @@ public sealed partial class MainWindow : ThemedWindow
         Set(HomeStudioInk,palette.TextPrimary);Set(HomeStudioSecondary,palette.TextSecondary);Set(HomeStudioTertiary,palette.TextTertiary);
         Set(HomeStudioAccent,palette.Accent);Set(HomeStudioAccentInk,palette.Accent);Set(HomeStudioAccentSoft,palette.AccentSoft);
         Set(HomeStudioHairline,palette.Line);Set(HomeStudioMutedBar,palette.SurfaceElevated);Set(HomeStudioWarm,palette.Warning);
+        Set(HomeStudioSuccess,palette.Success);
+        // Rebuild the mic gradient for the new theme (it is a frozen brush, so replace it).
+        homeMicBrush = CreateHomeMicBrush(palette);
     }
 
     private static string HomeGreeting(DateTime now) => now.Hour < 11 ? "Guten Morgen." : now.Hour < 18 ? "Guten Nachmittag." : "Guten Abend.";
@@ -830,14 +833,17 @@ public sealed partial class MainWindow : ThemedWindow
         var now = DateTime.Now;
         var date = new TextBlock { Text=now.ToString("dddd, d. MMMM",HomeCulture),FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=HomeStudioAccent,Margin=new Thickness(0,0,0,6) };
         AutomationProperties.SetName(date,"Heutiges Datum");
-        var greeting = new TextBlock { Text=HomeGreeting(now),FontSize=30,FontWeight=FontWeights.SemiBold,Foreground=HomeStudioInk,Margin=new Thickness(0,0,0,4) };
+        var greeting = new TextBlock { Text=HomeGreeting(now),FontSize=28,FontWeight=FontWeights.SemiBold,Foreground=HomeStudioInk,Margin=new Thickness(0,0,0,4) };
         var subtitle = new TextBlock { Text="Deine Stimme. Klarer Text.",FontSize=15,Foreground=HomeStudioSecondary,Margin=new Thickness(0),TextWrapping=TextWrapping.Wrap };
         var copy = new StackPanel { VerticalAlignment=VerticalAlignment.Center };
         copy.Children.Add(date); copy.Children.Add(greeting); copy.Children.Add(subtitle);
 
         var micLabel=new TextBlock{Text="Aufnahme starten",FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=HomeStudioInk,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,8,0,0)};
         homeMicLabel=micLabel;
-        var mic=new Button{Content=MicGlyph(28,Brushes.White),Width=72,Height=72,Padding=new Thickness(0),Background=HomeMicIdleBrush,Foreground=Brushes.White,BorderThickness=new Thickness(0),Cursor=System.Windows.Input.Cursors.Hand,HorizontalAlignment=HorizontalAlignment.Center,Style=(Style)FindResource("HeroRecordButton")};
+        var micGlyph=MicGlyph(28,Brushes.Transparent);
+        micGlyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"AccentInk");
+        var mic=new Button{Content=micGlyph,Width=72,Height=72,Padding=new Thickness(0),Background=HomeMicIdleBrush,BorderThickness=new Thickness(0),Cursor=System.Windows.Input.Cursors.Hand,HorizontalAlignment=HorizontalAlignment.Center,Style=(Style)FindResource("HeroRecordButton")};
+        mic.SetResourceReference(Control.ForegroundProperty,"AccentInk");
         homeMic=mic;
         AutomationProperties.SetHelpText(mic,"Diktat starten, stoppen oder abbrechen.");mic.Click+=(_,_)=>DictationAction();
         var shortcut=ShortcutKeyChips();
@@ -850,7 +856,7 @@ public sealed partial class MainWindow : ThemedWindow
         var waveform=homeWave;
         if(waveform is not null){waveform.Width=260;waveform.Height=54;waveform.Visibility=Visibility.Visible;waveform.HorizontalAlignment=HorizontalAlignment.Center;}
         var stageGrid=new Grid{Margin=new Thickness(0,0,0,14),MinHeight=170};
-        stageGrid.ColumnDefinitions.Add(new ColumnDefinition());stageGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(320)});
+        stageGrid.ColumnDefinitions.Add(new ColumnDefinition());stageGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(260)});
         stageGrid.Children.Add(copy);
         var stageAction=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
         if(waveform is not null)stageAction.Children.Add(waveform);stageAction.Children.Add(actionStack);
@@ -943,12 +949,13 @@ public sealed partial class MainWindow : ThemedWindow
         {
             Child = row,
             CornerRadius = new CornerRadius(10),
-            BorderThickness = new Thickness(0),
+            BorderThickness = new Thickness(1),
             Padding = new Thickness(12, 8, 12, 8),
             Margin = new Thickness(0, 0, 0, 14),
-            Background = HomeArgb(0x26, 0xFF, 0x9F, 0x0A),
             Visibility = Visibility.Collapsed
         };
+        banner.SetResourceReference(Border.BackgroundProperty,"Card");
+        banner.SetResourceReference(Border.BorderBrushProperty,"Warning");
         homeErrorBanner = banner;
         return banner;
     }
@@ -1230,7 +1237,7 @@ public sealed partial class MainWindow : ThemedWindow
         MinWidth = 0,
         ItemTemplate = HomeComboTextTemplate("."),
         Padding = new Thickness(8, 0, 6, 0),
-        Background = HomeArgb(0x14, 0xFF, 0xFF, 0xFF),
+        Background = HomeStudioMutedBar,
         BorderBrush = HomeStudioHairline,
         BorderThickness = new Thickness(1),
         Foreground = HomeStudioInk,
@@ -1285,6 +1292,9 @@ public sealed partial class MainWindow : ThemedWindow
 
     private void UpdateHome()
     {
+        // A cached page that is not visible is refreshed the moment it is shown again;
+        // background events must not keep rebuilding it.
+        if (currentPage != "DictationHome") return;
         var pill = homeMic;
         var label = homeMicLabel;
         if (pill is not null && label is not null)
@@ -1346,13 +1356,12 @@ public sealed partial class MainWindow : ThemedWindow
         RefreshRecentTranscriptions();
     }
 
-    private static LinearGradientBrush CreateHomeMicBrush()
+    private static LinearGradientBrush CreateHomeMicBrush(Palette palette)
     {
-        var brush = new LinearGradientBrush { StartPoint = new System.Windows.Point(.5, 0), EndPoint = new System.Windows.Point(.5, 1) };
-        brush.StartPoint=new System.Windows.Point(0,0.5);brush.EndPoint=new System.Windows.Point(1,0.5);
-        brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x35, 0xE0, 0xE6), 0));
-        brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x2F, 0x7C, 0xF6), .55));
-        brush.GradientStops.Add(new GradientStop(Color.FromRgb(0x74, 0x62, 0xFF), 1));
+        var brush = new LinearGradientBrush { StartPoint = new System.Windows.Point(0,0.5), EndPoint = new System.Windows.Point(1,0.5) };
+        brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(palette.AccentHover), 0));
+        brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(palette.Accent), .55));
+        brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(palette.AccentPressed), 1));
         brush.Freeze();
         return brush;
     }
@@ -1491,19 +1500,18 @@ public sealed partial class MainWindow : ThemedWindow
         foreach (var app in apps) pills.Children.Add(HomeFilterPill(HomeAppName(app), app, string.Equals(homeFeedFilter, app, StringComparison.OrdinalIgnoreCase)));
     }
 
-    private Button HomeFilterPill(string label, string key, bool selected)
+    private System.Windows.Controls.Primitives.ToggleButton HomeFilterPill(string label, string key, bool selected)
     {
-        var text = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = selected ? HomeStudioAccentInk : HomeStudioSecondary };
-        var button = new Button
+        var text = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold };
+        var button = new System.Windows.Controls.Primitives.ToggleButton
         {
             Content = text,
+            IsChecked = selected,
+            Style = (Style)FindResource("SegmentedTabButton"),
             Height = 24,
             MinHeight = 0,
             Padding = new Thickness(10, 0, 10, 0),
             Margin = new Thickness(0, 0, 6, 6),
-            BorderThickness = new Thickness(0),
-            Background = selected ? HomeStudioAccentSoft : HomeArgb(0x10, 0xFF, 0xFF, 0xFF),
-            Cursor = System.Windows.Input.Cursors.Hand,
             FocusVisualStyle = null
         };
         AutomationProperties.SetName(button, key.Length == 0 ? "Alle Diktate anzeigen" : "Diktate von " + label + " anzeigen");
@@ -1674,7 +1682,7 @@ public sealed partial class MainWindow : ThemedWindow
     };
     private static FrameworkElement CheckGlyph(double size) => new System.Windows.Shapes.Path
     {
-        Data = Geometry.Parse("M 2,6.5 L 5,9.5 L 11,2.5"), Stroke = HomeBrush(0x30, 0xD1, 0x58),
+        Data = Geometry.Parse("M 2,6.5 L 5,9.5 L 11,2.5"), Stroke = HomeStudioSuccess,
         StrokeThickness = 1.8, StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round,
         Fill = Brushes.Transparent, Width = size, Height = size, Stretch = Stretch.Uniform
     };
@@ -1891,12 +1899,11 @@ public sealed partial class MainWindow : ThemedWindow
     {
         var model=Ui.Input(c.Settings.LocalGrammarModel);model.Width=200;model.TextChanged+=(_,_)=>c.Settings.LocalGrammarModel=model.Text.Trim();
         return Ui.Stack(Ui.CompactCard(Ui.Text("Local grammar review",20),
-            Ui.Text("Uses an already installed local Ollama model. Model loading can add several seconds and use GPU memory. Nothing is downloaded or started automatically.",13,true),
-            Ui.CompactSettingRow("Model","Enter an installed local model name.",model),
-            Ui.CompactSettingRow("Timeout","Keep the original text if local correction takes too long.",Ui.Choice(new[]{5,10,20,30},c.Settings.LocalGrammarTimeoutSeconds,x=>c.Settings.LocalGrammarTimeoutSeconds=x)),
-            Ui.Text("Ordinary dictation uses lightweight local rules. Ollama runs only when you explicitly request a review; it never adds latency to ordinary dictation.",13,true),
+            Ui.Text("Nutzt ein installiertes lokales Ollama-Modell. Nichts wird automatisch geladen oder gestartet.",13,true),
+            Ui.CompactSettingRow("Model","Name eines installierten lokalen Modells.",model),
+            Ui.CompactSettingRow("Timeout","Bei Überschreitung bleibt der Originaltext erhalten.",Ui.Choice(new[]{5,10,20,30},c.Settings.LocalGrammarTimeoutSeconds,x=>c.Settings.LocalGrammarTimeoutSeconds=x)),
             Ui.Row(Ui.Button("Review grammar and spelling…",()=>new GrammarPreviewWindow(c){Owner=this}.ShowDialog()),Ui.Button("Compare last recognition…",()=>new RecognitionComparisonWindow(c){Owner=this}.ShowDialog()))),
-            Ui.CompactCard(Ui.Text("Writing tools, when you ask for them.",20),Ui.Text("Translation, rewrites and selected-text actions use the existing local writing assistant.",13,true),
+            Ui.CompactCard(Ui.Text("Writing tools, when you ask for them.",20),Ui.Text("Übersetzung, Umschreiben und Aktionen nutzen denselben lokalen Schreibassistenten.",13,true),
             Ui.Check("Keep writing model loaded between uses",c.Settings.KeepEnhancementLoaded,x=>c.Settings.KeepEnhancementLoaded=x),
             Ui.Row(Ui.Button("Writing models",()=>Navigate("Models")),Ui.Button("Try the writing assistant",()=>new RewriteWindow(c, "").ShowDialog()))));
     }
@@ -1933,7 +1940,7 @@ public sealed partial class MainWindow : ThemedWindow
         System.Windows.Automation.AutomationProperties.SetName(soundMode,"Feedback sound mode");
         var duckAudio=Ui.Check("Lower system audio while dictating",c.Settings.DuckAudio,x=>c.Settings.DuckAudio=x);
         System.Windows.Automation.AutomationProperties.SetName(duckAudio,"Lower system audio while dictating");
-        var content=Ui.Stack(Ui.CompactCard(Ui.Text("Input device",20),inputDevice,meter,message,test,Ui.Button("Refresh devices",()=>Navigate("Audio"))),Ui.CompactCard(Ui.Text("Feedback sounds",18),Ui.Text("Optional built-in tones confirm recording start, finish and errors. They play through the default output and never change Windows sound settings.",13,true),Ui.Row(soundMode,preview),Ui.Text("Minimal plays the finished tone only. Standard adds the start and error tones. Preview plays the finished tone.",13,true)),Ui.CompactCard(duckAudio,Ui.Text("Recording stays silent unless feedback sounds are enabled. Klang never changes Windows sound settings.",13,true)));
+        var content=Ui.Stack(Ui.CompactCard(Ui.Text("Input device",20),inputDevice,meter,message,test,Ui.Button("Refresh devices",()=>Navigate("Audio"))),Ui.CompactCard(Ui.Text("Feedback sounds",18),Ui.Text("Optionale Töne für Start, Ende und Fehler – über die Standardausgabe, ohne Windows-Einstellungen zu ändern.",13,true),Ui.Row(soundMode,preview),Ui.Text("Minimal spielt nur den Endton; Standard ergänzt Start- und Fehlerton.",12,true)),Ui.CompactCard(duckAudio,Ui.Text("Die Aufnahme bleibt stumm, außer Feedback-Töne sind aktiv.",12,true)));
         content.Unloaded+=async(_,_)=> { try { await StopTestAsync(); } catch(Exception error) { SafeLog.Write("MicrophoneTest",error); } }; return content;
     }
     private sealed record DeviceChoice(string? Id,string Name) { public override string ToString()=>Name; }
@@ -1944,7 +1951,7 @@ public sealed partial class MainWindow : ThemedWindow
             var box=Ui.Input(value.ToString()); box.IsReadOnly=true; box.ToolTip="Focus this field and press your new shortcut"; System.Windows.Automation.AutomationProperties.SetName(box,label);
             box.PreviewKeyDown+=(_,e)=> { e.Handled=true; var key=e.Key==Key.System?e.SystemKey:e.Key; if(key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin) return; uint mods=0; var m=Keyboard.Modifiers; if(m.HasFlag(ModifierKeys.Control))mods|=2; if(m.HasFlag(ModifierKeys.Shift))mods|=4; if(m.HasFlag(ModifierKeys.Alt))mods|=1; if(m.HasFlag(ModifierKeys.Windows))mods|=8; var h=new Hotkey(mods,(uint)KeyInterop.VirtualKeyFromKey(key)); set(h); box.Text=h.ToString(); }; return box;
         }
-        return Ui.Stack(Ui.CompactCard(Ui.Text("Two ways to start dictation",22),Ui.Text("Toggle starts and stops with one press. Push to talk records only while held. Saving checks for shortcut conflicts.",13,true),Ui.Text("Toggle dictation"),Capture("Toggle dictation shortcut",c.Settings.PlainHotkey,x=>c.Settings.PlainHotkey=x),Ui.Text("Push to talk"),Capture("Push-to-talk shortcut",c.Settings.PushToTalkHotkey,x=>c.Settings.PushToTalkHotkey=x),Ui.Text("Edit selected text"),Capture("Edit selected text",c.Settings.EditHotkey,x=>c.Settings.EditHotkey=x)));
+        return Ui.Stack(Ui.CompactCard(Ui.Text("Two ways to start dictation",22),Ui.Text("Umschalten startet und stoppt mit einem Druck; Push-to-talk nur solange gehalten. Konflikte werden beim Speichern geprüft.",13,true),Ui.Text("Toggle dictation"),Capture("Toggle dictation shortcut",c.Settings.PlainHotkey,x=>c.Settings.PlainHotkey=x),Ui.Text("Push to talk"),Capture("Push-to-talk shortcut",c.Settings.PushToTalkHotkey,x=>c.Settings.PushToTalkHotkey=x),Ui.Text("Edit selected text"),Capture("Edit selected text",c.Settings.EditHotkey,x=>c.Settings.EditHotkey=x)));
     }
     private UIElement CustomWords()
     {
@@ -2105,8 +2112,8 @@ public sealed partial class MainWindow : ThemedWindow
         list.SelectionChanged+=(_,_)=> { delete.IsEnabled=list.SelectedItem is Snippet; if(list.SelectedItem is Snippet s) { name.Text=s.Name; trigger.Text=s.Trigger; content.Text=s.Content; } };
         var typed=Ui.Check("Expand snippets while typing",c.Settings.ExpandTypedSnippets,x=> { c.Settings.ExpandTypedSnippets=x; c.SaveSettings(); });
         return Ui.Stack(
-            Ui.CompactCard(Ui.Text("Say a little. Insert a lot.",22),Ui.Text("Exact phrases expand after dictation. Separate alternatives with |. Variables: {date}, {time}, {clipboard}.",13,true),list,empty,Ui.Text("Name"),name,Ui.Text("Trigger (spoken or typed)"),trigger,Ui.Text("Content"),content,Ui.Row(Ui.Button("New",()=> {list.SelectedItem=null; name.Clear(); trigger.Clear(); content.Clear();delete.IsEnabled=false;}),Ui.Button("Save snippet",()=> { if(string.IsNullOrWhiteSpace(trigger.Text)||string.IsNullOrWhiteSpace(name.Text))throw new InvalidOperationException("Enter a name and a trigger."); if(list.SelectedItem is Snippet old)c.Settings.Snippets.Remove(old); c.Settings.Snippets.Add(new(name.Text,trigger.Text,content.Text)); c.SaveSettings(); Navigate("Snippets"); },true),delete)),
-            Ui.CompactCard(Ui.Text("Typed expansion",18),typed,Ui.Text("Off by default. Type a trigger followed by a space, Enter, Tab or punctuation in another app. Klang skips its own window and password fields. Some games and elevated apps reject injected text.",13,true)));
+            Ui.CompactCard(Ui.Text("Say a little. Insert a lot.",22),Ui.Text("Exakte Phrasen werden nach dem Diktat ersetzt. Alternativen mit | trennen; Variablen: {date}, {time}, {clipboard}.",13,true),list,empty,Ui.Text("Name"),name,Ui.Text("Trigger (spoken or typed)"),trigger,Ui.Text("Content"),content,Ui.Row(Ui.Button("New",()=> {list.SelectedItem=null; name.Clear(); trigger.Clear(); content.Clear();delete.IsEnabled=false;}),Ui.Button("Save snippet",()=> { if(string.IsNullOrWhiteSpace(trigger.Text)||string.IsNullOrWhiteSpace(name.Text))throw new InvalidOperationException("Enter a name and a trigger."); if(list.SelectedItem is Snippet old)c.Settings.Snippets.Remove(old); c.Settings.Snippets.Add(new(name.Text,trigger.Text,content.Text)); c.SaveSettings(); Navigate("Snippets"); },true),delete)),
+            Ui.CompactCard(Ui.Text("Typed expansion",18),typed,Ui.Text("Standardmäßig aus: Auslöser + Leertaste, Enter oder Tab in anderen Apps. Klang überspringt das eigene Fenster und Passwortfelder.",12,true)));
     }
     private UIElement Applications()
     {
@@ -2114,12 +2121,17 @@ public sealed partial class MainWindow : ThemedWindow
         var empty=Ui.Text("No app profiles yet. Klang uses Automatic insertion for every app until you add one.",13,true);empty.Visibility=c.Settings.Profiles.Count==0?Visibility.Visible:Visibility.Collapsed;list.Visibility=c.Settings.Profiles.Count==0?Visibility.Collapsed:Visibility.Visible;
         var delete=Ui.DangerButton("Delete profile",()=> {if(list.SelectedItem is ApplicationProfile p&&Confirm("Delete this application profile?")){c.Settings.Profiles.Remove(p);c.SaveSettings();Navigate("Applications");}});delete.IsEnabled=false;
         list.SelectionChanged+=(_,_)=> {delete.IsEnabled=list.SelectedItem is ApplicationProfile;if(list.SelectedItem is ApplicationProfile p){exe.Text=p.Executable; instruction.Text=p.Instruction; strategy.SelectedItem=p.Strategy; enter.IsChecked=p.PressEnter;}};
-        return Ui.Stack(Ui.CompactCard(Ui.Text("A good fit for every app",22),Ui.Text("Profiles are matched by executable name. Use Compatibility for games and opaque windows that cannot be inspected.",13,true),list,empty,Ui.Text("Executable name"),exe,Ui.Text("Insertion method"),strategy,Ui.Text("Writing instruction"),instruction,enter,Ui.Row(Ui.Button("Save profile",()=> { var p=new ApplicationProfile(exe.Text.Trim(),(InsertionStrategy)strategy.SelectedItem,enter.IsChecked==true,instruction.Text); c.Settings.Profiles.RemoveAll(x=>x.Executable.Equals(p.Executable,StringComparison.OrdinalIgnoreCase)); c.Settings.Profiles.Add(p);c.SaveSettings();Navigate("Applications"); },true),delete)));
+        return Ui.Stack(Ui.CompactCard(Ui.Text("A good fit for every app",22),Ui.Text("Profile werden über den Dateinamen zugeordnet; „Compatibility“ für Spiele und Fenster, die nicht geprüft werden können.",13,true),list,empty,Ui.Text("Executable name"),exe,Ui.Text("Insertion method"),strategy,Ui.Text("Writing instruction"),instruction,enter,Ui.Row(Ui.Button("Save profile",()=> { var p=new ApplicationProfile(exe.Text.Trim(),(InsertionStrategy)strategy.SelectedItem,enter.IsChecked==true,instruction.Text); c.Settings.Profiles.RemoveAll(x=>x.Executable.Equals(p.Executable,StringComparison.OrdinalIgnoreCase)); c.Settings.Profiles.Add(p);c.SaveSettings();Navigate("Applications"); },true),delete)));
     }
     private UIElement History()
     {
-        var search=Ui.Input(); var list=new ListBox { MinHeight=0,MaxHeight=double.PositiveInfinity }; var range=Ui.Choice(new[]{"Gesamte Zeit","Heute","Letzte Woche","Letzter Monat"},"Gesamte Zeit",_=>{});
-        ScrollViewer.SetVerticalScrollBarVisibility(list,ScrollBarVisibility.Disabled);
+        var search=Ui.Input(); search.Margin=new Thickness(0,0,10,0); var list=new ListBox { MinHeight=0 }; var range=Ui.Choice(new[]{"Gesamte Zeit","Heute","Letzte Woche","Letzter Monat"},"Gesamte Zeit",_=>{});
+        // The list keeps its own scroll host so the page height stays bounded and the
+        // virtualizing panel recycles row containers instead of materialising every card.
+        ScrollViewer.SetVerticalScrollBarVisibility(list,ScrollBarVisibility.Auto);
+        var refreshGeneration=0;
+        var refreshTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(180)};
+        void ScheduleRefresh(){refreshTimer.Stop();refreshTimer.Start();}
         var empty=Ui.Text("",13,true);empty.Margin=new Thickness(0,2,0,8);
         var emptyAction=Ui.Button("Datenschutz öffnen",()=>Navigate("Privacy"));emptyAction.Visibility=Visibility.Collapsed;
         var copy=Ui.Button("Kopieren",CopySelected);
@@ -2240,7 +2252,7 @@ public sealed partial class MainWindow : ThemedWindow
         HistoryEntry? SelectedEntry()=>list.SelectedItem is HistoryDisplayRow row?row.Entry:null;
         void CopySelected(){if(SelectedEntry() is{} entry)c.Clipboard.SetText(entry.Text);}
         void ReuseSelected(){if(SelectedEntry() is{} entry){c.SetResult(entry.Text);Navigate("Overview");}}
-        void DeleteSelected(){if(SelectedEntry() is{} entry&&Confirm("Diesen Verlaufseintrag löschen?")){c.History.Delete(entry.Id);Refresh();}}
+        void DeleteSelected(){if(SelectedEntry() is{} entry&&Confirm("Diesen Verlaufseintrag löschen?")){c.History.Delete(entry.Id);RefreshAsync();}}
         void ShowSelectedDetails()
         {
             if(SelectedEntry() is not{} entry)return;
@@ -2258,29 +2270,38 @@ public sealed partial class MainWindow : ThemedWindow
             clear.IsEnabled=list.Items.Count>0;
         }
         delete.Click+=(_,_)=>DeleteSelected();
-        clear.Click+=(_,_)=>{if(Confirm("Permanently delete all transcription history? Lifetime statistics will remain.")){c.History.ClearHistory();Refresh();}};
+        clear.Click+=(_,_)=>{if(Confirm("Permanently delete all transcription history? Lifetime statistics will remain.")){c.History.ClearHistory();RefreshAsync();}};
         list.ContextMenuOpening+=(_,_)=>UpdateActions();
-        void Refresh()
+        EventHandler refreshTimerTick=(sender,args)=>{refreshTimer.Stop();RefreshAsync();};
+        refreshTimer.Tick+=refreshTimerTick;
+        // The database query runs off the UI thread and a newer keystroke wins, so typing
+        // stays at 60 fps even with a large history.
+        async void RefreshAsync()
         {
             var start=range.SelectedIndex switch {1=>(DateTimeOffset?)DateTimeOffset.Now.Date,2=>DateTimeOffset.Now.AddDays(-7),3=>DateTimeOffset.Now.AddMonths(-1),_=>null};
-            var entries=c.History.Search(search.Text,start);
+            var query=search.Text;
+            var generation=++refreshGeneration;
+            IReadOnlyList<HistoryEntry> entries;
+            try { entries=await Task.Run(()=>c.History.Search(query,start)); }
+            catch(Exception error) { SafeLog.Write("History",error); return; }
+            if(generation!=refreshGeneration)return;
             var rows=entries.Select(entry=>new HistoryDisplayRow(entry,DateOnly.FromDateTime(entry.Timestamp.LocalDateTime))).ToList();
             var view=CollectionViewSource.GetDefaultView(rows);
             view.SortDescriptions.Add(new SortDescription(nameof(HistoryDisplayRow.GroupDate),ListSortDirection.Descending));
             view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(HistoryDisplayRow.GroupDate)));
             list.ItemsSource=view;
-            empty.Text=entries.Count>0?"":!string.IsNullOrWhiteSpace(search.Text)?"Keine Diktate passen zu dieser Suche.":c.Settings.StoreHistory?"Noch keine Diktate. Beende ein Diktat – es erscheint dann hier.":"Verlauf ist aus. Aktiviere ihn unter Datenschutz, um künftige Diktate zu speichern.";
+            empty.Text=entries.Count>0?"":!string.IsNullOrWhiteSpace(query)?"Keine Diktate passen zu dieser Suche.":c.Settings.StoreHistory?"Noch keine Diktate. Beende ein Diktat – es erscheint dann hier.":"Verlauf ist aus. Aktiviere ihn unter Datenschutz, um künftige Diktate zu speichern.";
             empty.Visibility=entries.Count==0?Visibility.Visible:Visibility.Collapsed;
-            emptyAction.Visibility=entries.Count==0&&!c.Settings.StoreHistory&&string.IsNullOrWhiteSpace(search.Text)?Visibility.Visible:Visibility.Collapsed;
+            emptyAction.Visibility=entries.Count==0&&!c.Settings.StoreHistory&&string.IsNullOrWhiteSpace(query)?Visibility.Visible:Visibility.Collapsed;
             list.Visibility=entries.Count==0?Visibility.Collapsed:Visibility.Visible;
             UpdateActions();
         }
-        list.SelectionChanged+=(_,_)=>UpdateActions(); search.TextChanged+=(_,_)=>Refresh(); range.SelectionChanged+=(_,_)=>Refresh();Refresh();
+        list.SelectionChanged+=(_,_)=>UpdateActions(); search.TextChanged+=(_,_)=>ScheduleRefresh(); range.SelectionChanged+=(_,_)=>ScheduleRefresh();ScheduleRefresh();
         // Keep the scrolling cards and the actions in separate rows: the list can never
         // slide behind the buttons, no matter how many entries are in the history.
         // Clipping bounds the scrolling cards to their row, and the z-order keeps the
         // solid action bar painted on top even if a card ever measured too tall.
-        var listArea=new Grid{MinHeight=250,ClipToBounds=true};
+        var listArea=new Grid{MinHeight=200,ClipToBounds=true};
         listArea.RowDefinitions.Add(new RowDefinition{Height=new GridLength(1,GridUnitType.Star)});
         listArea.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         list.ClipToBounds=true;
@@ -2290,30 +2311,39 @@ public sealed partial class MainWindow : ThemedWindow
         Grid.SetRow(emptyHost,0);listArea.Children.Add(emptyHost);
         var actionBar=new Border
         {
-            Background=new SolidColorBrush(Color.FromRgb(0x1C,0x1C,0x1E)),
-            BorderBrush=new SolidColorBrush(Color.FromRgb(0x2C,0x2C,0x2E)),
             BorderThickness=new Thickness(0,1,0,0),
             Padding=new Thickness(0,10,0,0),
             VerticalAlignment=VerticalAlignment.Bottom,
             Child=Ui.Row(copy,reuse,delete,clear)
         };
+        actionBar.SetResourceReference(Border.BackgroundProperty,"WindowBackground");
+        actionBar.SetResourceReference(Border.BorderBrushProperty,"Border");
         Grid.SetRow(actionBar,1);listArea.Children.Add(actionBar);
         System.Windows.Controls.Panel.SetZIndex(actionBar,1);
-        return Ui.Stack(Ui.Card(Ui.Text("Deine Wörter wiederfinden",22),Ui.Text("Suche",12,true),search,range,listArea));
+        var root=new Grid{Margin=new Thickness(0,0,0,2)};
+        root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        root.RowDefinitions.Add(new RowDefinition());
+        var header=new StackPanel{Margin=new Thickness(0,0,0,8)};
+        var searchRow=new Grid();
+        searchRow.ColumnDefinitions.Add(new ColumnDefinition());
+        searchRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(200)});
+        searchRow.Children.Add(search);
+        Grid.SetColumn(range,1);searchRow.Children.Add(range);
+        header.Children.Add(searchRow);
+        root.Children.Add(header);
+        Grid.SetRow(listArea,1);root.Children.Add(listArea);
+        return root;
     }
     private UIElement Privacy()=>Ui.Stack(
         Ui.CompactCard(
             Ui.Text("Private by design",22),
-            Ui.Text("No telemetry. No accounts. No uploaded recordings. Speech and writing models run locally. Internet is used for model downloads and update checks when enabled.",14,true),
-            Ui.Check("Store transcription history on this computer",c.Settings.StoreHistory,x=>c.Settings.StoreHistory=x),
-            Ui.Text("Keep transcript history for",13,true),
-            Ui.Choice(new[]{0,7,30,90,365},c.Settings.HistoryRetentionDays,x=>c.Settings.HistoryRetentionDays=x),
-            Ui.Text("0 means keep it until you clear it. Turning history off does not delete existing transcripts. When history is on, the selected retention period can remove older transcript rows.",13,true),
-            Ui.Text("Insights data is stored separately and continues while transcript history is off: dates, word and dictation counts, recording and timing measurements, plus language, application and model labels. Clearing history does not clear these aggregates.",13,true),
-            Ui.Text("File transcription exports are saved beside their source files regardless of this switch. Meeting notes and any retained meeting audio are separate local data. Settings, custom words, downloaded models and operational logs are also separate; detailed timing logs are written only when Debug logging is enabled. Dictation history itself stores no source-audio path.",13,true),
-            Ui.Text("The Save settings button applies these choices.",13,true),
-            Ui.DangerButton("Clear all history",()=> {if(Confirm("Permanently delete all saved history?"))c.History.ClearHistory();}),
-            Ui.Button("Open local data folder",()=>Process.Start(new ProcessStartInfo(Brand.DataRoot){UseShellExecute=true}))));
+            Ui.Text("No telemetry, no account, no uploaded recordings. Speech and writing run locally.",13,true),
+            Ui.CompactSettingRow("Transkriptionsverlauf speichern","Bleibt auf diesem PC, bis du ihn löschst.",Ui.Check("",c.Settings.StoreHistory,x=>c.Settings.StoreHistory=x)),
+            Ui.CompactSettingRow("Aufbewahrung","0 = behalten bis gelöscht; sonst werden ältere Einträge entfernt.",Ui.Choice(new[]{0,7,30,90,365},c.Settings.HistoryRetentionDays,x=>c.Settings.HistoryRetentionDays=x)),
+            Ui.Text("Insights speichert nur Aggregate (Tage, Wörter, Zeiten, Sprache, App, Modell) – getrennt vom Verlauf. Datei-Exporte, Meeting-Notizen und Logs liegen ebenfalls separat.",12,true),
+            Ui.Row(
+                Ui.DangerButton("Clear all history",()=> {if(Confirm("Permanently delete all saved history?"))c.History.ClearHistory();}),
+                Ui.Button("Open local data folder",()=>Process.Start(new ProcessStartInfo(Brand.DataRoot){UseShellExecute=true})))));
     private UIElement Advanced()
     {
         var threadLabels = new[] { "Auto" }.Concat(Enumerable.Range(1, Environment.ProcessorCount).Select(value => value == 1 ? "1 thread" : value + " threads")).ToArray();
@@ -2330,18 +2360,18 @@ public sealed partial class MainWindow : ThemedWindow
             c.ApplyModelUnloadPolicy();
         });
         return Ui.Stack(
-            Ui.CompactCard(Ui.Text("This device",22),Ui.Text(c.DescribeHardware(),13,true),Ui.Text(HardwareRecommendations.AccelerationText(c.Hardware),13,true),Ui.Text(HardwareRecommendations.Explain(c.Hardware),13,true),Ui.Row(Ui.Button("Detect again",()=>{c.RefreshHardware();c.Inform("Hardware details refreshed");Navigate("Advanced");}))),
+            Ui.CompactCard(Ui.Text("This device",22),Ui.Text(c.DescribeHardware(),13,true),Ui.Text(HardwareRecommendations.AccelerationText(c.Hardware),13,true),Ui.Row(Ui.Button("Detect again",()=>{c.RefreshHardware();c.Inform("Hardware details refreshed");Navigate("Advanced");}))),
             Ui.CompactCard(Ui.Text("Performance",22),
                 Ui.Text("Processing device",13,true),
                 Ui.Choice(new[]{"Automatic","CPU","GPU / accelerated"},ProcessingDeviceInfo.Label(c.Settings.ProcessingDevice),value=>c.Settings.ProcessingDevice=ProcessingDeviceInfo.Parse(value)),
-                Ui.CompactSettingRow("Parakeet CPU workers","Normal mode. Applies to the next transcription; four preserves the fast default.",Ui.Choice(Enumerable.Range(1,Math.Min(8,Environment.ProcessorCount)).ToArray(),c.Settings.ParakeetThreads,x=>c.Settings.ParakeetThreads=x)),
-                Ui.CompactSettingRow("Quiet Parakeet workers","Two halves measured CPU load; one reduces it further but is slower. No reduction in active model memory size.",Ui.Choice(new[]{1,2},c.Settings.QuietParakeetThreads,x=>c.Settings.QuietParakeetThreads=x)),
+                Ui.CompactSettingRow("Parakeet CPU workers","Gilt ab der nächsten Transkription.",Ui.Choice(Enumerable.Range(1,Math.Min(8,Environment.ProcessorCount)).ToArray(),c.Settings.ParakeetThreads,x=>c.Settings.ParakeetThreads=x)),
+                Ui.CompactSettingRow("Quiet Parakeet workers","Weniger CPU-Last, dafür langsamer.",Ui.Choice(new[]{1,2},c.Settings.QuietParakeetThreads,x=>c.Settings.QuietParakeetThreads=x)),
                 Ui.Text("Whisper CPU threads",13,true),
                 threadChoice,
-                Ui.CompactSettingRow("Quiet Mode","Caps Parakeet workers, yields CPU priority and unloads speech after processing. Lower peak CPU use trades longer transcription and cold loading for quieter operation. Whisper uses at most two threads.",Ui.Check("",c.Settings.QuietMode,x=>c.Settings.QuietMode=x)),
+                Ui.CompactSettingRow("Quiet Mode","Begrenzt Worker, senkt die Priorität und entlädt das Modell nach der Verarbeitung.",Ui.Check("",c.Settings.QuietMode,x=>c.Settings.QuietMode=x)),
                 Ui.AsyncButton("Release speech memory",async()=>{await c.RunExclusiveAsync(token=>Task.Run(()=>c.Speech.UnloadAsync(token)));c.Inform("Speech memory released. The next dictation loads the model again.");}),
                 Ui.Check("Keep speech model loaded between uses",c.Settings.KeepSpeechLoaded,x=>c.Settings.KeepSpeechLoaded=x),Ui.Text("KI-Modelle im Speicher",13,true),unloadChoice,
-                Ui.Text("Automatic uses CPU for speech, which is faster for short dictations on many Windows devices. GPU acceleration is optional and falls back to CPU if unavailable. Parakeet and Qwen run on CPU. Parakeet uses the worker limits above. Keeping a model loaded trades memory for faster repeat use.",13,true),
+                Ui.Text("Automatic nutzt die CPU für kurze Diktate; GPU wird verwendet, wenn verfügbar. Ein geladenes Modell spart Ladezeit, kostet aber RAM.",12,true),
                 Ui.Button("Diagnostics",()=>Navigate("Debug"))));
     }
     private UIElement Debug()
