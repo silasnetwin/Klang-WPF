@@ -5,7 +5,7 @@
    theme and calm near-white surfaces in the light theme, with one blue accent. Shared
    control templates use those resources for focus, hover, selection and recording actions.
  -->
- <CornerRadius x:Key="RadiusSmall">8</CornerRadius>
+ <CornerRadius x:Key="RadiusSmall">10</CornerRadius>
  <CornerRadius x:Key="RadiusMedium">12</CornerRadius>
  <CornerRadius x:Key="RadiusLarge">16</CornerRadius>
  <Thickness x:Key="CardPadding">20</Thickness>

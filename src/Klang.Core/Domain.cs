@@ -213,6 +213,8 @@ public sealed class AppSettings
     public bool LaunchAtLogin { get; set; } = true;
     public bool AutomaticUpdates { get; set; } = true;
     public bool GithubUpdateChecks {get;set;}
+    /// <summary>Appends one space after dictated text so the next sentence starts cleanly. Off by default (Handy's default).</summary>
+    public bool AppendTrailingSpace { get; set; }
     /// <summary>Shares only the dictation state and model name with Discord. On by default.</summary>
     public bool DiscordRichPresence { get; set; } = true;
     public string ReleaseChannel {get;set;}="development";

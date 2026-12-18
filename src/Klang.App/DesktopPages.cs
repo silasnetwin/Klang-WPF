@@ -39,7 +39,7 @@ public sealed partial class MainWindow
             button.HorizontalAlignment=HorizontalAlignment.Stretch;
             button.HorizontalContentAlignment=HorizontalAlignment.Left;
             button.Style=(Style)FindResource("SidebarNavigationButton");
-            button.MinHeight=40;button.Height=40;button.Padding=new Thickness(20,4,12,4);button.Margin=new Thickness(0,2,0,2);button.BorderThickness=new Thickness(0);
+            button.MinHeight=40;button.Height=40;button.Padding=new Thickness(16,4,12,4);button.Margin=new Thickness(0,2,0,2);button.BorderThickness=new Thickness(0);
             button.SetResourceReference(Control.BackgroundProperty,"Sidebar");
             button.SetResourceReference(Control.ForegroundProperty,"TextSecondary");
             railButtons[key]=button;
@@ -49,7 +49,7 @@ public sealed partial class MainWindow
         }
 
         // Align the mark with the navigation rows instead of pinning it to the rail edge.
-        var brand=new Border{Child=Ui.BrandLogoTrimmed(30),Margin=new Thickness(20,16,4,18),HorizontalAlignment=HorizontalAlignment.Left};
+        var brand=new Border{Child=Ui.BrandLogoTrimmed(30),Margin=new Thickness(16,16,4,18),HorizontalAlignment=HorizontalAlignment.Left};
         navigationBrand=brand;
         var main=new StackPanel{Margin=new Thickness(0,0,0,0),VerticalAlignment=VerticalAlignment.Top};
         foreach(var (label,key,path) in new[]
@@ -68,7 +68,7 @@ public sealed partial class MainWindow
         panel.Children.Add(main);
         var rail=new Border
         {
-            Width=176,
+            Width=160,
             Child=panel,
             BorderThickness=new Thickness(0,0,1,0),
             Padding=new Thickness(0)

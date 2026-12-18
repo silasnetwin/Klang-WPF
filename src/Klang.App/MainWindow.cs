@@ -615,18 +615,18 @@ public sealed partial class MainWindow : ThemedWindow
     {
         if(mainNavigationRail is null)return;
         // The rail stays complete on every page: settings no longer stacks a second sidebar.
-        mainNavigationRail.Width=176;
+        mainNavigationRail.Width=160;
         if(navigationBrand is not null)
         {
             navigationBrand.Child=Ui.BrandLogoTrimmed(30);
-            navigationBrand.Margin=new Thickness(20,16,4,18);
+            navigationBrand.Margin=new Thickness(16,16,4,18);
         }
         if(appLayout is not null)appLayout.ColumnDefinitions[0].Width=GridLength.Auto;
         foreach(var button in railButtons.Values)
         {
             if(button.Tag is TextBlock label)label.Visibility=Visibility.Visible;
             button.HorizontalContentAlignment=HorizontalAlignment.Left;
-            button.Padding=new Thickness(20,4,12,4);
+            button.Padding=new Thickness(16,4,12,4);
             button.ToolTip=button.Tag is TextBlock text?text.Text:null;
         }
     }
@@ -1770,6 +1770,7 @@ public sealed partial class MainWindow : ThemedWindow
             c.ResetOverlayPosition();
         });
         var startup=Ui.Check("",c.Settings.LaunchAtLogin,x=>c.Settings.LaunchAtLogin=x);
+        var appendSpace=Ui.Check("",c.Settings.AppendTrailingSpace,x=>c.Settings.AppendTrailingSpace=x);
         var updates=Ui.Check("",c.Settings.GithubUpdateChecks,x=>{c.Settings.GithubUpdateChecks=x;c.SaveDesktopPreferences();});
         var discord=Ui.Check("",c.Settings.DiscordRichPresence,x=>{c.Settings.DiscordRichPresence=x;c.ApplyDiscordPresence();});
         var discordStatus=Ui.Text("",12,true);
@@ -1787,14 +1788,6 @@ public sealed partial class MainWindow : ThemedWindow
         var birthdayRow = new WrapPanel();
         birthdayRow.Children.Add(dayBox);
         birthdayRow.Children.Add(monthBox);
-        var birthdayTitle = new TextBlock { Text = "Geburtstag (optional)", FontSize = 14, FontWeight = FontWeights.SemiBold };
-        birthdayTitle.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
-        var birthdayDescription = new TextBlock { Text = "Nur für ein kleines Überraschungs-Icon auf der schwebenden Pill. Wird nirgends sonst angezeigt.", FontSize = 12, LineHeight = 17, TextWrapping = TextWrapping.Wrap, Margin = new Thickness(0,3,0,10) };
-        birthdayDescription.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        var birthdaySection = new StackPanel { Margin = new Thickness(0,2,0,20) };
-        birthdaySection.Children.Add(birthdayTitle);
-        birthdaySection.Children.Add(birthdayDescription);
-        birthdaySection.Children.Add(birthdayRow);
         var seasonalLabels = new[]{"Automatisch (nach Datum)","Weihnachten","Silvester","Valentinstag","Ostern","Geburtstag"};
         string SeasonalLabel(string? value) => value switch { "christmas"=>"Weihnachten", "newyear"=>"Silvester", "valentines"=>"Valentinstag", "easter"=>"Ostern", "birthday"=>"Geburtstag", _=>"Automatisch (nach Datum)" };
         var seasonal = Ui.Choice(seasonalLabels, SeasonalLabel(c.Settings.SeasonalPreview), label =>
@@ -1804,18 +1797,33 @@ public sealed partial class MainWindow : ThemedWindow
             c.RefreshOverlayDecor();
         });
 
-        return Ui.Stack(Ui.CompactCard(Ui.Text("Darstellung & Start",18),Ui.CompactSettingRow("Erscheinungsbild","Windows folgen oder ein Design wählen.",appearance),
-            Ui.CompactSettingRow("Position der Aufnahmeleiste","Legt fest, wo die schwebende Pill standardmäßig erscheint. Ziehen bleibt weiterhin möglich.",overlayPosition),
-            Ui.CompactSettingRow("Fenster im Vordergrund halten","Gilt für diese Fenstersitzung.",Ui.Check("",Topmost,x=>Topmost=x)),
-            Ui.CompactSettingRow("Mit Windows starten","Hält Klang über das Infobereich-Symbol verfügbar.",startup),
-            Ui.CompactSettingRow("Automatische Update-Prüfung","Optional GitHub-Releases suchen. Lädt oder installiert nie automatisch.",updates),Ui.Button("Update-Center",()=>Navigate("Updates"))),
-            Ui.CompactCard(Ui.Text("Discord Rich Presence",18),
-                Ui.CompactSettingRow("Discord Rich Presence anzeigen","Teilt nur den Diktat-Status und den Modellnamen mit Discord. Niemals Transkripte, Wörter oder Ziel-Apps.",discord),
-                discordStatus),
-            Ui.CompactCard(Ui.Text("Persönliche Extras",18),
-                birthdaySection,
-                Ui.CompactSettingRow("Saison-Deko (Vorschau)","Zum Testen der fünf saisonalen Pill-Icons. Automatisch folgt dem Datum.", seasonal),
-                Ui.Row(Ui.Button("Intro erneut starten",()=>{ c.Settings.Onboarded=false; welcomeStep=0; Navigate("Welcome"); }))));
+        return Ui.Stack(Ui.SettingsGroup("Allgemein & App",
+                Ui.CompactSettingRow("Erscheinungsbild","Windows folgen oder ein Design wählen.",appearance),
+                Ui.CompactSettingRow("Position der Aufnahmeleiste","Wo die schwebende Pill erscheint. Ziehen bleibt möglich.",overlayPosition),
+                Ui.CompactSettingRow("Fenster im Vordergrund halten","Gilt für diese Fenstersitzung.",Ui.Check("",Topmost,x=>Topmost=x)),
+                Ui.CompactSettingRow("Mit Windows starten","Hält Klang über das Infobereich-Symbol verfügbar.",startup),
+                Ui.CompactSettingRow("Leerzeichen nach Diktat anhängen","Praktisch, wenn du direkt weiter schreibst.",appendSpace),
+                Ui.CompactSettingRow("Automatische Update-Prüfung","Sucht GitHub-Releases. Lädt oder installiert nie automatisch.",updates),
+                GroupAction(Ui.Button("Update-Center",()=>Navigate("Updates")))),
+            Ui.SettingsGroup("Discord Rich Presence",
+                Ui.CompactSettingRow("Discord Rich Presence anzeigen","Teilt nur Diktat-Status und Modellnamen. Niemals Transkripte, Wörter oder Ziel-Apps.",discord),
+                GroupNote(discordStatus)),
+            Ui.SettingsGroup("Persönliche Extras",
+                Ui.CompactSettingRow("Geburtstag (optional)","Nur für ein kleines Überraschungs-Icon auf der Pill.",birthdayRow),
+                Ui.CompactSettingRow("Saison-Deko (Vorschau)","Zum Testen der saisonalen Pill-Icons. Automatisch folgt dem Datum.",seasonal),
+                GroupAction(Ui.Button("Intro erneut starten",()=>{ c.Settings.Onboarded=false; welcomeStep=0; Navigate("Welcome"); }))));
+    }
+    /// <summary>A full-width control row inside a settings group.</summary>
+    private static Border GroupAction(UIElement action)
+    {
+        var host=new Border{Padding=new Thickness(16,8,16,12),Child=action};
+        return host;
+    }
+    /// <summary>A quiet explanation line inside a settings group.</summary>
+    private static Border GroupNote(UIElement note)
+    {
+        var host=new Border{Padding=new Thickness(16,2,16,12),Child=note};
+        return host;
     }
     private static string OverlayPositionLabel(OverlaySnapPosition position) => position switch
     {
@@ -1892,17 +1900,17 @@ public sealed partial class MainWindow : ThemedWindow
         var automatic=Ui.Check("",c.Settings.AutoQuality,x=>{c.Settings.AutoQuality=x;if(x)c.ApplyRecommendedQuality();Navigate("Dictation");});
         var recommendation=Ui.Text(HardwareRecommendations.Explain(c.Hardware),13,true);
         var commands=Ui.Stack(SpokenActions.Examples.Select(example=>Ui.Text("„"+example.Spoken+"“  →  "+example.Effect,13,true)).ToArray());
-        return Ui.Stack(Ui.CompactCard(Ui.Text("Transcription",16),Ui.CompactSettingRow("Quality","Balanced is recommended for everyday speech.",quality),Ui.CompactSettingRow("Automatic profile","Let Klang pick the profile that fits this computer.",automatic),recommendation,Ui.Row(Ui.AsyncButton("Prepare selected quality",async()=>{c.SaveSettings();await c.PrepareQualityAsync();},true),status),Ui.Row(turboButton,Ui.Text(turboInstalled?"Großes Turbo-Modell lokal vorhanden.":"Turbo-Modell nicht installiert.",12,true)),Ui.CompactSettingRow("Language",c.SpeechLanguageSummary,language),Ui.CompactSettingRow("Live-Vorschau während der Aufnahme anzeigen","Zeigt den erkannten Text während der Aufnahme im Overlay an. Nur Anzeige – die Erkennung bleibt unverändert.",livePreview),liveModelHint,liveModelButton!),Ui.CompactCard(Ui.Text("Smart formatting",16),Ui.CompactSettingRow("Writing cleanup","Sentence punctuation, approved dictionary spelling and explicit self-corrections. Full grammar correction is not included.",smartFormatting),Ui.CompactSettingRow("Spoken German punctuation","Interpret Punkt, Komma, Fragezeichen and Ausrufezeichen as commands. Optional. Leave off when discussing punctuation.",spokenPunctuation),Ui.CompactSettingRow("Remove hesitation fillers","Remove only unambiguous filler words.",fillers),Ui.CompactSettingRow("App-aware formatting","Use a restrained writing hint for the active app.",appContext),Ui.CompactSettingRow("Spoken actions","Append an action to the text in the same recording. Only explicit transformations use a writing model.",spoken),Ui.CompactSettingRow("Spoken action timeout","Local Ollama model: "+c.Settings.LocalGrammarModel+". Original content is kept on timeout.",Ui.Choice(new[]{5,10,15,20,30,45,60},c.Settings.SpokenActionTimeoutSeconds,x=>c.Settings.SpokenActionTimeoutSeconds=x)),Ui.CompactSettingRow("Output",null,output),Ui.Text("Tipp: Eigene Wörter/Namen (z. B. Silas, Klang, WLAN) unter Wörterbuch hinterlegen – sie werden als Whisper-Kontext und für leichte Nachkorrektur genutzt (0 Extra-RAM).",13,true),Ui.Row(Ui.Button("Wörterbuch öffnen",()=>Navigate("Custom Words")),Ui.Button("Prepare writing assistant",()=>Navigate("Models")))),Ui.CompactCard(Ui.Text("Spoken commands",16),Ui.Text("Say the command after your dictation. Klang separates it from your words and keeps the rest of your text unchanged.",13,true),commands,Ui.Text("Casing commands run instantly without the writing model. Translation and rewrites use an installed writing model: native Models, or the configured local Ollama model. Fillers and casing need no model.",13,true)),Ui.CompactCard(Ui.Text("Recording & insertion",16),Ui.CompactSettingRow("Pill confirmation","Optional brief pulse after insertion. Off by default. Errors remain visible.",confirmation),Ui.CompactSettingRow("Edit selected text","Open actions for a safely readable selection.",selection),Ui.CompactSettingRow("Clipboard",null,clipboard)));
+        return Ui.Stack(Ui.SettingsGroup("Transcription",Ui.CompactSettingRow("Quality","Balanced is recommended for everyday speech.",quality),Ui.CompactSettingRow("Automatic profile","Let Klang pick the profile that fits this computer.",automatic),recommendation,Ui.Row(Ui.AsyncButton("Prepare selected quality",async()=>{c.SaveSettings();await c.PrepareQualityAsync();},true),status),Ui.Row(turboButton,Ui.Text(turboInstalled?"Großes Turbo-Modell lokal vorhanden.":"Turbo-Modell nicht installiert.",12,true)),Ui.CompactSettingRow("Language",c.SpeechLanguageSummary,language),Ui.CompactSettingRow("Live-Vorschau während der Aufnahme anzeigen","Zeigt den erkannten Text während der Aufnahme im Overlay an. Nur Anzeige – die Erkennung bleibt unverändert.",livePreview),liveModelHint,liveModelButton!),Ui.SettingsGroup("Smart formatting",Ui.CompactSettingRow("Writing cleanup","Sentence punctuation, approved dictionary spelling and explicit self-corrections. Full grammar correction is not included.",smartFormatting),Ui.CompactSettingRow("Spoken German punctuation","Interpret Punkt, Komma, Fragezeichen and Ausrufezeichen as commands. Optional. Leave off when discussing punctuation.",spokenPunctuation),Ui.CompactSettingRow("Remove hesitation fillers","Remove only unambiguous filler words.",fillers),Ui.CompactSettingRow("App-aware formatting","Use a restrained writing hint for the active app.",appContext),Ui.CompactSettingRow("Spoken actions","Append an action to the text in the same recording. Only explicit transformations use a writing model.",spoken),Ui.CompactSettingRow("Spoken action timeout","Local Ollama model: "+c.Settings.LocalGrammarModel+". Original content is kept on timeout.",Ui.Choice(new[]{5,10,15,20,30,45,60},c.Settings.SpokenActionTimeoutSeconds,x=>c.Settings.SpokenActionTimeoutSeconds=x)),Ui.CompactSettingRow("Output",null,output),Ui.Text("Tipp: Eigene Wörter/Namen (z. B. Silas, Klang, WLAN) unter Wörterbuch hinterlegen – sie werden als Whisper-Kontext und für leichte Nachkorrektur genutzt (0 Extra-RAM).",13,true),Ui.Row(Ui.Button("Wörterbuch öffnen",()=>Navigate("Custom Words")),Ui.Button("Prepare writing assistant",()=>Navigate("Models")))),Ui.SettingsGroup("Spoken commands",Ui.Text("Say the command after your dictation. Klang separates it from your words and keeps the rest of your text unchanged.",13,true),commands,Ui.Text("Casing commands run instantly without the writing model. Translation and rewrites use an installed writing model: native Models, or the configured local Ollama model. Fillers and casing need no model.",13,true)),Ui.SettingsGroup("Recording & insertion",Ui.CompactSettingRow("Pill confirmation","Optional brief pulse after insertion. Off by default. Errors remain visible.",confirmation),Ui.CompactSettingRow("Edit selected text","Open actions for a safely readable selection.",selection),Ui.CompactSettingRow("Clipboard",null,clipboard)));
     }
     private UIElement WritingTools()
     {
         var model=Ui.Input(c.Settings.LocalGrammarModel);model.Width=200;model.TextChanged+=(_,_)=>c.Settings.LocalGrammarModel=model.Text.Trim();
-        return Ui.Stack(Ui.CompactCard(Ui.Text("Local grammar review",20),
+        return Ui.Stack(Ui.SettingsGroup("Local grammar review",
             Ui.Text("Nutzt ein installiertes lokales Ollama-Modell. Nichts wird automatisch geladen oder gestartet.",13,true),
             Ui.CompactSettingRow("Model","Name eines installierten lokalen Modells.",model),
             Ui.CompactSettingRow("Timeout","Bei Überschreitung bleibt der Originaltext erhalten.",Ui.Choice(new[]{5,10,20,30},c.Settings.LocalGrammarTimeoutSeconds,x=>c.Settings.LocalGrammarTimeoutSeconds=x)),
             Ui.Row(Ui.Button("Review grammar and spelling…",()=>new GrammarPreviewWindow(c){Owner=this}.ShowDialog()),Ui.Button("Compare last recognition…",()=>new RecognitionComparisonWindow(c){Owner=this}.ShowDialog()))),
-            Ui.CompactCard(Ui.Text("Writing tools, when you ask for them.",20),Ui.Text("Übersetzung, Umschreiben und Aktionen nutzen denselben lokalen Schreibassistenten.",13,true),
+            Ui.SettingsGroup("Writing tools, when you ask for them.",Ui.Text("Übersetzung, Umschreiben und Aktionen nutzen denselben lokalen Schreibassistenten.",13,true),
             Ui.Check("Keep writing model loaded between uses",c.Settings.KeepEnhancementLoaded,x=>c.Settings.KeepEnhancementLoaded=x),
             Ui.Row(Ui.Button("Writing models",()=>Navigate("Models")),Ui.Button("Try the writing assistant",()=>new RewriteWindow(c, "").ShowDialog()))));
     }
@@ -1911,7 +1919,7 @@ public sealed partial class MainWindow : ThemedWindow
         var languages = LanguageChoices();
         var choice=Ui.Choice(languages,languages.FirstOrDefault(x=>x.Code==(c.SpeechSupportsLanguageSelection?c.Settings.Language:"auto"))??languages[0],x=>c.Settings.Language=x.Code);
         choice.IsEnabled=c.SpeechSupportsLanguageSelection;
-        return Ui.Stack(Ui.CompactCard(Ui.Text("Speak your language",22),Ui.Text(c.SpeechLanguageSummary,14,true),choice));
+        return Ui.Stack(Ui.SettingsGroup("Speak your language",Ui.Text(c.SpeechLanguageSummary,14,true),choice));
     }
     private sealed record LanguageChoice(string Code,string Name) { public override string ToString()=>Name; }
     private UIElement AudioPage()
@@ -1939,7 +1947,7 @@ public sealed partial class MainWindow : ThemedWindow
         System.Windows.Automation.AutomationProperties.SetName(soundMode,"Feedback sound mode");
         var duckAudio=Ui.Check("Lower system audio while dictating",c.Settings.DuckAudio,x=>c.Settings.DuckAudio=x);
         System.Windows.Automation.AutomationProperties.SetName(duckAudio,"Lower system audio while dictating");
-        var content=Ui.Stack(Ui.CompactCard(Ui.Text("Input device",20),inputDevice,meter,message,test,Ui.Button("Refresh devices",()=>Navigate("Audio"))),Ui.CompactCard(Ui.Text("Feedback sounds",18),Ui.Text("Optionale Töne für Start, Ende und Fehler – über die Standardausgabe, ohne Windows-Einstellungen zu ändern.",13,true),Ui.Row(soundMode,preview),Ui.Text("Minimal spielt nur den Endton; Standard ergänzt Start- und Fehlerton.",12,true)),Ui.CompactCard(duckAudio,Ui.Text("Die Aufnahme bleibt stumm, außer Feedback-Töne sind aktiv.",12,true)));
+        var content=Ui.Stack(Ui.SettingsGroup("Input device",inputDevice,meter,message,test,Ui.Button("Refresh devices",()=>Navigate("Audio"))),Ui.SettingsGroup("Feedback sounds",Ui.Text("Optionale Töne für Start, Ende und Fehler – über die Standardausgabe, ohne Windows-Einstellungen zu ändern.",13,true),Ui.Row(soundMode,preview),Ui.Text("Minimal spielt nur den Endton; Standard ergänzt Start- und Fehlerton.",12,true)),Ui.CompactCard(duckAudio,Ui.Text("Die Aufnahme bleibt stumm, außer Feedback-Töne sind aktiv.",12,true)));
         content.Unloaded+=async(_,_)=> { try { await StopTestAsync(); } catch(Exception error) { SafeLog.Write("MicrophoneTest",error); } }; return content;
     }
     private sealed record DeviceChoice(string? Id,string Name) { public override string ToString()=>Name; }
@@ -1950,7 +1958,7 @@ public sealed partial class MainWindow : ThemedWindow
             var box=Ui.Input(value.ToString()); box.IsReadOnly=true; box.ToolTip="Focus this field and press your new shortcut"; System.Windows.Automation.AutomationProperties.SetName(box,label);
             box.PreviewKeyDown+=(_,e)=> { e.Handled=true; var key=e.Key==Key.System?e.SystemKey:e.Key; if(key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin) return; uint mods=0; var m=Keyboard.Modifiers; if(m.HasFlag(ModifierKeys.Control))mods|=2; if(m.HasFlag(ModifierKeys.Shift))mods|=4; if(m.HasFlag(ModifierKeys.Alt))mods|=1; if(m.HasFlag(ModifierKeys.Windows))mods|=8; var h=new Hotkey(mods,(uint)KeyInterop.VirtualKeyFromKey(key)); set(h); box.Text=h.ToString(); }; return box;
         }
-        return Ui.Stack(Ui.CompactCard(Ui.Text("Two ways to start dictation",22),Ui.Text("Umschalten startet und stoppt mit einem Druck; Push-to-talk nur solange gehalten. Konflikte werden beim Speichern geprüft.",13,true),Ui.Text("Toggle dictation"),Capture("Toggle dictation shortcut",c.Settings.PlainHotkey,x=>c.Settings.PlainHotkey=x),Ui.Text("Push to talk"),Capture("Push-to-talk shortcut",c.Settings.PushToTalkHotkey,x=>c.Settings.PushToTalkHotkey=x),Ui.Text("Edit selected text"),Capture("Edit selected text",c.Settings.EditHotkey,x=>c.Settings.EditHotkey=x)));
+        return Ui.Stack(Ui.SettingsGroup("Two ways to start dictation",Ui.Text("Umschalten startet und stoppt mit einem Druck; Push-to-talk nur solange gehalten. Konflikte werden beim Speichern geprüft.",13,true),Ui.Text("Toggle dictation"),Capture("Toggle dictation shortcut",c.Settings.PlainHotkey,x=>c.Settings.PlainHotkey=x),Ui.Text("Push to talk"),Capture("Push-to-talk shortcut",c.Settings.PushToTalkHotkey,x=>c.Settings.PushToTalkHotkey=x),Ui.Text("Edit selected text"),Capture("Edit selected text",c.Settings.EditHotkey,x=>c.Settings.EditHotkey=x)));
     }
     private UIElement CustomWords()
     {
@@ -2076,7 +2084,7 @@ public sealed partial class MainWindow : ThemedWindow
         });
         var clearImportedNames=Ui.Button("Importierte Namen löschen",()=>{c.Settings.ImportedNames.Clear();c.SaveSettings();RefreshImportedNames();c.Inform("Importierte Namen gelöscht.");});
         return Ui.Stack(
-            Ui.CompactCard(Ui.Text("Namen, die sitzen müssen",22),
+            Ui.SettingsGroup("Namen, die sitzen müssen",
                 Ui.Text("Eine eigene Wortliste: Namen, Marken, Gaming-Begriffe oder Abkürzungen, jeweils eine Zeile. Whisper nutzt sie als Kontext, die lokale Nachbearbeitung als Ersatzregeln. Parakeet TDT ignoriert Word-Boosting; keine Genauigkeitsversprechen.",14,true),
                 techVocabulary,
                 businessVocabulary,
@@ -2086,12 +2094,12 @@ public sealed partial class MainWindow : ThemedWindow
                     Ui.Button("Import…",()=>{var d=new Microsoft.Win32.OpenFileDialog{Filter="Text files|*.txt"};if(d.ShowDialog()==true)words.Text=string.Join(Environment.NewLine,VocabularyPacks.Merge(words.Text.Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries),File.ReadAllLines(d.FileName)));}),
                     Ui.Button("Export…",()=>{var d=new Microsoft.Win32.SaveFileDialog{Filter="Text files|*.txt",FileName="Klang-custom-words.txt"};if(d.ShowDialog()==true)File.WriteAllText(d.FileName,words.Text);}),
                     Ui.Button("Wörter speichern",()=>{c.Settings.CustomWords=words.Text.Split(['\r','\n'],StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries).Distinct().ToList();c.Settings.VocabularyImports.Clear();c.SaveSettings();c.Inform("Custom words saved");},true))),
-            Ui.CompactCard(Ui.Text("Eigennamen & Kontakte",20),
+            Ui.SettingsGroup("Eigennamen & Kontakte",
                 Ui.Text("Optional und rein lokal: Namen aus txt/csv/vcf verbessern den Whisper-Kontext und die Großschreibung. Es werden nie automatisch Systemkontakte gelesen.",13,true),
                 importedList,
                 Ui.Row(importedInput,addImportedName),
                 Ui.Row(importNames,clearImportedNames)),
-            Ui.CompactCard(Ui.Text("Wörterbuch & Ersatzregeln",20),
+            Ui.SettingsGroup("Wörterbuch & Ersatzregeln",
                 Ui.Text("Standardregeln sind fest eingebaut. Wähle eine Regel, um sie als eigene Regel zu ändern, oder lege unten eine neue an.",13,true),
                 mappings,
                 Ui.Text("Erkannt als",12,true),heard,
@@ -2101,7 +2109,7 @@ public sealed partial class MainWindow : ThemedWindow
                     Ui.Button("Regel hinzufügen/aktualisieren",()=>{if(string.IsNullOrWhiteSpace(heard.Text)||string.IsNullOrWhiteSpace(intended.Text))throw new InvalidOperationException("Bitte erkannten und gewünschten Text eingeben.");var rule=new VocabularyCorrection(heard.Text.Trim(),intended.Text.Trim());if(editIndex>=0&&editIndex<c.Settings.VocabularyCorrections.Count)c.Settings.VocabularyCorrections[editIndex]=rule;else c.Settings.VocabularyCorrections.Add(rule);c.SaveSettings();editIndex=-1;heard.Clear();intended.Clear();RefreshMappings();status.Text="Regel gespeichert.";},true),
                     Ui.Button("Regel löschen",()=>{if(editIndex<0||editIndex>=c.Settings.VocabularyCorrections.Count){status.Text="Standardregeln können nicht gelöscht werden – überschreibe sie mit einer eigenen Regel.";return;}c.Settings.VocabularyCorrections.RemoveAt(editIndex);c.SaveSettings();editIndex=-1;heard.Clear();intended.Clear();RefreshMappings();status.Text="Regel gelöscht.";}),
                     Ui.Button("Auswahl leeren",()=>{mappings.SelectedItem=null;heard.Clear();intended.Clear();editIndex=-1;status.Text="";}))),
-            Ui.CompactCard(Ui.Text("Textbausteine (Voice Snippets)",18),Ui.Text("Gesprochene Phrasen werden nach der Transkription ersetzt. Der Ersatztext bleibt exakt erhalten; eingebettete Phrasen greifen nur an Wortgrenzen.",13,true),snippetList,Ui.Text("Gesprochene Phrase",12,true),snippetTrigger,Ui.Text("Ersatztext",12,true),snippetReplacement,snippetCase,Ui.Row(snippetSave,snippetNew)));
+            Ui.SettingsGroup("Textbausteine (Voice Snippets)",Ui.Text("Gesprochene Phrasen werden nach der Transkription ersetzt. Der Ersatztext bleibt exakt erhalten; eingebettete Phrasen greifen nur an Wortgrenzen.",13,true),snippetList,Ui.Text("Gesprochene Phrase",12,true),snippetTrigger,Ui.Text("Ersatztext",12,true),snippetReplacement,snippetCase,Ui.Row(snippetSave,snippetNew)));
     }
     private UIElement Snippets()
     {
@@ -2111,8 +2119,8 @@ public sealed partial class MainWindow : ThemedWindow
         list.SelectionChanged+=(_,_)=> { delete.IsEnabled=list.SelectedItem is Snippet; if(list.SelectedItem is Snippet s) { name.Text=s.Name; trigger.Text=s.Trigger; content.Text=s.Content; } };
         var typed=Ui.Check("Expand snippets while typing",c.Settings.ExpandTypedSnippets,x=> { c.Settings.ExpandTypedSnippets=x; c.SaveSettings(); });
         return Ui.Stack(
-            Ui.CompactCard(Ui.Text("Say a little. Insert a lot.",22),Ui.Text("Exakte Phrasen werden nach dem Diktat ersetzt. Alternativen mit | trennen; Variablen: {date}, {time}, {clipboard}.",13,true),list,empty,Ui.Text("Name"),name,Ui.Text("Trigger (spoken or typed)"),trigger,Ui.Text("Content"),content,Ui.Row(Ui.Button("New",()=> {list.SelectedItem=null; name.Clear(); trigger.Clear(); content.Clear();delete.IsEnabled=false;}),Ui.Button("Save snippet",()=> { if(string.IsNullOrWhiteSpace(trigger.Text)||string.IsNullOrWhiteSpace(name.Text))throw new InvalidOperationException("Enter a name and a trigger."); if(list.SelectedItem is Snippet old)c.Settings.Snippets.Remove(old); c.Settings.Snippets.Add(new(name.Text,trigger.Text,content.Text)); c.SaveSettings(); Navigate("Snippets"); },true),delete)),
-            Ui.CompactCard(Ui.Text("Typed expansion",18),typed,Ui.Text("Standardmäßig aus: Auslöser + Leertaste, Enter oder Tab in anderen Apps. Klang überspringt das eigene Fenster und Passwortfelder.",12,true)));
+            Ui.SettingsGroup("Say a little. Insert a lot.",Ui.Text("Exakte Phrasen werden nach dem Diktat ersetzt. Alternativen mit | trennen; Variablen: {date}, {time}, {clipboard}.",13,true),list,empty,Ui.Text("Name"),name,Ui.Text("Trigger (spoken or typed)"),trigger,Ui.Text("Content"),content,Ui.Row(Ui.Button("New",()=> {list.SelectedItem=null; name.Clear(); trigger.Clear(); content.Clear();delete.IsEnabled=false;}),Ui.Button("Save snippet",()=> { if(string.IsNullOrWhiteSpace(trigger.Text)||string.IsNullOrWhiteSpace(name.Text))throw new InvalidOperationException("Enter a name and a trigger."); if(list.SelectedItem is Snippet old)c.Settings.Snippets.Remove(old); c.Settings.Snippets.Add(new(name.Text,trigger.Text,content.Text)); c.SaveSettings(); Navigate("Snippets"); },true),delete)),
+            Ui.SettingsGroup("Typed expansion",typed,Ui.Text("Standardmäßig aus: Auslöser + Leertaste, Enter oder Tab in anderen Apps. Klang überspringt das eigene Fenster und Passwortfelder.",12,true)));
     }
     private UIElement Applications()
     {
@@ -2120,7 +2128,7 @@ public sealed partial class MainWindow : ThemedWindow
         var empty=Ui.Text("No app profiles yet. Klang uses Automatic insertion for every app until you add one.",13,true);empty.Visibility=c.Settings.Profiles.Count==0?Visibility.Visible:Visibility.Collapsed;list.Visibility=c.Settings.Profiles.Count==0?Visibility.Collapsed:Visibility.Visible;
         var delete=Ui.DangerButton("Delete profile",()=> {if(list.SelectedItem is ApplicationProfile p&&Confirm("Delete this application profile?")){c.Settings.Profiles.Remove(p);c.SaveSettings();Navigate("Applications");}});delete.IsEnabled=false;
         list.SelectionChanged+=(_,_)=> {delete.IsEnabled=list.SelectedItem is ApplicationProfile;if(list.SelectedItem is ApplicationProfile p){exe.Text=p.Executable; instruction.Text=p.Instruction; strategy.SelectedItem=p.Strategy; enter.IsChecked=p.PressEnter;}};
-        return Ui.Stack(Ui.CompactCard(Ui.Text("A good fit for every app",22),Ui.Text("Profile werden über den Dateinamen zugeordnet; „Compatibility“ für Spiele und Fenster, die nicht geprüft werden können.",13,true),list,empty,Ui.Text("Executable name"),exe,Ui.Text("Insertion method"),strategy,Ui.Text("Writing instruction"),instruction,enter,Ui.Row(Ui.Button("Save profile",()=> { var p=new ApplicationProfile(exe.Text.Trim(),(InsertionStrategy)strategy.SelectedItem,enter.IsChecked==true,instruction.Text); c.Settings.Profiles.RemoveAll(x=>x.Executable.Equals(p.Executable,StringComparison.OrdinalIgnoreCase)); c.Settings.Profiles.Add(p);c.SaveSettings();Navigate("Applications"); },true),delete)));
+        return Ui.Stack(Ui.SettingsGroup("A good fit for every app",Ui.Text("Profile werden über den Dateinamen zugeordnet; „Compatibility“ für Spiele und Fenster, die nicht geprüft werden können.",13,true),list,empty,Ui.Text("Executable name"),exe,Ui.Text("Insertion method"),strategy,Ui.Text("Writing instruction"),instruction,enter,Ui.Row(Ui.Button("Save profile",()=> { var p=new ApplicationProfile(exe.Text.Trim(),(InsertionStrategy)strategy.SelectedItem,enter.IsChecked==true,instruction.Text); c.Settings.Profiles.RemoveAll(x=>x.Executable.Equals(p.Executable,StringComparison.OrdinalIgnoreCase)); c.Settings.Profiles.Add(p);c.SaveSettings();Navigate("Applications"); },true),delete)));
     }
     private UIElement History()
     {
@@ -2333,8 +2341,7 @@ public sealed partial class MainWindow : ThemedWindow
         return root;
     }
     private UIElement Privacy()=>Ui.Stack(
-        Ui.CompactCard(
-            Ui.Text("Private by design",22),
+        Ui.SettingsGroup("Private by design",
             Ui.Text("No telemetry, no account, no uploaded recordings. Speech and writing run locally.",13,true),
             Ui.CompactSettingRow("Transkriptionsverlauf speichern","Bleibt auf diesem PC, bis du ihn löschst.",Ui.Check("",c.Settings.StoreHistory,x=>c.Settings.StoreHistory=x)),
             Ui.CompactSettingRow("Aufbewahrung","0 = behalten bis gelöscht; sonst werden ältere Einträge entfernt.",Ui.Choice(new[]{0,7,30,90,365},c.Settings.HistoryRetentionDays,x=>c.Settings.HistoryRetentionDays=x)),
@@ -2358,8 +2365,8 @@ public sealed partial class MainWindow : ThemedWindow
             c.ApplyModelUnloadPolicy();
         });
         return Ui.Stack(
-            Ui.CompactCard(Ui.Text("This device",22),Ui.Text(c.DescribeHardware(),13,true),Ui.Text(HardwareRecommendations.AccelerationText(c.Hardware),13,true),Ui.Row(Ui.Button("Detect again",()=>{c.RefreshHardware();c.Inform("Hardware details refreshed");Navigate("Advanced");}))),
-            Ui.CompactCard(Ui.Text("Performance",22),
+            Ui.SettingsGroup("This device",Ui.Text(c.DescribeHardware(),13,true),Ui.Text(HardwareRecommendations.AccelerationText(c.Hardware),13,true),Ui.Row(Ui.Button("Detect again",()=>{c.RefreshHardware();c.Inform("Hardware details refreshed");Navigate("Advanced");}))),
+            Ui.SettingsGroup("Performance",
                 Ui.Text("Processing device",13,true),
                 Ui.Choice(new[]{"Automatic","CPU","GPU / accelerated"},ProcessingDeviceInfo.Label(c.Settings.ProcessingDevice),value=>c.Settings.ProcessingDevice=ProcessingDeviceInfo.Parse(value)),
                 Ui.CompactSettingRow("Parakeet CPU workers","Gilt ab der nächsten Transkription.",Ui.Choice(Enumerable.Range(1,Math.Min(8,Environment.ProcessorCount)).ToArray(),c.Settings.ParakeetThreads,x=>c.Settings.ParakeetThreads=x)),
@@ -2375,9 +2382,9 @@ public sealed partial class MainWindow : ThemedWindow
     private UIElement Debug()
     {
         var timings=Ui.Check("",c.Settings.DebugLogging,x=>c.Settings.DebugLogging=x);
-        return Ui.Stack(Ui.CompactCard(Ui.Text("Diagnostics without your words",18),Ui.Text($"Klang {Brand.Version}\n{Environment.OSVersion}\n{Environment.ProcessorCount} logical processors\nSpeech: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}\nMicrophone: {c.Settings.MicrophoneId??"Windows default"}",13,true),Ui.CompactSettingRow("Record dictation timings","Write T0-T11 durations locally for this device.",timings),Ui.Row(Ui.Button("Copy diagnostics",()=>c.Clipboard.SetText($"Klang {Brand.Version}\n{Environment.OSVersion}\nCPU threads: {Environment.ProcessorCount}\nModel: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}")),Ui.Button("Open log folder",()=> {var path=Path.Combine(Brand.DataRoot,"Logs");Directory.CreateDirectory(path);Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}))),Ui.Text("Timing logs contain stage durations and delivery state, never transcripts, audio, selected text, or native exception messages.",13,true));
+        return Ui.Stack(Ui.SettingsGroup("Diagnostics without your words",Ui.Text($"Klang {Brand.Version}\n{Environment.OSVersion}\n{Environment.ProcessorCount} logical processors\nSpeech: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}\nMicrophone: {c.Settings.MicrophoneId??"Windows default"}",13,true),Ui.CompactSettingRow("Record dictation timings","Write T0-T11 durations locally for this device.",timings),Ui.Row(Ui.Button("Copy diagnostics",()=>c.Clipboard.SetText($"Klang {Brand.Version}\n{Environment.OSVersion}\nCPU threads: {Environment.ProcessorCount}\nModel: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}")),Ui.Button("Open log folder",()=> {var path=Path.Combine(Brand.DataRoot,"Logs");Directory.CreateDirectory(path);Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}))),Ui.Text("Timing logs contain stage durations and delivery state, never transcripts, audio, selected text, or native exception messages.",13,true));
     }
-    private UIElement Help()=>Ui.Stack(Ui.Hero(Ui.Text("Start here",28),Ui.Text("Start dictating, solve delivery problems and keep your words private.",16,true)),Ui.CompactCard(Ui.Text("Quick start",20),Ui.Text("Choose a speech model in Models. Put the cursor where the text should appear, then press your dictation shortcut and speak. Press the shortcut again to stop; Klang transcribes locally and inserts the result into the window that had focus when you started. Optional feedback sounds can be previewed in Audio. Snippets turn recurring phrases into reusable text; typed expansion is opt-in on the Snippets page.",14,true),Ui.Row(Ui.Button("Choose a model",()=>Navigate("Models")),Ui.Button("Set the shortcut",()=>Navigate("Shortcuts")),Ui.Button("Test the microphone",()=>Navigate("Audio")),Ui.Button("Open snippets",()=>Navigate("Snippets")))),Ui.CompactCard(Ui.Text("If text does not arrive",20),Ui.Text("Keep the target window focused while Klang works. Some elevated applications reject input from a non-elevated app; run both at the same privilege level. For games or opaque windows, select the Compatibility insertion profile for that app. The delivery state and timing are recorded without transcript content.",14,true),Ui.Row(Ui.Button("Open applications",()=>Navigate("Applications")),Ui.Button("Open diagnostics",()=>Navigate("Debug")))),Ui.CompactCard(Ui.Text("Privacy and data",20),Ui.Text("Speech and writing run on this PC. Klang has no account, telemetry or cloud transcription. History is optional, and model downloads only start when you ask for them. The local data folder contains settings, history and logs; audio is removed after processing.",14,true),Ui.Row(Ui.Button("Privacy settings",()=>Navigate("Privacy")),Ui.Button("Open local data folder",()=>Process.Start(new ProcessStartInfo(Brand.DataRoot){UseShellExecute=true})))),Ui.CompactCard(Ui.Text("Free, without a license server",20),Ui.Text("Klang is free to use. There is no checkout, subscription, trial timer or license activation. Optional model downloads remain subject to their upstream licenses.",14,true)),Ui.CompactCard(Ui.Text("Shortcuts and diagnostics",20),Ui.Text("The active shortcut is shown in the footer and can be changed in Shortcuts. Diagnostics include the version, model, processing device, thread setting and device details, never transcripts or audio.",14,true),Ui.Row(Ui.Button("Keyboard shortcuts",()=>Navigate("Shortcuts")),Ui.Button("About Klang",()=>Navigate("About")))));
+    private UIElement Help()=>Ui.Stack(Ui.Hero(Ui.Text("Start here",28),Ui.Text("Start dictating, solve delivery problems and keep your words private.",16,true)),Ui.SettingsGroup("Quick start",Ui.Text("Choose a speech model in Models. Put the cursor where the text should appear, then press your dictation shortcut and speak. Press the shortcut again to stop; Klang transcribes locally and inserts the result into the window that had focus when you started. Optional feedback sounds can be previewed in Audio. Snippets turn recurring phrases into reusable text; typed expansion is opt-in on the Snippets page.",14,true),Ui.Row(Ui.Button("Choose a model",()=>Navigate("Models")),Ui.Button("Set the shortcut",()=>Navigate("Shortcuts")),Ui.Button("Test the microphone",()=>Navigate("Audio")),Ui.Button("Open snippets",()=>Navigate("Snippets")))),Ui.SettingsGroup("If text does not arrive",Ui.Text("Keep the target window focused while Klang works. Some elevated applications reject input from a non-elevated app; run both at the same privilege level. For games or opaque windows, select the Compatibility insertion profile for that app. The delivery state and timing are recorded without transcript content.",14,true),Ui.Row(Ui.Button("Open applications",()=>Navigate("Applications")),Ui.Button("Open diagnostics",()=>Navigate("Debug")))),Ui.SettingsGroup("Privacy and data",Ui.Text("Speech and writing run on this PC. Klang has no account, telemetry or cloud transcription. History is optional, and model downloads only start when you ask for them. The local data folder contains settings, history and logs; audio is removed after processing.",14,true),Ui.Row(Ui.Button("Privacy settings",()=>Navigate("Privacy")),Ui.Button("Open local data folder",()=>Process.Start(new ProcessStartInfo(Brand.DataRoot){UseShellExecute=true})))),Ui.SettingsGroup("Free, without a license server",Ui.Text("Klang is free to use. There is no checkout, subscription, trial timer or license activation. Optional model downloads remain subject to their upstream licenses.",14,true)),Ui.SettingsGroup("Shortcuts and diagnostics",Ui.Text("The active shortcut is shown in the footer and can be changed in Shortcuts. Diagnostics include the version, model, processing device, thread setting and device details, never transcripts or audio.",14,true),Ui.Row(Ui.Button("Keyboard shortcuts",()=>Navigate("Shortcuts")),Ui.Button("About Klang",()=>Navigate("About")))));
     private void ToggleDevMode()
     {
         c.Settings.DevMode=!c.Settings.DevMode;
@@ -2408,15 +2415,13 @@ public sealed partial class MainWindow : ThemedWindow
         var content=new List<UIElement>
         {
             hero,
-            Ui.CompactCard(
-                Ui.Text("About this build",20),
+            Ui.SettingsGroup("About this build",
                 version,
                 Ui.Text("Built independently for Windows. Speech: whisper.cpp. Local writing: llama.cpp. Models are downloaded separately under their respective licenses.",14,true),
                 Ui.Row(
                     Ui.Button("Third-party notices",()=>Process.Start(new ProcessStartInfo(Path.Combine(AppContext.BaseDirectory,"THIRD-PARTY-NOTICES.md")){UseShellExecute=true})),
                     source)),
-            Ui.CompactCard(
-                Ui.Text("Updates",20),
+            Ui.SettingsGroup("Updates",
                 Ui.Text("Check official GitHub releases manually or opt in to occasional startup checks. Downloads require your confirmation and are never executed automatically. Publisher trust is required before in-app installation can be offered.",13,true),
                 Ui.Button("Open Update Center",()=>Navigate("Updates")))
         };
@@ -2525,8 +2530,7 @@ public sealed partial class MainWindow : ThemedWindow
         var ramTimer=new DispatcherTimer{Interval=TimeSpan.FromSeconds(1)};
         ramTimer.Tick+=(_,_)=>UpdateRam();
         var release=Ui.AsyncButton("Modelle jetzt entladen (RAM freigeben)",async()=>{await c.ReleaseModelsAsync();UpdateRam();});
-        var dashboard=Ui.CompactCard(
-            Ui.Text("Dev Dashboard",18),
+        var dashboard=Ui.SettingsGroup("Dev Dashboard",
             Ui.Text("Nur für die Entwicklung: saisonale Icons und Overlay-Zustände live testen, ohne das Systemdatum zu ändern.",13,true),
             Ui.CompactSettingRow("Saisonales Icon","Override wirkt sofort auf die Pill.",preview),
             Ui.CompactSettingRow("Pill-Zustand","Simuliert alle Zustände der schwebenden Aufnahme-Pill live.",pillState),

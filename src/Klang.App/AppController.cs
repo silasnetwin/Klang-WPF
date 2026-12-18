@@ -796,7 +796,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         if (mode == ClipboardMode.Ask) mode = MessageBox.Show("Preserve your existing clipboard after inserting? Choose No to leave the new text on the clipboard.", "Clipboard", MessageBoxButton.YesNo) == MessageBoxResult.Yes ? ClipboardMode.Preserve : ClipboardMode.Replace;
         try
         {
-            Status = await insertion.InsertAsync(destination, text, Settings.ProfileFor(destination.Executable), mode, token,phase,WriteDeliveryDiagnostic);
+            Status = await insertion.InsertAsync(destination, WithTrailingSpace(text, Settings.AppendTrailingSpace), Settings.ProfileFor(destination.Executable), mode, token,phase,WriteDeliveryDiagnostic);
             if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Delivery",("stage","final"),("result",insertion.LastDeliveryAssumed?"assumed":"confirmed"));
             return true;
         }
@@ -809,6 +809,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             return false;
         }
     }
+    /// <summary>Adds one trailing space for dictation when asked, but never after whitespace or an empty result.</summary>
+    internal static string WithTrailingSpace(string text, bool enabled) =>
+        enabled && text.Length > 0 && !char.IsWhiteSpace(text[^1]) ? text + " " : text;
     private void WriteDeliveryDiagnostic(string detail)
     {
         if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Delivery",("detail",detail));

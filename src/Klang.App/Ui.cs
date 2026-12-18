@@ -11,7 +11,7 @@ internal static class Ui
         internal const double SpaceLg = 16;
         internal const double SpaceXl = 24;
         internal const double SpaceXxl = 32;
-        internal const double RadiusControl = 8;
+        internal const double RadiusControl = 10;
         internal const double RadiusCard = 12;
         internal const double RadiusHero = 16;
         internal static readonly Thickness CardPadding = new(20, 16, 20, 16);
@@ -204,6 +204,37 @@ internal static class Ui
         panel.Margin = new Thickness(0,0,0,10);
         return panel;
     }
+    /// <summary>
+    /// A settings group in the Handy idiom: one quiet section label above a single card whose
+    /// rows are separated by hairlines. Rows carry their own 16 px side padding.
+    /// </summary>
+    internal static StackPanel SettingsGroup(string? title, params UIElement[] rows)
+    {
+        var group = new StackPanel { Margin = new Thickness(0,0,0,18) };
+        if (!string.IsNullOrWhiteSpace(title))
+        {
+            var label = new TextBlock { Text = title.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4,0,0,8) };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+            group.Children.Add(label);
+        }
+        var card = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1) };
+        card.SetResourceReference(Border.BackgroundProperty, "Card");
+        card.SetResourceReference(Border.BorderBrushProperty, "Border");
+        var stack = new StackPanel();
+        for (var index = 0; index < rows.Length; index++)
+        {
+            if (index > 0)
+            {
+                var line = new Border { Height = 1, Margin = new Thickness(16,0,16,0) };
+                line.SetResourceReference(Border.BackgroundProperty, "Line");
+                stack.Children.Add(line);
+            }
+            stack.Children.Add(rows[index]);
+        }
+        card.Child = stack;
+        group.Children.Add(card);
+        return group;
+    }
     internal static Border Hero(params UIElement[] elements) { var panel=Panel(elements); panel.Padding=new Thickness(24,20,24,20); panel.SetResourceReference(Border.BackgroundProperty,"AccentSoft"); panel.CornerRadius=new CornerRadius(Tokens.RadiusHero); return panel; }
     /// <summary>Small uppercase label that groups a section without another container.</summary>
     internal static TextBlock SectionLabel(string text)
@@ -215,7 +246,7 @@ internal static class Ui
     internal static Grid CompactSettingRow(string title, string? description, UIElement control)
     {
         var row = SettingRow(title, description, control);
-        row.Margin = new Thickness(0,0,0,4);
+        row.Margin = new Thickness(16,2,16,2);
         row.MinHeight = 48;
         return row;
     }
@@ -223,7 +254,7 @@ internal static class Ui
     {
         if(string.IsNullOrWhiteSpace(AutomationProperties.GetName(control)))AutomationProperties.SetName(control,title);
         if(description is not null&&string.IsNullOrWhiteSpace(AutomationProperties.GetHelpText(control)))AutomationProperties.SetHelpText(control,description);
-        var row = new Grid { Margin = new Thickness(0,0,0,2), MinHeight = 48 };
+        var row = new Grid { Margin = new Thickness(16,4,16,4), MinHeight = 52 };
         row.ColumnDefinitions.Add(new ColumnDefinition());
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
         var copy = new StackPanel { Margin = new Thickness(0,0,16,0), VerticalAlignment = VerticalAlignment.Center };

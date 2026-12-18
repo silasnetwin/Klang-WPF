@@ -70,3 +70,7 @@ xUnit.net (Apache-2.0), Microsoft.NET.Test.Sdk (MIT), and the .NET SDK are used 
 - **Ical.Net 5.2.4** — local RFC 5545 calendar parsing/recurrence, MIT. Source: https://github.com/ical-org/ical.net/tree/v5.2.4. License: licenses/Ical.Net-LICENSE.txt.
 - **NodaTime 3.2.2** — calendar timezone calculations, Apache-2.0. Source: https://github.com/nodatime/nodatime/tree/3.2.2. License: licenses/NodaTime-LICENSE.txt.
 - Optional MCP dependencies and notices remain in licenses/ModelContextProtocol-LICENSE.txt and ModelContextProtocol-NOTICE.txt. No new ASR model or speech-native dependency was introduced by Milestone E.
+
+## Design references
+
+- **Handy** (https://github.com/cjpais/Handy, MIT License, Copyright (c) 2025 CJ Pais) - the grouped settings layout, tooltip-style row descriptions and the optional trailing space after dictation are adapted from Handy. No source files are redistributed; the implementation is original C#/WPF.
