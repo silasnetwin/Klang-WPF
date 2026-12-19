@@ -88,6 +88,10 @@ internal static class Program
                 try { using var process=Process.GetProcessById(pid); process.WaitForExit(30000); } catch(ArgumentException) { }
             }
             Install(new Progress<double>(_=>{}));
+            // The unattended update path must also keep Windows' uninstall entry in sync;
+            // previously only the interactive install page wrote it.
+            using(var key=Registry.CurrentUser.CreateSubKey(UninstallKey))
+                key.SetValue("DisplayVersion",Assembly.GetExecutingAssembly().GetName().Version?.ToString(3)??"0.1.4");
             Process.Start(new ProcessStartInfo(Path.Combine(InstallRoot,"Klang.App.exe")){UseShellExecute=true});
         }
         catch(Exception error)

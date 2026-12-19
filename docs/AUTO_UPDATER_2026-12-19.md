@@ -63,16 +63,22 @@ in Updates.
 - New tests: update policy (newer/older/same/skipped/notify), installer asset
   selection, schema-7 migration, version consistency, and the prompt window's
   controls and postpone persistence.
-- Real GitHub check through the app's smoke path
-  (`--smoke-test --smoke-update-check`): exit 0; the API currently lists **no
-  published releases**, so no update is offered. The response was written to
-  `release-check.json` as `Latest: null`.
+- **v0.1.4 was published** from tag `v0.1.4` by the release workflow
+  (run `50500335242`, success, 24m50s). Assets:
+  `Klang-Setup-x64.exe` (502.7 MB, `sha256:bcc5d0b6…`),
+  `Klang-Portable-x64.zip` (369.2 MB, `sha256:1f0ae92e…`),
+  `klang-update.json` and `SHA256SUMS.txt`.
+- The installed 0.1.4 app performed its real startup check against GitHub and
+  found `v0.1.4`; because it is not newer than the installed version, no prompt
+  appeared. This confirms discovery, comparison and the no-prompt path live.
+- The installer update path was exercised on this PC (`--update`), installing
+  0.1.4 over 0.1.3 and preserving `native-cuda`, `qwen` and `native/ffmpeg`.
 
 ## Known limitations
 
-- The repository currently has no published GitHub release, so the complete
-  download → installer → restart path could not be exercised end to end. It is
-  covered by policy/download tests and a prompt UI test.
+- Installing a *future newer* release through the prompt is the remaining
+  manual gate; it needs the next release. The prompt/install code is covered by
+  the snapshot tests, and the installer itself was exercised with v0.1.4.
 - The installer is unsigned; SmartScreen may warn. SHA-256 confirms integrity
   against GitHub metadata, not the publisher.
 - The installer waits up to 30 seconds for Klang to exit. A stuck model unload
