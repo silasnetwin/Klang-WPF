@@ -44,17 +44,65 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>The speech profile that is actually used, honouring the automatic choice.</summary>
     public string EffectiveSpeechModel => Settings.AutoQuality ? HardwareRecommendations.RecommendModel(Hardware) : Settings.EffectiveSpeechModel;
     public ModelDefinition? EffectiveSpeechModelDefinition => Models.Catalog.FirstOrDefault(model => model.Id == EffectiveSpeechModel);
-    public string SpeechModelName => EffectiveSpeechModelDefinition?.Name ?? EffectiveSpeechModel;
-    public string SpeechEngineName => EffectiveSpeechModelDefinition?.Engine ?? "Unknown";
+    public string SpeechModelName => IsCloudActive ? CloudModelName : EffectiveSpeechModelDefinition?.Name ?? EffectiveSpeechModel;
+    public string SpeechEngineName => IsCloudActive ? "Groq" : EffectiveSpeechModelDefinition?.Engine ?? "Unknown";
+    /// <summary>True only when Groq is selected and a key is stored; otherwise everything stays local.</summary>
+    public bool IsCloudActive=>ProviderChoice.UsesCloud(Settings.SpeechProvider,HasGroqKey);
+    public bool HasGroqKey=>!string.IsNullOrWhiteSpace(CurrentGroqKey());
+    public IReadOnlyList<ProviderModel> CloudModels=>cloud.Models;
+    public string CloudModelName=>GroqModels.Resolve(Settings.GroqModel).Name;
+    /// <summary>Short, unobtrusive label for the home badge, the tray and the settings.</summary>
+    public string ProviderSummary=>Settings.SpeechProvider==TranscriptionProviderKind.Groq
+        ?(HasGroqKey?"Groq · "+CloudModelName:"Groq ohne Key · lokal")
+        :"Lokal · "+(EffectiveSpeechModelDefinition?.Name??EffectiveSpeechModel);
+    private string? CurrentGroqKey()
+    {
+        if(!groqKeyLoaded){groqKey=credentials.Load(ProviderCredential.Groq);groqKeyLoaded=true;}
+        return groqKey;
+    }
+    public void SaveGroqKey(string key){credentials.Save(ProviderCredential.Groq,key);groqKey=key;groqKeyLoaded=true;groqKeyInvalid=false;NotifyProviderChanged();}
+    public void DeleteGroqKey(){credentials.Delete(ProviderCredential.Groq);groqKey=null;groqKeyLoaded=true;groqKeyInvalid=false;NotifyProviderChanged();}
+    public Task ValidateGroqKeyAsync(string key,CancellationToken token)=>cloud.ValidateKeyAsync(key,token);
+    /// <summary>Checks the stored key and records whether Groq accepts it.</summary>
+    public async Task ValidateStoredGroqKeyAsync(CancellationToken token)
+    {
+        var key=CurrentGroqKey();
+        if(string.IsNullOrWhiteSpace(key))throw new TranscriptionProviderException(ProviderFailureKind.NotConfigured,"Kein Groq-API-Key gespeichert.");
+        try
+        {
+            await cloud.ValidateKeyAsync(key,token);
+            groqKeyInvalid=false;Changed(nameof(GroqConnectionStatus));
+        }
+        catch(TranscriptionProviderException error) when(error.Kind==ProviderFailureKind.InvalidKey)
+        {
+            groqKeyInvalid=true;Changed(nameof(GroqConnectionStatus));
+            throw;
+        }
+    }
+    /// <summary>Session view of the stored key: connected, absent or rejected.</summary>
+    public string GroqConnectionStatus=>GroqStatusText(HasGroqKey,groqKeyInvalid);
+    internal static string GroqStatusText(bool hasKey,bool invalid)=>!hasKey?"Nicht verbunden – kein Key gespeichert."
+        :invalid?"Ungültig – der Key wurde abgelehnt."
+        :"Verbunden – Key gespeichert.";
+    public void NotifyProviderChanged()
+    {
+        Changed(nameof(IsCloudActive));Changed(nameof(HasGroqKey));Changed(nameof(CloudModelName));Changed(nameof(ProviderSummary));Changed(nameof(GroqConnectionStatus));
+        Changed(nameof(SpeechModelName));Changed(nameof(SpeechEngineName));Changed(nameof(SpeechSupportsCpuThreads));Changed(nameof(SpeechSupportsGpu));
+        Changed(nameof(SpeechSupportsLanguageSelection));Changed(nameof(SpeechLanguageSummary));Changed(nameof(ProcessingSummary));
+        ModelSelectionChanged?.Invoke();
+    }
     public bool SpeechSupportsCpuThreads => SpeechEngineName == "Whisper";
     public bool SpeechSupportsGpu => SpeechEngineName == "Whisper";
     public bool SpeechSupportsLanguageSelection=>SpeechEngineName!="NeMo-Speech.cpp";
-    public string SpeechLanguageSummary=>SpeechSupportsLanguageSelection
-        ?"Wähle Deutsch (de) für bessere Erkennung, oder Automatisch für mehrsprachige Sprache. Englische Fachbegriffe werden nicht übersetzt."
-        :"Parakeet ist mehrsprachig. Wähle Deutsch (de) als bevorzugte Sprache oder Automatisch für gemischte Sprache. Wenn die Erkennung ins Englische driftet, nutze ein Whisper-Modell mit Deutsch.";
+    public string SpeechLanguageSummary=>IsCloudActive
+        ?"Groq erkennt viele Sprachen. Wähle Deutsch (de) für stabile Ergebnisse oder Automatisch für gemischte Sprache."
+        :SpeechSupportsLanguageSelection
+            ?"Wähle Deutsch (de) für bessere Erkennung, oder Automatisch für mehrsprachige Sprache. Englische Fachbegriffe werden nicht übersetzt."
+            :"Parakeet ist mehrsprachig. Wähle Deutsch (de) als bevorzugte Sprache oder Automatisch für gemischte Sprache. Wenn die Erkennung ins Englische driftet, nutze ein Whisper-Modell mit Deutsch.";
     /// <summary>An honest summary of what the selected engine can do with this PC's CPU and GPU.</summary>
     public string ProcessingSummary => SpeechEngineName switch
     {
+        "Groq" => "Groq Cloud · " + CloudModelName,
         "Whisper" => WhisperProcessingSummary() + " · " + (Settings.CpuThreads > 0 ? $"{Settings.CpuThreads} threads" : "auto threads"),
         "NeMo-Speech.cpp" => $"CPU only · {(Settings.QuietMode?Settings.QuietParakeetThreads:Settings.ParakeetThreads)} Parakeet workers",
         "Qwen3-ASR" => "CPU sidecar · engine-managed threads",
@@ -80,6 +128,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>The language codes the selected speech model can actually transcribe.</summary>
     public IReadOnlyList<SpeechLanguage> SupportedLanguages(ModelDefinition? selectedModel = null)
     {
+        // Groq's Whisper endpoint accepts ISO-639-1 codes for the same broad language set.
+        if (IsCloudActive) return Languages.All.Select(pair => new SpeechLanguage(pair.Key, pair.Value)).ToArray();
         var model = selectedModel ?? ResolveSpeechModel() ?? Models.Catalog.FirstOrDefault(candidate => candidate.Id == EffectiveSpeechModel);
         IReadOnlyCollection<string> codes = Speech is TranscriptionEngineRouter router && model is not null
             ? router.CapabilitiesFor(Models.PathFor(model)).Languages
@@ -150,6 +200,13 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private bool pushToTalkRelease;
     private long pushToTalkHeldMs;
     private Task speechWarmup=Task.CompletedTask;
+    private int backgroundWarm;
+    private readonly ICredentialStore credentials;
+    private readonly ICloudTranscriptionProvider cloud;
+    private readonly ITranscriptionProvider local;
+    private string? groqKey;
+    private bool groqKeyLoaded;
+    private bool groqKeyInvalid;
     private readonly LocalGrammarService localGrammar;
     private Task preparationTask=Task.CompletedTask;
     private RecordingOverlay? overlay;
@@ -182,19 +239,19 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private float pendingLevel;
     private int levelDispatchQueued;
     private bool audioReceived;
-    public IReadOnlyDictionary<string,TimeSpan> LastDictationTimings=>dictationTimings;
-    /// <summary>The measured time from the end of speech to confirmed insertion. Empty until a dictation succeeds.</summary>
-    public string LastDictationLatency {get;private set;}="";
     private string livePreview="";
     public string LivePreview { get => livePreview; private set { livePreview=value; Changed(); } }
     private CancellationTokenSource? previewCts;
     private ILiveStreamingTranscriptionEngine? liveEngine;
     private CancellationTokenSource? liveFeedCts;
     public event PropertyChangedEventHandler? PropertyChanged;
-    public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, IClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null,NoteRepository? notes=null,DiscordPresence? discordPresence=null)
+    public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, IClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null,NoteRepository? notes=null,DiscordPresence? discordPresence=null,ICredentialStore? credentials=null,ICloudTranscriptionProvider? cloud=null)
     {
         localGrammar=grammar??new LocalGrammarService();
         Settings = settings; SettingsStore = settingsStore; History = history; Notes=notes??new NoteRepository();Models = models; Audio = audio; Speech = speech; Enhancement = enhancement; Clipboard = clipboard; this.insertion = insertion; this.hotkeys = hotkeys; this.ducker = ducker; this.discordPresence = discordPresence;
+        this.credentials=credentials??new InMemoryCredentialStore();
+        local=new LocalTranscriptionProvider(Models,Speech,Settings,AvailableSpeechModels);
+        this.cloud=cloud??new GroqTranscriptionProvider(CurrentGroqKey,()=>Settings.GroqModel);
         hotkeys.ExpandTypedSnippet = snippet =>
         {
             try { return TextProcessing.ExpandSnippet(snippet, DateTime.Now, Clipboard.Text); }
@@ -243,7 +300,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private void ApplyDiscordPresence(OperationState state)
     {
         if (discordPresence is null) return;
-        try { discordPresence.Apply(Settings, state, SpeechModelName); }
+        try { discordPresence.Apply(Settings, state, SpeechModelName, IsCloudActive); }
         catch (Exception error) { SafeLog.Write("DiscordPresence", error); }
     }
     private void BackendFallback(string message)
@@ -272,6 +329,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             Interlocked.Exchange(ref levelDispatchQueued,0);
         });
     }
+    /// <summary>Short stage label for the processing pill; the engine reports no percentage.</summary>
+    private void ProcessingStage(string stage,string? detail=null) => overlay?.ShowProcessingStage(stage,detail);
     private void MarkTiming(string point)
     {
         if(!dictationClock.IsRunning)return;
@@ -285,8 +344,6 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         dictationClock.Stop();
         string values;
         lock(timingGate)values=string.Join(" ",dictationTimings.OrderBy(x=>x.Key).Select(x=>$"{x.Key}={x.Value.TotalMilliseconds:F0}ms"));
-        LastDictationLatency = delivered && dictationTimings.TryGetValue("T11", out var deliveredAt) ? $"{deliveredAt.TotalSeconds:F1} s" : "";
-        Changed(nameof(LastDictationLatency));
         Debug.WriteLine($"Klang dictation delivered={delivered} {values}");
         if(Settings.DebugLogging)SafeLog.WriteTiming(values+$" audio_received={audioReceived}",delivered);
     }
@@ -348,6 +405,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         catch (Exception error) { SafeLog.Write("ModelScan", error); }
         if (model is null)
         {
+            // A configured cloud provider needs no local model; it only falls back to one.
+            if (IsCloudActive) { Readiness = new Readiness(ReadinessStage.Ready, ""); return; }
             Readiness = new Readiness(ReadinessStage.NeedsModel, "Download a speech model in Models to start dictating.");
             return;
         }
@@ -355,9 +414,11 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         try
         {
             await Models.EnsureVerifiedAsync(model, CancellationToken.None);
-            // The model is loaded lazily on the first dictation; keeping it out of RAM while
-            // the app idles in the tray is the whole point of the unload policy.
             Readiness = new Readiness(ReadinessStage.Ready, "");
+            // When the user asked to keep the model loaded, warm it now in the background:
+            // the first dictation must not pay the load. The tray stays RAM-friendly for
+            // anyone who unchecked the option.
+            WarmSpeechInBackground();
         }
         catch (Exception error)
         {
@@ -380,6 +441,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         var model = await Task.Run(ResolveSpeechModel);
         if (model is null)
         {
+            if (IsCloudActive) { Readiness = new Readiness(ReadinessStage.Ready, ""); return; }
             Readiness = new Readiness(ReadinessStage.NeedsModel, "Download a speech model in Models to start dictating.");
             return;
         }
@@ -407,6 +469,16 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         Theme.Apply(Settings.Theme);
         overlay?.RefreshIdle();
         SettingsSaved?.Invoke();
+    }
+    /// <summary>Restores default preferences, keeping personal content and a settings backup.</summary>
+    public void ResetPreferences()
+    {
+        if(Busy)throw new InvalidOperationException("Finish the current operation first.");
+        var backup=SettingsStore.Backup();
+        Settings.ResetPreferences();
+        SaveSettings();
+        NotifyProviderChanged();
+        Inform(backup.Length>0?"Einstellungen zurückgesetzt. Sicherung: "+backup:"Einstellungen zurückgesetzt.");
     }
     /// <summary>
     /// Coalesces rapid settings edits and writes them off the UI thread after 200 ms. The JSON is
@@ -477,7 +549,43 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             _=dispatcher.BeginInvoke(new Action(()=>_=ReleaseModelsAsync()),DispatcherPriority.Background);
     }
     /// <summary>Postpones the idle unload while the selection popover is being used.</summary>
-    public void MarkModelUse() => lastModelUse=DateTime.UtcNow;
+    public void MarkModelUse() { lastModelUse=DateTime.UtcNow; modelsReleased=false; }
+    /// <summary>
+    /// Loads the speech model ahead of the first dictation when the user asked to keep it
+    /// loaded. Safe to call repeatedly: one warm runs at a time and a loaded model returns
+    /// immediately inside the engine.
+    /// </summary>
+    public void WarmSpeechInBackground()
+    {
+        if(!Settings.KeepSpeechLoaded||Paused)return;
+        if(Interlocked.Exchange(ref backgroundWarm,1)!=0)return;
+        _=WarmSpeechCoreAsync();
+    }
+    private async Task WarmSpeechCoreAsync()
+    {
+        try
+        {
+            if(Busy||starting)return;
+            var model=await Task.Run(ResolveSpeechModel);
+            if(model is null)return;
+            await Models.EnsureVerifiedAsync(model,CancellationToken.None);
+            await Speech.WarmAsync(Models.PathFor(model),CancellationToken.None);
+        }
+        catch(Exception error){SafeLog.Write("SpeechWarmupBackground",error);}
+        finally{Interlocked.Exchange(ref backgroundWarm,0);}
+    }
+    /// <summary>Warms the model that the next dictation would actually use.</summary>
+    private async Task WarmForDictationAsync()
+    {
+        try
+        {
+            var model=AvailableSpeechModels().FirstOrDefault();
+            if(model is null)return;
+            await Models.EnsureVerifiedAsync(model,CancellationToken.None);
+            await Speech.WarmAsync(Models.PathFor(model),CancellationToken.None);
+        }
+        catch(Exception error){SafeLog.Write("SpeechWarmup",error);}
+    }
     /// <summary>Loads the writing model in the background so the first edit does not pay the cold start.</summary>
     public void WarmEnhancement() => _=WarmEnhancementAsync();
     private async Task WarmEnhancementAsync()
@@ -494,6 +602,12 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>Pure idle decision so the timer and the reload cycle are unit-testable.</summary>
     internal static bool ShouldUnloadModels(DateTime now,DateTime lastUse,TimeSpan? delay,bool active,bool released)
         => !active&&!released&&delay is {} idle&&now-lastUse>=idle;
+    /// <summary>
+    /// Whether an idle release also unloads the speech model. Keeping it loaded is an
+    /// explicit promise; the Immediate policy stays the tightest choice.
+    /// </summary>
+    internal static bool ShouldReleaseSpeech(bool keepSpeechLoaded, ModelUnloadPolicy policy)
+        => !keepSpeechLoaded || policy == ModelUnloadPolicy.Immediate;
     private void ModelUnloadTick()
     {
         var now=DateTime.UtcNow;
@@ -502,21 +616,24 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         if(!ShouldUnloadModels(now,lastModelUse,Settings.ModelUnloadDelay,false,modelsReleased))return;
         modelsReleased=true;
         lastModelUse=now;
-        _=ReleaseModelsAsync();
+        _=ReleaseModelsAsync(ShouldReleaseSpeech(Settings.KeepSpeechLoaded,Settings.ModelUnload));
     }
     /// <summary>
     /// Unloads speech and writing models, drops the retained clipboard copy and returns the
     /// managed heap to Windows. Runs only while idle; a starting dictation makes it a no-op.
     /// </summary>
-    public async Task ReleaseModelsAsync()
+    public async Task ReleaseModelsAsync(bool releaseSpeech = true)
     {
         if(!await modelUnloadGate.WaitAsync(0))return;
         try
         {
             if(Busy||starting||Machine.State!=OperationState.Idle)return;
-            try{await Speech.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadSpeech",error);}
+            if(releaseSpeech){try{await Speech.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadSpeech",error);}}
             try{await Enhancement.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadWriting",error);}
             try{Clipboard.ClearSnapshot();}catch(Exception error){SafeLog.Write("ClipboardSnapshot",error);}
+            // EmptyWorkingSet would page out a speech model that is meant to stay warm and
+            // make the next dictation slower, so it only runs when speech was released too.
+            if(!releaseSpeech)return;
             await Task.Run(()=>
             {
                 GC.Collect(2,GCCollectionMode.Aggressive,true,true);
@@ -569,7 +686,10 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         {
             // Do not clear pushToTalkRelease here: a quick key-up can arrive while the
             // target/microphone is still starting and must remain visible to FinishDictationAsync.
-            starting=true;startupSignal=new(TaskCreationOptions.RunContinuationsAsynchronously);finishAfterStart=false;lock(timingGate){dictationTimings.Clear();audioReceived=false;}dictationDeliveryId=Guid.NewGuid().ToString("N");dictationClock.Restart();MarkTiming("T0");Readiness=new(ReadinessStage.Starting);overlay?.ShowPreparing();MarkTiming("T1");
+            starting=true;startupSignal=new(TaskCreationOptions.RunContinuationsAsynchronously);finishAfterStart=false;lock(timingGate){dictationTimings.Clear();audioReceived=false;}dictationDeliveryId=Guid.NewGuid().ToString("N");dictationClock.Restart();MarkTiming("T0");Readiness=new(ReadinessStage.Starting);overlay?.ShowPreparing(IsCloudActive?"Groq Cloud":"Auf diesem PC");MarkTiming("T1");
+            // Load the model while the target is captured and the microphone starts. A short
+            // dictation then finds it warm instead of waiting after the stop.
+            speechWarmup=Settings.QuietMode?Task.CompletedTask:Task.Run(WarmForDictationAsync);
             // If this was started from Klang's own window, return to the last external
             // window first; otherwise the app's Start button would target its own button.
             insertion.PreferExternalTarget(restoreCaretOnInsert: true);
@@ -588,7 +708,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                 throw new InvalidOperationException("Windows could not inspect this field safely. Focus an editable field and try again.");
             if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Delivery",("stage","capture_target"),("target",TextInsertionService.DescribeTarget(target)));
             if(Settings.SelectionActions&&destinationProfile.Strategy!=InsertionStrategy.Compatibility&&insertion.SelectionFor(target) is {} selected){overlay?.Dismiss();Readiness=new(ReadinessStage.Ready);ShowSelection(selected);return;}
-            if (AvailableSpeechModels().Count == 0) throw new InvalidOperationException("Prepare a speech model in Dictation settings before recording.");
+            if (AvailableSpeechModels().Count == 0 && !IsCloudActive) throw new InvalidOperationException("Prepare a speech model in Dictation settings before recording.");
             operation = new(); recording = TemporaryWave();
             var token=operation.Token;var path=recording;
             Machine.Move(OperationState.Recording); Status = "Listening";Readiness=new(ReadinessStage.Recording);
@@ -600,8 +720,6 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             try { RecordingRecovery.Mark("dictation-active", new RecoveryManifest("dictation", path, null, DateTimeOffset.UtcNow, "Interrupted dictation")); } catch (Exception ex) { SafeLog.Write("RecoveryMark", ex); }
             feedback.Play(Settings.Sounds, FeedbackSound.Started);
             StartLivePreview(path, token);
-            var warmModel=AvailableSpeechModels()[0];
-            speechWarmup=Settings.QuietMode?Task.CompletedTask:Task.Run(async()=>{await Models.EnsureVerifiedAsync(warmModel,token);await Speech.WarmAsync(Models.PathFor(warmModel),token);},token);
             if (Settings.DuckAudio) ducker.Begin();
             if(finishAfterStart)await FinishDictationAsync();
         }
@@ -641,12 +759,12 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             }
             pushToTalkRelease = false;
             pushToTalkHeldMs = 0;
-            MarkTiming("T3");StopLivePreview(); Machine.Move(OperationState.Transcribing); Status = "Transcribing on your computer";Readiness=new(ReadinessStage.Transcribing);
+            MarkTiming("T3");StopLivePreview(); Machine.Move(OperationState.Transcribing); Status = IsCloudActive ? "Transcribing with Groq" : "Transcribing on your computer";Readiness=new(ReadinessStage.Transcribing);
             await recordingStart;await Audio.StopAsync(); ducker.Dispose();
             feedback.Play(Settings.Sounds, FeedbackSound.Finished);
             try { await speechWarmup; } catch(OperationCanceledException) when(token.IsCancellationRequested) { throw; }
             catch(Exception error) { SafeLog.Write("SpeechWarmup",error); }
-            var result = await TranscribeAsync(recording, token,() => MarkTiming("T4"),() => MarkTiming("T5"),target is null?WritingSurface.Neutral:WritingContext.Detect(target.Executable,target.WindowTitle)); MarkTiming("T6"); token.ThrowIfCancellationRequested();
+            var result = await TranscribeAsync(recording, token,() => MarkTiming("T4"),() => { MarkTiming("T5"); ProcessingStage("ASR"); },target is null?WritingSurface.Neutral:WritingContext.Detect(target.Executable,target.WindowTitle)); MarkTiming("T6"); ProcessingStage("Text"); token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(result.Text))
             {
                 if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Dictation",("stage","transcript_empty"),("audio_received",audioReceived));
@@ -665,7 +783,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             string improved=text==result.Text?"":text;
             insertion.ForgetReceipt();LastText = text;
             Machine.Move(OperationState.Inserting); Status = "Inserting text";Readiness=new(ReadinessStage.Inserting);
-            MarkTiming("T10");
+            MarkTiming("T10");ProcessingStage("Einfügen");
             if(await InsertAsync(target, text, token,point => MarkTiming(point)))
             {
                 MarkTiming("T11");CompleteTimings(true);
@@ -702,10 +820,6 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         // Peak catches quiet but real speech; a whole-file RMS gate rejected it and then
         // blamed the microphone. Only clearly silent/short clips short-circuit here.
         if(signal.Duration.TotalMilliseconds<250||signal.Peak<.002f)return new("",Settings.Language,signal.Duration,[]);
-        var candidates = AvailableSpeechModels();
-        if(candidates.Count==0)throw new InvalidOperationException("No speech model is installed. Open Dictation to prepare Klang.");
-        var failures = new List<string>();
-        TranscriptionResult? emptyResult=null;
         // Leading and trailing silence carries no words but costs recognition time and makes
         // models guess. Only the outer edges are removed, so a pause inside a sentence stays.
         var prepared = wave;
@@ -720,48 +834,37 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                 if(AudioFiles.TrimSilence(wave,trimmed,token))prepared=trimmed;
                 else trimmed=null;
                 // Quiet or mumbled speech gets a gentle gain lift; normal audio stays untouched.
-                normalized = Path.Combine(Path.GetDirectoryName(wave)!,Path.GetFileNameWithoutExtension(wave)+".norm.wav");
-                if(AudioFiles.Normalize(prepared,normalized,token))prepared=normalized;
-                else normalized=null;
+                // Normalize always reads the whole file, so a healthy level measured above
+                // (with a safety margin, because trimming only raises RMS) skips that pass.
+                if(signal.Peak < .3f || signal.Rms < .03)
+                {
+                    normalized = Path.Combine(Path.GetDirectoryName(wave)!,Path.GetFileNameWithoutExtension(wave)+".norm.wav");
+                    if(AudioFiles.Normalize(prepared,normalized,token))prepared=normalized;
+                    else normalized=null;
+                }
             },token);
         }
         catch(OperationCanceledException){throw;}
         catch(Exception error){SafeLog.Write("AudioPrepare",error);}
         try
         {
-            foreach (var model in candidates)
+            recognitionStarted?.Invoke();
+            var language=Languages.SpeechCode(Settings.Language);
+            var prompt=KlangDictionary.WhisperPrompt(Settings.Language, surface, Settings.CustomWords, Settings.ImportedNames, Settings.VocabularyCorrections, Settings.TechVocabulary, Settings.BusinessVocabulary);
+            var preferCloud=Settings.SpeechProvider==TranscriptionProviderKind.Groq;
+            // A recoverable cloud problem is an information, not an error: the local engine
+            // is about to run. The pill keeps its processing look and only names the switch.
+            var outcome=await ProviderFallback.RunAsync(local, cloud, new TranscriptionJob(prepared, language, prompt, surface), preferCloud, message => { Status=message; ProcessingStage("Lokal",message); }, token,
+                kind => { if(kind==ProviderFailureKind.InvalidKey){groqKeyInvalid=true;Changed(nameof(GroqConnectionStatus));} });
+            if(!string.IsNullOrWhiteSpace(outcome.Result.Text))
             {
-                try
-                {
-                    await Models.EnsureVerifiedAsync(model,token);
-                    recognitionStarted?.Invoke();
-                    var modelPath=Models.PathFor(model);
-                    var language=Speech is TranscriptionEngineRouter router?router.LanguageFor(modelPath,Languages.SpeechCode(Settings.Language)):Languages.SpeechCode(Settings.Language);
-                    using var priority=new InferencePriorityScope(Settings.QuietMode);
-                    var result=await Speech.TranscribeAsync(prepared, modelPath, language, KlangDictionary.WhisperPrompt(Settings.Language, surface, Settings.CustomWords, Settings.ImportedNames, Settings.VocabularyCorrections, Settings.TechVocabulary, Settings.BusinessVocabulary), Settings.KeepSpeechLoaded&&!Settings.QuietMode, token);
-                    if(string.IsNullOrWhiteSpace(result.Text))
-                    {
-                        emptyResult=result;
-                        failures.Add(model.Name+": no speech was recognized");
-                        if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Dictation",("stage","model_empty"),("model",model.Id),("seconds",result.Duration.TotalSeconds));
-                        // Retrying the same audio with another model only doubles latency and hides the cause.
-                        break;
-                    }
-                    LastSpeechModel=model.Id;
-                    LastRequestedSpeechLanguage=language;LastReportedSpeechLanguage=result.Language;
-                    SafeLog.WriteDiagnostic("SpeechLanguage",("requested",language),("reported",result.Language),("model",model.Id));
-                    if(model.Id!=EffectiveSpeechModel)Status="Using "+model.Name+" while the preferred model is unavailable";
-                    return result;
-                }
-                catch (Exception e) when (e is not OperationCanceledException)
-                {
-                    SafeLog.Write("SpeechModel", e);
-                    failures.Add(model.Name + ": " + e.GetBaseException().Message);
-                    if (failures.Count >= 2) break;
-                }
+                LastSpeechModel=outcome.Provider==TranscriptionProviderKind.Groq?"Groq · "+outcome.ModelId:outcome.ModelId;
+                LastRequestedSpeechLanguage=outcome.RequestedLanguage;LastReportedSpeechLanguage=outcome.Result.Language;
+                SafeLog.WriteDiagnostic("SpeechLanguage",("requested",outcome.RequestedLanguage),("reported",outcome.Result.Language),("model",LastSpeechModel));
+                if(outcome.Provider==TranscriptionProviderKind.Local&&outcome.ModelId!=EffectiveSpeechModel)
+                    Status="Using "+(Models.Catalog.FirstOrDefault(m=>m.Id==outcome.ModelId)?.Name??outcome.ModelId)+" while the preferred model is unavailable";
             }
-            if(emptyResult is not null)return emptyResult;
-            throw new InvalidOperationException("Speech recognition failed. " + string.Join("; ", failures));
+            return outcome.Result;
         }
         finally
         {
@@ -951,6 +1054,10 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         LivePreview = "";
         if (!Settings.ShowLiveTextInPill) return;
         if (StartLiveStreaming(sourcePath, token)) return;
+        // Every batch engine serializes inference. Re-transcribing the growing file every
+        // three seconds would hold the engine right when the user stops and delay the final
+        // transcript by seconds. The snapshot fallback is only for streaming engines.
+        if (!Speech.Capabilities.SupportsStreaming) return;
         var cts = CancellationTokenSource.CreateLinkedTokenSource(token);
         previewCts = cts;
         _ = Task.Run(async () =>
@@ -958,9 +1065,6 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             string? last = null;
             var model = ResolveSpeechModel();
             if (model is null) return;
-            // Whisper serializes inference. A preview would hold the engine while the user
-            // stops, delaying the final transcript by seconds. Preview is for streaming engines only.
-            if (model.Engine == "Whisper") return;
             await Models.EnsureVerifiedAsync(model, cts.Token).ConfigureAwait(false);
             var modelPath = Models.PathFor(model);
             while (!cts.IsCancellationRequested)
@@ -1077,6 +1181,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         settings.UseCustomSpeechModel = true;
         // An explicit choice must win over the hardware profile, like the Dictation page does.
         settings.AutoQuality = false;
+        // Picking an installed local model means "use it": leave a cloud provider behind.
+        settings.SpeechProvider = TranscriptionProviderKind.Local;
         return false;
     }
     /// <summary>True when at least one live streaming model is installed.</summary>
@@ -1095,7 +1201,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     {
         ApplyModelChoice(Settings, model);
         SettingsStore.Save(Settings);
-        NotifyModelSelectionChanged();
+        NotifyProviderChanged();
         overlay?.ApplyLiveTextVisibility();
     }
     /// <summary>Raised after a model or live-preview choice changed outside the main window, so cached pages refresh.</summary>
@@ -1207,7 +1313,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         Settings.Validate(); return File.WriteAllTextAsync(Path.Combine(Brand.DataRoot, "smoke-test.json"), System.Text.Json.JsonSerializer.Serialize(result));
     }
     [System.Runtime.InteropServices.DllImport("psapi.dll",SetLastError=true)] private static extern bool EmptyWorkingSet(nint process);
-    public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); StopLiveStreaming(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
+    public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); StopLiveStreaming(); (cloud as IDisposable)?.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
     public async Task StopSafelyAsync() { shuttingDown=true;modelUnloadTimer?.Stop();preparation?.Cancel();operation?.Cancel();await startupSignal.Task;Cancel();await idleSignal.Task;await preparationTask;await Audio.StopAsync();await Task.Run(()=>Speech.UnloadAsync(CancellationToken.None));try{await Enhancement.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadWriting",error);}ducker.Dispose();feedback.Dispose(); }
     public Task PrepareQualityAsync() => preparationTask=PrepareQualityCoreAsync();
     private async Task PrepareQualityCoreAsync()
@@ -1356,24 +1462,6 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         if(request.Action is SpokenAction.Translate or SpokenAction.ChatGptPrompt)
             return OutputPipeline.EditingInstruction(Settings,Settings.AppAwareFormatting?ContextInstruction(app,windowTitle):"",request);
         return SpokenActions.Instruction(request.Action);
-    }
-    public async Task RewriteLatestAsync(RewriteAction action,string? language=null)
-    {
-        if(string.IsNullOrWhiteSpace(LastText))return;
-        var receipt=insertion.LastReceipt;var original=LastText;
-        await RunExclusiveAsync(async token=>
-        {
-            var result=action.Id=="translate"?await TranslateAsync(original,language??"English",token):await EnhanceAsync(original,(action.Id=="prompt"?OutputPipeline.EditingInstruction(Settings,"",new(original,SpokenAction.ChatGptPrompt)):action.Instruction)+" Preserve all facts, numbers, names, negations and intent. Return only revised text.",token);
-            LastText=OutputPipeline.Format(result,Settings.OutputCasing);
-            if(receipt is not null)await insertion.ReplaceReceiptAsync(receipt,LastText,Settings.Clipboard==ClipboardMode.Replace?ClipboardMode.Replace:ClipboardMode.Preserve,token);
-        });
-        overlay?.ShowNotice("Updated",false);Changed(nameof(CanUndo));
-    }
-    public async Task SetLatestCasingAsync(OutputCasing casing)
-    {
-        if(Busy||LastText.Length==0)return;
-        var receipt=insertion.LastReceipt;LastText=OutputPipeline.Format(LastText,casing);
-        if(receipt is not null)await RunExclusiveAsync(token=>insertion.ReplaceReceiptAsync(receipt,LastText,Settings.Clipboard==ClipboardMode.Replace?ClipboardMode.Replace:ClipboardMode.Preserve,token));
     }
     public async Task UndoAsync()
     {

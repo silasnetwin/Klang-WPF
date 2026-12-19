@@ -3,55 +3,107 @@ public sealed partial class MainWindow
 {
     private UIElement Models()
     {
-        var intro=Ui.Text("Start with Balanced speech. Add the writing model when you want local rewriting and translation. Downloads are verified before use.",13,true); intro.Margin=new Thickness(0,0,0,14);
-        var recommended=Ui.Text("RECOMMENDED",11,true); recommended.FontWeight=FontWeights.Bold; recommended.Margin=new Thickness(0,0,0,10);
-        var content=Ui.Stack(intro,recommended);
+        // Quality profile and automatic choice belong to model selection.
+        var quality=Ui.Choice(Enum.GetValues<SpeechQuality>(),c.Settings.Quality,x=>{c.Settings.Quality=x;c.Settings.UseCustomSpeechModel=false;c.Settings.AutoQuality=false;c.SaveSettings();});
+        var status=Ui.Text(c.ModelPreparation,12,true);status.SetBinding(TextBlock.TextProperty,new Binding(nameof(AppController.ModelPreparation)));
+        var automatic=Ui.Check("",c.Settings.AutoQuality,x=>{c.Settings.AutoQuality=x;if(x)c.ApplyRecommendedQuality();c.SaveSettings();InvalidateCachedPages("settings:Models");Navigate("Models");});
+        var recommendation=Ui.Text(HardwareRecommendations.Explain(c.Hardware),13,true);
+        var turbo=c.Models.Catalog.FirstOrDefault(m=>m.Id=="large-v3-turbo");
+        var turboInstalled=turbo is not null&&c.Models.IsInstalled(turbo);
+        var turboActive=c.Settings.UseCustomSpeechModel&&c.Settings.SpeechModel=="large-v3-turbo";
+        var turboButton=Ui.Button(turboActive?"Zurück zu small.bin":"large-v3-turbo nutzen",()=>
+        {
+            if(!turboInstalled&&!turboActive)throw new InvalidOperationException("large-v3-turbo ist nicht installiert. Bitte unten herunterladen.");
+            c.Settings.SpeechModel=turboActive?"small":"large-v3-turbo";
+            c.Settings.UseCustomSpeechModel=true;c.Settings.AutoQuality=false;c.SaveSettings();Navigate("Models");
+        });
+        if(!turboInstalled&&!turboActive){turboButton.ToolTip="large-v3-turbo.bin ist nicht lokal vorhanden.";turboButton.IsEnabled=false;}
+
+        var liveModelHint=Ui.Text("",12,true);
+        Button? liveModelButton=null;
+        liveModelButton=Ui.AsyncButton("Live-Modell jetzt herunterladen (~55 MB)",async()=>
+        {
+            var liveModel=c.LiveSpeechModel("de");
+            if(liveModel is null){liveModelHint.Text="Das Live-Modell fehlt im Katalog.";return;}
+            using var liveDownload=new CancellationTokenSource(TimeSpan.FromMinutes(15));
+            try
+            {
+                await c.Models.DownloadAsync(liveModel,new Progress<DownloadProgress>(p=>liveModelHint.Text=$"Live-Modell · {p.Stage} · {p.Percent:N0}%"),liveDownload.Token);
+                RefreshLiveModelHint();
+            }
+            catch(OperationCanceledException){liveModelHint.Text="Live-Modell-Download abgebrochen.";}
+            catch(Exception error){liveModelHint.Text="Live-Modell konnte nicht geladen werden: "+error.Message;}
+        });
+        void RefreshLiveModelHint()
+        {
+            var installed=c.LiveSpeechModelInstalled;
+            liveModelHint.Text=installed?"Live-Modell installiert – die Echtzeit-Vorschau läuft lokal.":"Kein Live-Modell installiert – die Echtzeit-Vorschau ist dann nicht verfügbar.";
+            if(liveModelButton is not null) liveModelButton.Visibility=installed?Visibility.Collapsed:Visibility.Visible;
+        }
+        RefreshLiveModelHint();
+
+        var speechList=new StackPanel();
+        var writingList=new StackPanel();
         var advanced=new StackPanel { Visibility=Visibility.Collapsed };
         foreach(var model in c.Models.Catalog)
         {
             var ready=c.Models.IsInstalled(model);
             var runtimeReady=model.Engine!="Qwen3-ASR"||Klang.Transcription.QwenEngine.RuntimeAvailable;
-            var status=Ui.Text(!runtimeReady?"Runtime not packaged":ready?"Ready offline":"Not downloaded",13,true); var progress=new ProgressBar { Maximum=100,Visibility=Visibility.Collapsed };
+            var modelStatus=Ui.Text(!runtimeReady?"Runtime nicht enthalten":ready?"Bereit (offline)":"Nicht heruntergeladen",13,true);
+            var progress=new ProgressBar { Maximum=100,Visibility=Visibility.Collapsed };
             var pauseButton=Ui.Button("Pause",()=>download?.Cancel()); pauseButton.IsEnabled=false;
-            var deleteButton=Ui.DangerButton("Delete",()=> {if(c.Busy)throw new InvalidOperationException("Finish the current operation before deleting a model.");if(Confirm("Delete "+model.Name+" from this computer?")){c.Models.Delete(model);Navigate("Models");}}); deleteButton.IsEnabled=ready;
+            var deleteButton=Ui.DangerButton("Löschen",()=> {if(c.Busy)throw new InvalidOperationException("Finish the current operation before deleting a model.");if(Confirm("Delete "+model.Name+" from this computer?")){c.Models.Delete(model);Navigate("Models");}}); deleteButton.IsEnabled=ready;
             Button? useButton=null;
-            if(model.Engine is "Whisper" or "NeMo-Speech.cpp" or "Qwen3-ASR") { useButton=Ui.Button(c.Settings.EffectiveSpeechModel==model.Id?"Selected":"Use this model",()=> {if(!c.Models.IsInstalled(model))throw new InvalidOperationException("Download this model first.");if(!runtimeReady)throw new InvalidOperationException("The Qwen runtime is not packaged in this build. Reinstall Klang.");c.Settings.SpeechModel=model.Id;c.Settings.UseCustomSpeechModel=true;c.SaveSettings();Navigate("Models");});useButton.IsEnabled=ready&&runtimeReady&&c.Settings.EffectiveSpeechModel!=model.Id; }
+            if(model.Engine is "Whisper" or "NeMo-Speech.cpp" or "Qwen3-ASR") { useButton=Ui.Button(c.EffectiveSpeechModel==model.Id?"Ausgewählt":"Dieses Modell nutzen",()=> {if(!c.Models.IsInstalled(model))throw new InvalidOperationException("Download this model first.");if(!runtimeReady)throw new InvalidOperationException("The Qwen runtime is not packaged in this build. Reinstall Klang.");c.Settings.SpeechModel=model.Id;c.Settings.UseCustomSpeechModel=true;c.SaveSettings();Navigate("Models");});useButton.IsEnabled=ready&&runtimeReady&&c.EffectiveSpeechModel!=model.Id; }
             Button? downloadButton=null;
-            downloadButton=Ui.AsyncButton(ready?"Verify integrity":"Download / resume",async()=>
+            downloadButton=Ui.AsyncButton(ready?"Integrität prüfen":"Download / fortsetzen",async()=>
             {
-                if(ready) { status.Text=await c.Models.VerifyAsync(model,CancellationToken.None)?"SHA-256 verified":"Verification failed. Delete and download this model again."; return; }
+                if(ready) { modelStatus.Text=await c.Models.VerifyAsync(model,CancellationToken.None)?"SHA-256 verifiziert":"Prüfung fehlgeschlagen. Bitte löschen und neu herunterladen."; return; }
                 if(download is not null)throw new InvalidOperationException("Pause the current download first.");
                 download=new();pauseButton.IsEnabled=true;progress.Visibility=Visibility.Visible;
-                try { await c.Models.DownloadAsync(model,new Progress<DownloadProgress>(p=> {progress.Value=p.Percent;status.Text=$"{p.Stage} · {p.Received/1048576:N0} / {p.Total/1048576:N0} MB";}),download.Token); ready=true; status.Text="Ready offline";downloadButton!.Content="Verify integrity";deleteButton.IsEnabled=true;if(useButton is not null&&c.Settings.EffectiveSpeechModel!=model.Id)useButton.IsEnabled=true; }
-                catch(OperationCanceledException){status.Text="Paused — choose Download / resume to continue";}
+                try { await c.Models.DownloadAsync(model,new Progress<DownloadProgress>(p=> {progress.Value=p.Percent;modelStatus.Text=$"{p.Stage} · {p.Received/1048576:N0} / {p.Total/1048576:N0} MB";}),download.Token); ready=true; modelStatus.Text="Bereit (offline)";downloadButton!.Content="Integrität prüfen";deleteButton.IsEnabled=true;if(useButton is not null&&c.EffectiveSpeechModel!=model.Id)useButton.IsEnabled=true; }
+                catch(OperationCanceledException){modelStatus.Text="Pausiert – „Download / fortsetzen“ startet neu.";}
                 finally{pauseButton.IsEnabled=false;progress.Visibility=Visibility.Collapsed;download.Dispose();download=null;}
             },!ready);
             // At compact width the model identity and its actions cannot share one row.
-            // Stack them so long licence names and the action buttons remain readable.
             var actions=Ui.Row(); actions.VerticalAlignment=VerticalAlignment.Center; actions.HorizontalAlignment=HorizontalAlignment.Left; actions.Margin=new Thickness(0,8,0,0);
             if(useButton is not null)actions.Children.Add(useButton);
             actions.Children.Add(downloadButton); actions.Children.Add(pauseButton); actions.Children.Add(deleteButton);
             var description=model.Engine switch
             {
-                "Qwen3-ASR"=>"Wähle Qwen3-ASR 1.7B, wenn Genauigkeit besonders wichtig ist. Transkribiert Diktate und Dateien komplett lokal auf deinem PC.",
-                "NeMo-Speech.cpp"=>"Parakeet TDT V3: ultraschnelle Transkription in 25 europäischen Sprachen, CPU-freundlich.",
+                "Qwen3-ASR"=>"Höchste Genauigkeit, aber deutlich langsamer: läuft in einem Python-Sidecar auf der CPU.",
+                "NeMo-Speech.cpp"=>"Parakeet TDT V3: sehr schnelle CPU-Erkennung in 25 europäischen Sprachen.",
                 "Whisper"=>"Whisper: bewährte Genauigkeit für Deutsch und viele weitere Sprachen, optional mit GPU/Vulkan.",
+                "llama.cpp"=>"Lokales Schreibmodell für Korrektur, Umschreiben und Übersetzung.",
                 _=>null
             };
-            var infoItems=new List<UIElement>{Ui.Text(model.Name,17),Ui.Text($"{model.Engine}  ·  {model.Bytes/1048576:N0} MB  ·  {model.License}\n{model.Hardware}",12,true)};
+            var recommended=model.Engine=="llama.cpp"?model.Id=="qwen3-4b":model.Id==c.EffectiveSpeechModel;
+            var infoItems=new List<UIElement>{Ui.Text(model.Name+(recommended?"  · empfohlen":""),17),Ui.Text($"{model.Engine}  ·  {model.Bytes/1048576:N0} MB  ·  {model.License}\n{model.Hardware}",12,true)};
             if(description is not null)infoItems.Add(Ui.Text(description,12,true));
-            infoItems.Add(status);
+            infoItems.Add(modelStatus);
             var info=Ui.Stack(infoItems.ToArray());
             info.VerticalAlignment=VerticalAlignment.Center;
             var row=new StackPanel();
             row.Children.Add(info); row.Children.Add(actions);
             var card=Ui.Card(row,progress); card.Padding=new Thickness(18,14,18,12);
-            if(model.Id is "small" or "qwen3-4b" or "qwen3-asr-1.7b" or "parakeet-tdt-0.6b-v3" || model.Id==c.Settings.EffectiveSpeechModel || ready)content.Children.Add(card);
+            var isWriting=model.Engine=="llama.cpp";
+            var showByDefault=ready||recommended||model.Id is "small" or "qwen3-asr-1.7b" or "parakeet-tdt-0.6b-v3" or "qwen3-4b";
+            if(showByDefault)(isWriting?writingList:speechList).Children.Add(card);
             else advanced.Children.Add(card);
         }
-        Button? advancedButton=null; advancedButton=Ui.Button("Show all models  +",()=>{advanced.Visibility=advanced.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;advancedButton!.Content=advanced.Visibility==Visibility.Visible?"Hide other models  −":"Show all models  +";});
-        content.Children.Add(advancedButton);content.Children.Add(advanced);
-        return content;
+        Button? advancedButton=null; advancedButton=Ui.Button("Weitere Modelle anzeigen  +",()=>{advanced.Visibility=advanced.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;advancedButton!.Content=advanced.Visibility==Visibility.Visible?"Weitere Modelle ausblenden  −":"Weitere Modelle anzeigen  +";});
+        return Ui.Stack(
+            Ui.SettingsGroup("Qualitätsprofil",
+                Ui.CompactSettingRow("Qualität","Balanced ist für den Alltag empfohlen.",quality),
+                Ui.CompactSettingRow("Automatisches Profil","Klang wählt passend zu diesem PC.",automatic),
+                recommendation,
+                Ui.Row(Ui.AsyncButton("Gewähltes Profil vorbereiten",async()=>{c.SaveSettings();await c.PrepareQualityAsync();},true),status),
+                Ui.Row(turboButton,Ui.Text(turboInstalled?"Turbo-Modell lokal vorhanden.":"Turbo-Modell nicht installiert.",12,true))),
+            Ui.SettingsGroup("Live-Vorschau",liveModelHint,liveModelButton!),
+            Studio.Label("Spracherkennung"),speechList,
+            Studio.Label("Schreib- & Textmodelle"),writingList,
+            advancedButton,advanced,
+            Ui.Row(Ui.Button("Cloud-Modelle (Groq) öffnen",()=>Navigate("Cloud Models")),Ui.Button("Provider & Key",()=>Navigate("Cloud"))));
     }
     private int welcomeStep;
     private UIElement Welcome()

@@ -167,6 +167,22 @@ public class HardwareAndVoiceTests
     }
 
     [Fact]
+    public void AnUnchangedRecordingLeavesNoTrimmedCopy()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "Klang-trim-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var source = Path.Combine(directory, "source.wav");
+            var trimmed = Path.Combine(directory, "trimmed.wav");
+            WriteWave(source, Build((3.0, 0.0)));
+            Assert.False(AudioFiles.TrimSilence(source, trimmed));
+            Assert.False(File.Exists(trimmed), "A recording that needs no trim must not leave a copy behind.");
+        }
+        finally { try { Directory.Delete(directory, true); } catch (IOException) { } }
+    }
+
+    [Fact]
     public void TrimmingARealWaveFileKeepsTheWordsAndRemovesTheEdges()
     {
         var directory = Path.Combine(Path.GetTempPath(), "Klang-trim-" + Guid.NewGuid().ToString("N"));

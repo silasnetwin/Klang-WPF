@@ -24,6 +24,7 @@ internal sealed class DesktopTrayMenu
         menu.Items.Add(new Separator());Item("Klang öffnen",show);
         Item(c.Machine.State==OperationState.Recording?"Finish dictation":"Start dictation",c.ToggleDictation,!c.Paused&&(!c.Busy||c.Machine.State==OperationState.Recording),c.Settings.PlainHotkey.ToString());
         Item("Meeting",()=>c.OpenWorkspace("Meetings"));
+        Item("Transkription: "+c.ProviderSummary,()=>c.OpenWorkspace("Cloud"));
         Item("Paste last transcript",async()=>{try{await c.PasteLastTranscriptAsync();}catch(Exception error){c.Notify(error.Message);}},!c.Busy&&!string.IsNullOrWhiteSpace(c.LastText));
         Item("Edit selected text",c.EditSelection,!c.Busy,c.Settings.EditHotkey.ToString());
         menu.Items.Add(new Separator());

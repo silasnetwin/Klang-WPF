@@ -456,6 +456,28 @@ public sealed class OverlayLayoutTests
         }
     });
 
+    [Fact]
+    public void ProcessingPillNamesItsStageWithoutFakeProgress() => RunWithController(controller =>
+    {
+        var overlay = new RecordingOverlay(controller);
+        controller.AttachOverlay(overlay);
+        try
+        {
+            overlay.SetState(OperationState.Transcribing);
+            Assert.Equal("Audio", overlay.RecordingTimerText);
+            overlay.ShowProcessingStage("ASR");
+            Assert.Equal("ASR", overlay.RecordingTimerText);
+            // A stage arriving after processing ended must not overwrite the recording clock.
+            overlay.SetState(OperationState.Recording);
+            overlay.ShowProcessingStage("Text");
+            Assert.Equal("0:00", overlay.RecordingTimerText);
+        }
+        finally
+        {
+            overlay.Close();
+        }
+    });
+
     private static void Pump(TimeSpan duration)
     {
         var frame = new System.Windows.Threading.DispatcherFrame();

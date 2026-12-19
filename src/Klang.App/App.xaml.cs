@@ -76,7 +76,7 @@ public partial class App : Application
         Mark("data_ready");
         var registry = new ServiceCollection();
         registry.AddSingleton(new SettingsStore()); registry.AddSingleton(p => p.GetRequiredService<SettingsStore>().Load());
-        registry.AddSingleton(new HistoryRepository()); registry.AddSingleton(new ModelManager());
+        registry.AddSingleton(new HistoryRepository()); registry.AddSingleton(new ModelManager()); registry.AddSingleton<ICredentialStore>(new DpapiCredentialStore(Brand.DataRoot));
         registry.AddSingleton<AudioCaptureService>(); registry.AddSingleton<AudioDucker>(); registry.AddSingleton<ClipboardService>(); registry.AddSingleton<IClipboardService>(provider => provider.GetRequiredService<ClipboardService>()); registry.AddSingleton<TextInsertionService>(); registry.AddSingleton<GlobalHotkeyService>(); registry.AddSingleton<DiscordPresence>();
         registry.AddSingleton<WhisperEngine>(); registry.AddSingleton<ParakeetEngine>(); registry.AddSingleton<QwenEngine>(); registry.AddSingleton<ITranscriptionEngine, TranscriptionEngineRouter>(); registry.AddSingleton<IEnhancementEngine, LocalEnhancementEngine>(); registry.AddSingleton<AppController>();
         services = registry.BuildServiceProvider(); controller = services.GetRequiredService<AppController>();
@@ -123,7 +123,9 @@ public partial class App : Application
         controller.PropertyChanged += (_, args) => { if (args.PropertyName == nameof(AppController.Status)) { tray.Text = TrayText.ForStatus(controller.Status); } };
         activationWait = ThreadPool.RegisterWaitForSingleObject(activation, (_, _) => Dispatcher.BeginInvoke(ShowWindow), null, Timeout.Infinite, false);
         if(!smoke)controller.Initialize();
-        if(!smoke&&controller.Settings.GithubUpdateChecks)_=window.CheckReleasesAsync(true);
+        // Every start checks for real (force skips the 24 h display cache); the prompt
+        // respects the notify preference and a postponed version.
+        if(!smoke&&controller.Settings.GithubUpdateChecks)_=window.CheckReleasesAsync(automatic:true,force:true);
         SystemEvents.UserPreferenceChanged += PreferenceChanged;
         if (!smoke && !controller.Settings.Onboarded)
         {
@@ -145,7 +147,7 @@ public partial class App : Application
             foreach(var theme in new[]{"Light","Dark"})
             {
                 Theme.Apply(theme);
-                foreach(var destination in new[]{"DictationHome","Meetings","Files","History","Insights","General","Dictation","Writing","Models","Languages","Audio","Shortcuts","Custom Words","Snippets","Applications","Privacy","Advanced","Debug","Updates","About","Help"})
+                foreach(var destination in new[]{"DictationHome","Meetings","Files","History","Insights","General","Appearance","Dictation","Writing","Custom Words","Snippets","Cloud","Models","Cloud Models","Audio","Shortcuts","Insertion","Applications","Privacy","Advanced","Debug","Updates","About","Help"})
                 {
                     window.Navigate(destination);await Task.Delay(200);window.UpdateLayout();
                     WindowCapture.Save(window,Path.Combine(shots,theme+"-"+destination+".png"));
@@ -162,11 +164,13 @@ public partial class App : Application
                     controller.History.AddDeliveredDictation(new(0,new DateTimeOffset(DateTime.Today.AddDays(-day).AddHours(12)),text,"",4,"de","Notepad.exe","controlled-test"){DeliveryId=Guid.NewGuid().ToString(),ElapsedSeconds=4.4,ProcessingSeconds=.4},DeliveryOutcome.Confirmed,true);
             }
 
+            // Opt-in smoke of the real GitHub check (no prompt while onboarding is false).
+            if(e.Args.Contains("--smoke-update-check")) await window.CheckReleasesAsync(automatic:true,force:true);
             var content=(FrameworkElement)window.Content;content.Measure(new System.Windows.Size(430,660));content.Arrange(new Rect(0,0,430,660));content.UpdateLayout();
             // Every page is built and laid out, so a broken page is found by the smoke test
             // instead of when a user opens it for the first time.
             var rendered=new List<string>();var failed=new List<string>();
-            foreach(var page in new[]{"DictationHome","Meetings","Files","History","Insights","General","Dictation","Writing","Models","Languages","Audio","Shortcuts","Custom Words","Snippets","Applications","Privacy","Advanced","Debug","Updates","About","Help"})
+            foreach(var page in new[]{"DictationHome","Meetings","Files","History","Insights","General","Appearance","Dictation","Writing","Custom Words","Snippets","Cloud","Models","Cloud Models","Audio","Shortcuts","Insertion","Applications","Privacy","Advanced","Debug","Updates","About","Help"})
             {
                 try{window.Navigate(page);content.UpdateLayout();rendered.Add(page);}
                 catch(Exception error){failed.Add(page+":"+error.GetType().Name);}
@@ -217,7 +221,7 @@ public partial class App : Application
             {
                 controller.Settings.Theme=theme;
                 Theme.Apply(theme);
-                foreach(var destination in new[]{"DictationHome","Meetings","Files","History","Insights","General","Dictation","Writing","Models","Languages","Audio","Shortcuts","Custom Words","Snippets","Applications","Privacy","Advanced","Debug","Updates","About","Help"})
+                foreach(var destination in new[]{"DictationHome","Meetings","Files","History","Insights","General","Appearance","Dictation","Writing","Custom Words","Snippets","Cloud","Models","Cloud Models","Audio","Shortcuts","Insertion","Applications","Privacy","Advanced","Debug","Updates","About","Help"})
                 {
                     window.Navigate(destination);
                     await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
@@ -266,7 +270,7 @@ public partial class App : Application
                 throw new InvalidOperationException("Settings search did not return the matching history setting.");
             matchingSettings.SelectedIndex=0;content.UpdateLayout();
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
-            if(!Controls<CheckBox>(window).Any(x=>x.Content?.ToString()=="Store transcription history on this computer"))
+            if(!Controls<CheckBox>(window).Any(x=>AutomationProperties.GetName(x)=="Transkriptionsverlauf speichern"))
                 throw new InvalidOperationException("Selecting a settings search result did not open the matching setting.");
             var searchTheme=controller.Settings.Theme;
             foreach(var theme in new[]{"Light","Dark"})
@@ -276,16 +280,22 @@ public partial class App : Application
                 WindowCapture.Save(window,Path.Combine(Brand.DataRoot,$"settings-search-privacy-{theme}.png"));
             }
             Theme.Apply(searchTheme);content.UpdateLayout();
-            var personalization=Controls<Button>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Personalisierung settings category")
-                ??throw new InvalidOperationException("The Personalisierung settings category was not rendered.");
-            personalization.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
-            var generalEntry=Controls<Button>(window).FirstOrDefault(x=>x.Tag?.ToString()=="Allgemein")
-                ??throw new InvalidOperationException("The Allgemein settings destination was not rendered.");
-            generalEntry.RaiseEvent(new RoutedEventArgs(System.Windows.Controls.Primitives.ButtonBase.ClickEvent));
+            // The two-level navigation is real: section -> page -> section round-trip.
+            var sectionChoice=Controls<ComboBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Settings section")
+                ??throw new InvalidOperationException("The settings section picker was not rendered.");
+            sectionChoice.SelectedItem="Transkription";
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
-            var persistedPersonalization=Controls<Button>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Personalisierung settings category");
-            if(persistedPersonalization is null||AutomationProperties.GetHelpText(persistedPersonalization)!="Kategorie ausklappen")
-                throw new InvalidOperationException("A collapsed settings category did not retain its state while navigating.");
+            if(window.CurrentPage!="Dictation")throw new InvalidOperationException($"The Transkription section did not open its first page (current={window.CurrentPage}).");
+            var pageChoice=Controls<ComboBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Settings page")
+                ??throw new InvalidOperationException("The settings page picker was not rendered.");
+            pageChoice.SelectedItem="Vokabular";
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            if(window.CurrentPage!="Custom Words")throw new InvalidOperationException($"The Vokabular page did not open (current={window.CurrentPage}).");
+            sectionChoice=Controls<ComboBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Settings section")
+                ??throw new InvalidOperationException("The settings section picker was not rendered after navigation.");
+            sectionChoice.SelectedItem="Allgemein";
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
+            if(window.CurrentPage!="General")throw new InvalidOperationException("The Allgemein section did not return to its page.");
             if(e.Args.Contains("--smoke-home-data"))
             {
                 window.Navigate("Insights");content.UpdateLayout();
@@ -407,6 +417,9 @@ public partial class App : Application
     {
         controller?.RememberForegroundWindow();
         if (window is null) return;
+        // Opening the workspace is the "dictation mode" moment: if the idle policy
+        // released the model, load it now instead of after the next stop.
+        if(!smoke)controller?.WarmSpeechInBackground();
         window.Show();
         if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
         if (controller?.Settings.Onboarded == false) window.Navigate("Welcome");
@@ -430,10 +443,13 @@ public partial class App : Application
         window.Activate();
         window.OpenSettings();
     }
-    public async void Quit()
+    public async void Quit() => await QuitCoreAsync(confirmBusy:true);
+    /// <summary>Shuts down after the updater started the installer; it restarts Klang.</summary>
+    internal void QuitForUpdate() => _ = QuitCoreAsync(confirmBusy:false);
+    private async Task QuitCoreAsync(bool confirmBusy)
     {
         if (quitting) return;
-        if (controller?.Busy == true && MessageBox.Show("An operation is still running. Cancel it and quit?", "Klang beenden", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
+        if (confirmBusy && controller?.Busy == true && MessageBox.Show("An operation is still running. Cancel it and quit?", "Klang beenden", MessageBoxButton.YesNo) != MessageBoxResult.Yes) return;
         quitting = true;
         try
         {

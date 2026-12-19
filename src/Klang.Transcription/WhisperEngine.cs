@@ -125,14 +125,22 @@ public sealed class WhisperEngine : ITranscriptionEngine
     {
         using var reader = new AudioFileReader(path);
         if (reader.WaveFormat.SampleRate != 16_000 || reader.WaveFormat.Channels != 1) throw new InvalidDataException("Klang speech input must be a 16 kHz mono WAV file.");
-        var expected = (int)Math.Min(reader.Length / Math.Max(1, reader.WaveFormat.BlockAlign), int.MaxValue - 1);
-        var samples = new List<float>(Math.Max(1, expected)); var buffer = new float[16_384]; int read;
-        while ((read = reader.Read(buffer, 0, buffer.Length)) > 0)
+        var expected = (int)Math.Min(reader.Length / Math.Max(1, reader.WaveFormat.BlockAlign), int.MaxValue / 2);
+        // Read into one array instead of a growing list: no per-sample Add and no final
+        // copy. The estimate is only a hint (a source format may describe it differently),
+        // so a full buffer grows instead of silently truncating the recording.
+        var samples = new float[Math.Max(16_384, expected)];
+        var offset = 0;
+        while (true)
         {
             token.ThrowIfCancellationRequested();
-            for (var index = 0; index < read; index++) samples.Add(buffer[index]);
+            if (offset == samples.Length) Array.Resize(ref samples, checked(samples.Length * 2));
+            var read = reader.Read(samples, offset, Math.Min(16_384, samples.Length - offset));
+            if (read == 0) break;
+            offset += read;
         }
-        return samples.ToArray();
+        if (offset != samples.Length) Array.Resize(ref samples, offset);
+        return samples;
     }
     public void Dispose() { Unload(); gate.Dispose(); }
     internal static int RecognitionThreadCount(int logicalProcessorCount, int configuredThreadCount = 0)

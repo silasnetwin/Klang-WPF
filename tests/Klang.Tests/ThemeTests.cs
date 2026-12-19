@@ -217,37 +217,46 @@ public class ThemeTests
                     }
                     window.Navigate("General");
                     windowContent.UpdateLayout();
-                    var settingsPicker=Descendants(window).OfType<ComboBox>().FirstOrDefault(combo=>AutomationProperties.GetName(combo)=="Settings category");
-                    Assert.True(settingsPicker is {Visibility:Visibility.Visible,ActualWidth:>200});
+                    var sectionPicker=Descendants(window).OfType<ComboBox>().FirstOrDefault(combo=>AutomationProperties.GetName(combo)=="Settings section");
+                    Assert.True(sectionPicker is {Visibility:Visibility.Visible,ActualWidth:>200});
                     var compactSettingsContent=Descendants(window).OfType<ScrollViewer>().Single(scroll=>AutomationProperties.GetName(scroll)=="Settings content");
                     Assert.True(compactSettingsContent.ActualWidth>400,$"{theme}: compact settings content width={compactSettingsContent.ActualWidth}");
                     var settingsGroups=Descendants(window).OfType<TextBlock>().Select(text=>text.Text).ToHashSet(StringComparer.Ordinal);
-                    Assert.Contains("Allgemein & App",settingsGroups);
-                    Assert.Contains("Personalisierung",settingsGroups);
+                    Assert.Contains("START & HINTERGRUND",settingsGroups);
+                    Assert.Contains("INTEGRATIONEN",settingsGroups);
                     windowContent.Measure(new System.Windows.Size(1080,780));windowContent.Arrange(new Rect(0,0,1080,780));windowContent.UpdateLayout();
-                    var wideSettingsPicker=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings category");
-                    var settingsNavigation=Descendants(window).OfType<ScrollViewer>().Single(scroll=>AutomationProperties.GetName(scroll)=="Settings categories");
-                    Assert.Equal(Visibility.Collapsed,wideSettingsPicker.Visibility);
+                    var wideSectionPicker=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings section");
+                    var settingsNavigation=Descendants(window).OfType<ScrollViewer>().Single(scroll=>AutomationProperties.GetName(scroll)=="Settings sections");
+                    Assert.Equal(Visibility.Collapsed,wideSectionPicker.Visibility);
                     Assert.Equal(Visibility.Visible,settingsNavigation.Visibility);
+                    // The seven top-level destinations, each a real pill button.
+                    var sections=new[]{"Allgemein","Transkription","Provider und API-Keys","Modellauswahl","Audio und Eingabe","Darstellung","Erweitert"};
+                    var wideSectionNames=Descendants(window).OfType<Button>().Select(button=>AutomationProperties.GetName(button)).ToHashSet(StringComparer.Ordinal);
+                    Assert.All(sections,section=>Assert.Contains(section,wideSectionNames));
+                    // Every page still renders and is reachable by its stable route.
                     var settingsPages=new[]
                     {
-                        ("Allgemein","General"),("Diktat & Formatierung","Dictation"),("Textwerkzeuge","Writing"),("Modelle","Models"),
-                        ("Sprachen","Languages"),("Audio & Feedback","Audio"),("Tastenkürzel","Shortcuts"),("Wörterbuch","Custom Words"),
-                        ("Textbausteine","Snippets"),("Anwendungen","Applications"),("Datenschutz","Privacy"),("Leistung","Advanced"),
-                        ("Diagnose","Debug"),("Updates","Updates"),("Über","About"),("Hilfe","Help")
+                        "General","Dictation","Writing","Custom Words","Snippets","Cloud","Models","Cloud Models",
+                        "Audio","Shortcuts","Insertion","Applications","Appearance","Advanced","Privacy","Updates","Debug","About","Help"
                     };
-                    var wideCategoryNames=Descendants(window).OfType<Button>().Select(button=>AutomationProperties.GetName(button)).ToHashSet(StringComparer.Ordinal);
-                    Assert.All(settingsPages,category=>Assert.Contains(category.Item1,wideCategoryNames));
                     windowContent.Measure(new System.Windows.Size(760,660));windowContent.Arrange(new Rect(0,0,760,660));windowContent.UpdateLayout();
-                    foreach(var (label,key) in settingsPages)
+                    foreach(var key in settingsPages)
                     {
-                        window.Navigate("General");windowContent.UpdateLayout();
-                        var categoryPicker=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings category");
-                        Assert.Contains(label,categoryPicker.Items.Cast<string>());
-                        categoryPicker.SelectedItem=label;windowContent.UpdateLayout();
+                        window.Navigate(key);windowContent.UpdateLayout();
                         Assert.Equal(key,window.CurrentPage);
                     }
-                    // The header save button only appears for unsaved changes. A real routed
+                    // The compact two-level picker navigates for real.
+                    window.Navigate("General");windowContent.UpdateLayout();
+                    var sectionChoice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings section");
+                    sectionChoice.SelectedItem="Darstellung";windowContent.UpdateLayout();
+                    Assert.Equal("Appearance",window.CurrentPage);
+                    var pageChoice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings page");
+                    Assert.Equal(Visibility.Collapsed,pageChoice.Visibility);
+                    sectionChoice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings section");
+                    sectionChoice.SelectedItem="Transkription";windowContent.UpdateLayout();
+                    var transcriptionPages=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings page");
+                    transcriptionPages.SelectedItem="Vokabular";windowContent.UpdateLayout();
+                    Assert.Equal("Custom Words",window.CurrentPage);                    // The header save button only appears for unsaved changes. A real routed
                     // input event marks the document dirty, exactly like a user interaction.
                     window.Navigate("General");windowContent.UpdateLayout();
                     var dirtySource=Descendants(window).OfType<CheckBox>().First();
@@ -255,9 +264,10 @@ public class ThemeTests
                     windowContent.UpdateLayout();
                     foreach(var (pageName,shouldSave) in new[]
                     {
-                        ("General",true),("Dictation",true),("Writing",true),("Languages",true),("Audio",true),
-                        ("Shortcuts",true),("Privacy",true),("Advanced",true),("Debug",true),("Models",false),
-                        ("Custom Words",false),("Snippets",false),("Applications",false),("Updates",false),("About",false),("Help",false)
+                        ("General",true),("Appearance",true),("Dictation",true),("Writing",true),("Audio",true),
+                        ("Shortcuts",true),("Insertion",true),("Privacy",true),("Advanced",true),("Debug",true),
+                        ("Models",false),("Cloud",false),("Cloud Models",false),("Custom Words",false),("Snippets",false),
+                        ("Applications",false),("Updates",false),("About",false),("Help",false)
                     })
                     {
                         window.Navigate(pageName);windowContent.UpdateLayout();
@@ -266,12 +276,7 @@ public class ThemeTests
                         Assert.True((saveButton!.Visibility==Visibility.Visible)==shouldSave,$"{pageName}: expected save={(shouldSave?"visible":"collapsed")}, actual {saveButton.Visibility}");
                     }
                     window.Navigate("History");windowContent.UpdateLayout();
-                    var pageRecord=Descendants(window).OfType<Button>().Single(button=>AutomationProperties.GetHelpText(button)=="Start, stop or cancel dictation from this page.");
-                    // Recording is driven by the taskbar pill, the global hotkey or the dictation page;
-                    // the header button stays collapsed to avoid duplicate controls.
-                    Assert.Equal(Visibility.Collapsed,pageRecord.Visibility);
                     window.Navigate("DictationHome");windowContent.UpdateLayout();
-                    Assert.Equal(Visibility.Collapsed,pageRecord.Visibility);
                     var pageHeader=Descendants(window).OfType<Grid>().Single(grid=>AutomationProperties.GetName(grid)=="Page header");
                     Assert.Equal(Visibility.Collapsed,pageHeader.Visibility);
                     window.Navigate("Audio");windowContent.UpdateLayout();

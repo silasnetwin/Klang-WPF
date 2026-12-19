@@ -85,6 +85,15 @@ public sealed class MemoryManagementTests
         Assert.Equal(expected, AppController.ShouldUnloadModels(now, lastUse, delay, active, released));
     }
 
+    [Theory]
+    [InlineData(true, ModelUnloadPolicy.AfterTwoMinutes, false)]
+    [InlineData(true, ModelUnloadPolicy.Never, false)]
+    [InlineData(true, ModelUnloadPolicy.Immediate, true)]
+    [InlineData(false, ModelUnloadPolicy.AfterTwoMinutes, true)]
+    [InlineData(false, ModelUnloadPolicy.Never, true)]
+    public void KeepingTheSpeechModelLoadedSurvivesTheIdlePolicy(bool keepLoaded, ModelUnloadPolicy policy, bool expected)
+        => Assert.Equal(expected, AppController.ShouldReleaseSpeech(keepLoaded, policy));
+
     [Fact]
     public void AfterAnUnloadANewUseStartsAFreshIdleWindow()
     {

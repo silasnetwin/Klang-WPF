@@ -4,7 +4,7 @@ namespace Klang.Core;
 
 public static class Brand
 {
-    public const string Name = "Klang", Publisher = "SilasNet", Version = "0.1.3";
+    public const string Name = "Klang", Publisher = "SilasNet", Version = "0.1.4";
     public const string Website = "https://klang.silasnet.win";
     public const string SourceCode = "https://github.com/silasnetwin/Klang-WPF";
     public static string DataRoot => Environment.GetEnvironmentVariable("KLANG_DATA_ROOT") is string root&&!string.IsNullOrWhiteSpace(root)?Path.GetFullPath(root):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Publisher, Name);
@@ -126,10 +126,14 @@ public sealed record Hotkey(uint Modifiers, uint Key)
 }
 public sealed class AppSettings
 {
-    public int SchemaVersion { get; set; } = 5;
+    public int SchemaVersion { get; set; } = 7;
     public bool Onboarded { get; set; }
     public string Language { get; set; } = "de";
     public string SpeechModel { get; set; } = "small";
+    /// <summary>Local by default; Groq is only used after an explicit choice and a stored key.</summary>
+    public TranscriptionProviderKind SpeechProvider { get; set; } = TranscriptionProviderKind.Local;
+    /// <summary>Groq model id. The recommended fast/cheap model is the default.</summary>
+    public string GroqModel { get; set; } = "whisper-large-v3-turbo";
     public SpeechQuality Quality {get;set;} = SpeechQuality.Balanced;
     /// <summary>When set, the speech profile follows the detected hardware instead of a manual choice.</summary>
     public bool AutoQuality { get; set; } = true;
@@ -140,7 +144,6 @@ public sealed class AppSettings
     public bool SpokenPunctuation {get;set;}
     public bool CorrectObviousMistakes {get;set;} = true;
     public bool SpokenInstructions {get;set;} = true;
-    public bool ShowQuickActions {get;set;} = true;
     /// <summary>Opt-in brief confirmation inside the compact recording pill. Errors stay visible.</summary>
     public bool ShowSuccessConfirmation {get;set;}
     private bool showLiveTextInPill = true;
@@ -188,7 +191,6 @@ public sealed class AppSettings
     public Hotkey PlainHotkey { get; set; } = new(6, 32);
     public Hotkey PushToTalkHotkey { get; set; } = new(3, 32);
     public Hotkey EditHotkey { get; set; } = new(6, 69);
-    public bool PushToTalk { get; set; }
     public ClipboardMode Clipboard { get; set; } = ClipboardMode.Preserve;
     public bool StoreHistory { get; set; }
     public bool DuckAudio { get; set; }
@@ -212,12 +214,17 @@ public sealed class AppSettings
     // always available. People can turn this off in General settings.
     public bool LaunchAtLogin { get; set; } = true;
     public bool AutomaticUpdates { get; set; } = true;
-    public bool GithubUpdateChecks {get;set;}
+    /// <summary>Check GitHub Releases whenever the app starts (on by default since the updater).</summary>
+    public bool GithubUpdateChecks {get;set;}=true;
+    /// <summary>Show the install prompt when a newer release is found.</summary>
+    public bool NotifyUpdates {get;set;}=true;
+    /// <summary>The version the user postponed; it is not prompted again.</summary>
+    public string SkippedUpdateVersion {get;set;}="";
     /// <summary>Appends one space after dictated text so the next sentence starts cleanly. Off by default (Handy's default).</summary>
     public bool AppendTrailingSpace { get; set; }
     /// <summary>Shares only the dictation state and model name with Discord. On by default.</summary>
     public bool DiscordRichPresence { get; set; } = true;
-    public string ReleaseChannel {get;set;}="development";
+    public string ReleaseChannel {get;set;}="stable";
     /// <summary>Optional output folder for batch transcripts; empty writes beside each source.</summary>
     public string FileOutputFolder { get; set; } = "";
     public bool DebugLogging { get; set; }
@@ -301,6 +308,8 @@ public sealed class AppSettings
         }
         VoiceSnippets.RemoveAll(snippet => snippet is null || string.IsNullOrWhiteSpace(snippet.TriggerPhrase));
         if(!Enum.IsDefined(Clipboard)||!Enum.IsDefined(ProcessingDevice)||Theme is not ("System" or "Light" or "Dark"))throw new InvalidDataException("Invalid app preferences.");
+        if(!Enum.IsDefined(SpeechProvider))SpeechProvider=TranscriptionProviderKind.Local;
+        if(string.IsNullOrWhiteSpace(GroqModel)||GroqModel.Length>80)GroqModel="whisper-large-v3-turbo";
         if(!Enum.IsDefined(ModelUnload))ModelUnload=ModelUnloadPolicy.AfterTwoMinutes;
         // Keep hand-edited files safe instead of rejecting them for a value the UI can clamp.
         CpuThreads = Math.Clamp(CpuThreads, 0, Math.Max(1, Environment.ProcessorCount));
@@ -312,6 +321,8 @@ public sealed class AppSettings
         TypingWordsPerMinute=Math.Clamp(TypingWordsPerMinute,10,300);
         ApplicationCategories=(ApplicationCategories??[]).Where(x=>x.Key.Length is >0 and <=128&&InsightsMetrics.Categories.Contains(x.Value)).Take(512).GroupBy(x=>x.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.Last().Value,StringComparer.OrdinalIgnoreCase);
         if(string.IsNullOrWhiteSpace(LocalGrammarModel)||LocalGrammarModel.Length>120)LocalGrammarModel="qwen3.5:4b";
+        SkippedUpdateVersion=(SkippedUpdateVersion??"").Trim();
+        if(SkippedUpdateVersion.Length>64)SkippedUpdateVersion="";
         if(Sounds is not ("Off" or "Minimal" or "Standard"))Sounds="Off";
         if(!double.IsFinite(OverlayLeft)||!double.IsFinite(OverlayTop))throw new InvalidDataException("Invalid overlay position.");
         if(!Enum.IsDefined(OverlaySnapPosition))OverlaySnapPosition=OverlaySnapPosition.BottomCenter;
@@ -319,6 +330,42 @@ public sealed class AppSettings
         if(HistoryRetentionDays is <0 or >3650)throw new InvalidDataException("Choose a history retention period between 0 and 3650 days.");
         if (new[] { PlainHotkey, PushToTalkHotkey, EditHotkey }.Distinct().Count() != 3) throw new InvalidDataException("Each action needs a different shortcut.");
         if (new[] { PlainHotkey, PushToTalkHotkey, EditHotkey }.Any(h => (h.Modifiers == 0 && h.Key != 20) || h.Key < 8 || h.Key > 254)) throw new InvalidDataException("Shortcuts need a modifier and a valid key.");
+    }
+
+    /// <summary>
+    /// Restores every preference to its default while keeping personal content (dictionary,
+    /// names, snippets, voice snippets, app profiles, categories and seasonal tuning).
+    /// Credentials live outside this object and are not touched.
+    /// </summary>
+    public void ResetPreferences()
+    {
+        var onboarded = Onboarded;
+        var schema = SchemaVersion;
+        var words = CustomWords; var names = ImportedNames; var corrections = VocabularyCorrections; var imports = VocabularyImports;
+        var snippets = Snippets; var voice = VoiceSnippets; var profiles = Profiles; var categories = ApplicationCategories; var tuning = SeasonalTuning;
+        var defaults = new AppSettings();
+        Language = defaults.Language; SpeechModel = defaults.SpeechModel; SpeechProvider = defaults.SpeechProvider; GroqModel = defaults.GroqModel;
+        Quality = defaults.Quality; AutoQuality = defaults.AutoQuality; UseCustomSpeechModel = defaults.UseCustomSpeechModel;
+        OutputCasing = defaults.OutputCasing; AutomaticPunctuation = defaults.AutomaticPunctuation; SpokenPunctuation = defaults.SpokenPunctuation;
+        CorrectObviousMistakes = defaults.CorrectObviousMistakes; SpokenInstructions = defaults.SpokenInstructions; ShowSuccessConfirmation = defaults.ShowSuccessConfirmation;
+        ShowLiveTextInPill = defaults.ShowLiveTextInPill; SelectionActions = defaults.SelectionActions; RemoveFillers = defaults.RemoveFillers;
+        BirthdayMonth = defaults.BirthdayMonth; BirthdayDay = defaults.BirthdayDay; SeasonalPreview = defaults.SeasonalPreview;
+        QuietMode = defaults.QuietMode; TypingWordsPerMinute = defaults.TypingWordsPerMinute; AppAwareFormatting = defaults.AppAwareFormatting; HistoryRetentionDays = defaults.HistoryRetentionDays;
+        Theme = defaults.Theme; ProcessingDevice = defaults.ProcessingDevice; CpuThreads = defaults.CpuThreads; ParakeetThreads = defaults.ParakeetThreads;
+        QuietParakeetThreads = defaults.QuietParakeetThreads; SpokenActionTimeoutSeconds = defaults.SpokenActionTimeoutSeconds; MinHoldMs = defaults.MinHoldMs;
+        MicrophoneId = defaults.MicrophoneId; PlainHotkey = defaults.PlainHotkey; PushToTalkHotkey = defaults.PushToTalkHotkey; EditHotkey = defaults.EditHotkey;
+        Clipboard = defaults.Clipboard; StoreHistory = defaults.StoreHistory; DuckAudio = defaults.DuckAudio; Sounds = defaults.Sounds; ExpandTypedSnippets = defaults.ExpandTypedSnippets;
+        KeepSpeechLoaded = defaults.KeepSpeechLoaded; KeepEnhancementLoaded = defaults.KeepEnhancementLoaded; ModelUnload = defaults.ModelUnload;
+        LaunchAtLogin = defaults.LaunchAtLogin; GithubUpdateChecks = defaults.GithubUpdateChecks; NotifyUpdates = defaults.NotifyUpdates; SkippedUpdateVersion = defaults.SkippedUpdateVersion; AppendTrailingSpace = defaults.AppendTrailingSpace; DiscordRichPresence = defaults.DiscordRichPresence;
+        ReleaseChannel = defaults.ReleaseChannel; FileOutputFolder = defaults.FileOutputFolder; DebugLogging = defaults.DebugLogging; DevMode = defaults.DevMode;
+        OverlayLeft = defaults.OverlayLeft; OverlayTop = defaults.OverlayTop; OverlayPixelLeft = defaults.OverlayPixelLeft; OverlayPixelTop = defaults.OverlayPixelTop;
+        OverlayPositionCustom = defaults.OverlayPositionCustom; OverlaySnapPosition = defaults.OverlaySnapPosition;
+        LocalGrammarModel = defaults.LocalGrammarModel; LocalGrammarTimeoutSeconds = defaults.LocalGrammarTimeoutSeconds;
+        TechVocabulary = defaults.TechVocabulary; BusinessVocabulary = defaults.BusinessVocabulary;
+        CustomWords = words; ImportedNames = names; VocabularyCorrections = corrections; VocabularyImports = imports;
+        Snippets = snippets; VoiceSnippets = voice; Profiles = profiles; ApplicationCategories = categories; SeasonalTuning = tuning;
+        Onboarded = onboarded; SchemaVersion = schema;
+        Validate();
     }
 }
 public sealed record ApplicationProfile(string Executable, InsertionStrategy Strategy, bool PressEnter, string Instruction);

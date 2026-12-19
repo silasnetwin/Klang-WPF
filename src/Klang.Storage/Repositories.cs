@@ -56,6 +56,16 @@ public sealed class SettingsStore
             if(!document.RootElement.TryGetProperty("PushToTalkHotkey",out _))
                 value.PushToTalkHotkey=new[]{new Hotkey(3,32),new Hotkey(7,32),new Hotkey(3,65),new Hotkey(7,65)}.First(key=>key!=value.PlainHotkey&&key!=value.EditHotkey);
             if(!document.RootElement.TryGetProperty("SchemaVersion",out version)||version.GetInt32()<6)value.SchemaVersion=6;
+            // Version 7 introduces the updater. The old defaults (checks off, development
+            // channel) could never find a stable release, so they become opt-out defaults.
+            if(!document.RootElement.TryGetProperty("SchemaVersion",out version)||version.GetInt32()<7)
+            {
+                value.GithubUpdateChecks=true;
+                value.NotifyUpdates=true;
+                value.SkippedUpdateVersion="";
+                if(string.Equals(value.ReleaseChannel,"development",StringComparison.OrdinalIgnoreCase))value.ReleaseChannel="stable";
+                value.SchemaVersion=7;
+            }
             value.Validate();return value;
         }
         catch (Exception e) when (e is JsonException or InvalidDataException or InvalidOperationException or FormatException)
@@ -76,6 +86,14 @@ public sealed class SettingsStore
     {
         settings.Validate();
         SaveSerialized(Serialize(settings));
+    }
+    /// <summary>Copies the current settings file aside before a destructive reset.</summary>
+    public string Backup()
+    {
+        if (!File.Exists(path)) return "";
+        var target = path + ".backup-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", System.Globalization.CultureInfo.InvariantCulture);
+        File.Copy(path, target, false);
+        return target;
     }
 }
 public sealed class HistoryRepository

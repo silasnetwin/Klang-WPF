@@ -180,16 +180,4 @@ public sealed partial class AppController
         }
     }
 
-    public async Task RestoreOriginalAsync()
-    {
-        if (LastOriginal.Length == 0) return;
-        var receipt = insertion.LastReceipt;
-        await RunExclusiveAsync(async token =>
-        {
-            var text = OutputPipeline.Format(LastOriginal, Settings.OutputCasing);
-            if (receipt is not null) await insertion.ReplaceReceiptAsync(receipt, text, ClipboardMode.Preserve, token);
-            LastText = text;
-        });
-        Changed(nameof(CanUndo));
-    }
 }

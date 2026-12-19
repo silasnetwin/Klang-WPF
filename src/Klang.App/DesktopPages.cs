@@ -6,6 +6,9 @@ namespace Klang.App;
 public sealed partial class MainWindow
 {
     private readonly Dictionary<string,Button> railButtons=new();
+    private readonly Dictionary<string,Border> railIndicators=new();
+    private readonly Dictionary<string,(ComboBox Section,ComboBox Page)> settingsPickers=new();
+    private bool syncingSettingsPickers;
     private string settingsSearchText="";
     private string? settingsSearchTargetKey;
     private static ControlTemplate RailTemplate()
@@ -26,12 +29,17 @@ public sealed partial class MainWindow
             var button=Ui.Button("",()=>Navigate(key));
             var labelBlock=new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0),FontSize=13};
             button.Tag=labelBlock;
+            // The accent bar makes the current destination visible even without colour.
+            var indicator=new Border{Width=3,Height=16,CornerRadius=new CornerRadius(2),Margin=new Thickness(0,0,8,0),VerticalAlignment=VerticalAlignment.Center,Visibility=Visibility.Collapsed};
+            indicator.SetResourceReference(Border.BackgroundProperty,"Accent");
+            railIndicators[key]=indicator;
             button.Content=new StackPanel
             {
                 Orientation=Orientation.Horizontal,
                 VerticalAlignment=VerticalAlignment.Center,
                 Children=
                 {
+                    indicator,
                     Ui.Icon(path,16),
                     labelBlock
                 }
@@ -40,7 +48,7 @@ public sealed partial class MainWindow
             button.HorizontalContentAlignment=HorizontalAlignment.Left;
             button.Style=(Style)FindResource("SidebarNavigationButton");
             button.MinHeight=40;button.Height=40;button.Padding=new Thickness(16,4,12,4);button.Margin=new Thickness(0,2,0,2);button.BorderThickness=new Thickness(0);
-            button.SetResourceReference(Control.BackgroundProperty,"Sidebar");
+            button.SetResourceReference(Control.BackgroundProperty,"Transparent");
             button.SetResourceReference(Control.ForegroundProperty,"TextSecondary");
             railButtons[key]=button;
             button.ToolTip=label;
@@ -77,45 +85,120 @@ public sealed partial class MainWindow
         rail.SetResourceReference(Border.BackgroundProperty,"Sidebar");rail.SetResourceReference(Border.BorderBrushProperty,"Line");return rail;
     }
 
-    private sealed record SettingsSearchResult(string Label,string Group,string Key,string Match)
+    private sealed record SettingsPageDef(string Key,string Label,string Description,bool HeaderSave,string SearchTerms);
+    private sealed record SettingsSectionDef(string Key,string Label,string Description,SettingsPageDef[] Pages);
+
+    // Seven destinations, each with only the pages that belong to it. Old page keys stay
+    // valid routes, so tray links, deep links and tests keep working.
+    private static readonly SettingsSectionDef[] SettingsSections =
+    [
+        new("Allgemein","Allgemein","Start, Integrationen und App-Verhalten.",
+        [
+            new("General","App & Start","Start mit Windows, Discord und Onboarding.",true,"startup;launch;discord;presence;intro;onboarding;autostart;allgemein;start"),
+            new("About","Über Klang","Version, Lizenz und Quellcode.",false,"version;license;publisher;klang;lizenz;herausgeber;about;über"),
+            new("Help","Hilfe","Erste Schritte und Fehlerbehebung.",false,"help;getting started;troubleshooting;keyboard;hilfe;erste schritte;fehlerbehebung;tastatur")
+        ]),
+        new("Transkription","Transkription","Erkennung, Textverarbeitung und Vokabular.",
+        [
+            new("Dictation","Erkennung & Text","Sprache, Interpunktion, Befehle und Ausgabe.",true,"dictation;language;punctuation;formatting;transcription;recognition;voice;diktat;sprache;zeichensetzung;formatierung;transkription;erkennung;stimme"),
+            new("Writing","Textwerkzeuge","Lokale Korrektur und Umschreiben.",true,"writing;cleanup;filler words;capitalization;spoken commands;editing;textwerkzeuge;bereinigung;füllwörter;großschreibung;sprachbefehle;bearbeitung"),
+            new("Custom Words","Vokabular","Eigene Wörter, Namen und Ersatzregeln.",false,"custom words;vocabulary;pronunciation;corrections;wörterbuch;vokabular;aussprache;korrekturen"),
+            new("Snippets","Textbausteine","Gesprochene und getippte Kürzel.",false,"text snippets;trigger;expansion;insert text;textbausteine;auslöser;erweiterung;text einfügen")
+        ]),
+        new("Provider","Provider und API-Keys","Lokale Engine oder Groq in der Cloud.",
+        [
+            new("Cloud","Provider & Key","Anbieter wählen und den Groq-Key sicher speichern.",false,"cloud;groq;api key;provider;whisper large;online;transcription;schlüssel;anbieter;api;key")
+        ]),
+        new("Modelle","Modellauswahl","Lokale und Cloud-Modelle mit Empfehlungen.",
+        [
+            new("Models","Lokale Modelle","Qualitätsprofil, Download und Aktivierung.",false,"speech model;writing assistant;local model;download;engine;modell;sprachmodell;schreibassistent;lokal;quality"),
+            new("Cloud Models","Cloud-Modelle","Groq-Modell, Geschwindigkeit und Verbrauch.",false,"cloud model;groq model;whisper large;turbo;speed;cost;cloud-modell;geschwindigkeit;kosten")
+        ]),
+        new("Eingabe","Audio und Eingabe","Mikrofon, Tasten und Einfügen.",
+        [
+            new("Audio","Audio & Feedback","Mikrofon, Pegel und Feedback-Töne.",true,"microphone;audio input;device;feedback sounds;volume;ducking;mikrofon;audioeingabe;gerät;feedbacktöne;lautstärke"),
+            new("Shortcuts","Tastenkürzel","Diktat, Push-to-Talk und Auswahl bearbeiten.",true,"hotkey;keyboard shortcut;toggle dictation;push to talk;edit selected text;tastenkürzel;kurzbefehl;diktat umschalten;ausgewählten text bearbeiten"),
+            new("Insertion","Einfügen","Zwischenablage, Leerzeichen und Auswahlverhalten.",true,"clipboard;paste;insert;selection;trailing space;einfügen;zwischenablage;leerzeichen;auswahl"),
+            new("Applications","Anwendungen","Einfügeverhalten pro App.",false,"application profile;app-aware;insertion;enter key;anwendungsprofil;app-bewusst;einfügen;eingabetaste")
+        ]),
+        new("Darstellung","Darstellung","Theme, Overlay und Persönliches.",
+        [
+            new("Appearance","Design & Overlay","Erscheinungsbild, Position und saisonale Extras.",true,"appearance;theme;light mode;dark mode;overlay;position;birthday;seasonal;darstellung;design;hell;dunkel;position;geburtstag;saison")
+        ]),
+        new("Erweitert","Erweitert","Leistung, Daten, Updates und Diagnose.",
+        [
+            new("Advanced","Leistung","Verarbeitungsgerät, Threads und Speicher.",true,"performance;cpu;gpu;workers;memory;processing;leistung;arbeitsspeicher;verarbeitung"),
+            new("Privacy","Daten & Datenschutz","Verlauf, Aufbewahrung und lokale Daten.",true,"transcription history;store history;retention;privacy;local data;transkriptionsverlauf;verlauf speichern;aufbewahrung;datenschutz;lokale daten"),
+            new("Updates","Updates","Release-Kanal, Prüfung und Download.",false,"updates;update feed;release;automatic updates;aktualisierungen;version"),
+            new("Debug","Diagnose","Logs und interne Zustände.",true,"diagnostics;debug;logging;latency;diagnose;protokoll;latenz")
+        ])
+    ];
+
+    private static SettingsPageDef? SettingsPage(string key) => SettingsSections.SelectMany(section => section.Pages).FirstOrDefault(page => page.Key == key);
+    private static SettingsSectionDef? SettingsSectionFor(string key) => SettingsSections.FirstOrDefault(section => section.Pages.Any(page => page.Key == key));
+    private static bool InSettingsWorkspace(string page) => SettingsPage(page) is not null;
+    /// <summary>Every settings page key, exposed so the route table can be tested exhaustively.</summary>
+    internal static IReadOnlyList<string> SettingsPageKeys {get;} = SettingsSections.SelectMany(section => section.Pages).Select(page => page.Key).ToArray();
+
+    /// <summary>Keeps the compact pickers of a cached settings page in step with the route.</summary>
+    private void SyncSettingsPickers(string name)
     {
-        public string Description=>$"{Group} · Passende Einstellung: {Match}";
-        public string AutomationName=>$"{Label} - {Description}";
+        if(!settingsPickers.TryGetValue(name,out var pickers))return;
+        var section=SettingsSectionFor(name);
+        var page=SettingsPage(name);
+        if(section is null||page is null)return;
+        syncingSettingsPickers=true;
+        try
+        {
+            pickers.Section.SelectedItem=section.Label;
+            pickers.Page.ItemsSource=section.Pages.Select(x=>x.Label).ToArray();
+            pickers.Page.SelectedItem=page.Label;
+        }
+        finally{syncingSettingsPickers=false;}
     }
 
-    // Labels are German; SearchTerms keep the English originals so both languages match.
-    private static readonly (string Group,string Label,string Key,string SearchTerms)[] SettingsDestinations=
-    [
-        ("Allgemein & App","Allgemein","General","preferences;appearance;theme;light mode;dark mode;startup;launch;shortcuts;allgemein;darstellung;design;hell;dunkel;start;autostart;tastenkürzel"),
-        ("Diktat & KI","Diktat & Formatierung","Dictation","dictation;language;punctuation;formatting;transcription;recognition;voice;diktat;sprache;zeichensetzung;formatierung;transkription;erkennung;stimme"),
-        ("Diktat & KI","Textwerkzeuge","Writing","writing;cleanup;filler words;capitalization;spoken commands;editing;textwerkzeuge;bereinigung;füllwörter;großschreibung;sprachbefehle;bearbeitung"),
-        ("Diktat & KI","Modelle","Models","speech model;writing assistant;local model;download;engine;modell;sprachmodell;schreibassistent;lokal"),
-        ("Diktat & KI","Sprachen","Languages","speech language;recognition language;multilingual;sprache;erkennungssprache;mehrsprachig"),
-        ("Diktat & KI","Audio & Feedback","Audio","microphone;audio input;device;feedback sounds;volume;ducking;mikrofon;audioeingabe;gerät;feedbacktöne;lautstärke"),
-        ("Diktat & KI","Tastenkürzel","Shortcuts","hotkey;keyboard shortcut;toggle dictation;push to talk;edit selected text;tastenkürzel;kurzbefehl;diktat umschalten;ausgewählten text bearbeiten"),
-        ("Personalisierung","Wörterbuch","Custom Words","custom words;vocabulary;pronunciation;corrections;wörterbuch;vokabular;aussprache;korrekturen"),
-        ("Personalisierung","Textbausteine","Snippets","text snippets;trigger;expansion;insert text;textbausteine;auslöser;erweiterung;text einfügen"),
-        ("Personalisierung","Anwendungen","Applications","application profile;app-aware;insertion;enter key;anwendungsprofil;app-bewusst;einfügen;eingabetaste"),
-        ("Personalisierung","Datenschutz","Privacy","transcription history;store history;retention;privacy;local data;transkriptionsverlauf;verlauf speichern;aufbewahrung;datenschutz;lokale daten"),
-        ("System","Leistung","Advanced","performance;cpu;gpu;workers;memory;processing;leistung;arbeitsspeicher;verarbeitung"),
-        ("System","Diagnose","Debug","diagnostics;debug;logging;latency;diagnose;protokoll;latenz"),
-        ("System","Updates","Updates","updates;update feed;release;automatic updates;aktualisierungen;version"),
-        ("Über","Über","About","version;license;publisher;klang;lizenz;herausgeber"),
-        ("Über","Hilfe","Help","help;getting started;troubleshooting;keyboard;hilfe;erste schritte;fehlerbehebung;tastatur")
-    ];
-    private static bool InSettingsWorkspace(string page)=>SettingsDestinations.Any(x=>x.Key==page);
+    private sealed record SettingsSearchResult(string Section,string Page,string Key,string Match)
+    {
+        public string Description=>$"{Section} · {Page} · Passende Einstellung: {Match}";
+        public string AutomationName=>$"{Page} - {Description}";
+    }
+
+    /// <summary>One navigation pill; the selected one uses the single accent wash.</summary>
+    private static Button NavPill(string label,bool selected,double fontSize)
+    {
+        var button=new Button
+        {
+            Content=label,
+            Height=26,
+            MinHeight=0,
+            Padding=new Thickness(10,0,10,0),
+            Margin=new Thickness(0,0,6,6),
+            FontSize=fontSize,
+            BorderThickness=new Thickness(1),
+            HorizontalContentAlignment=HorizontalAlignment.Center,
+            Cursor=System.Windows.Input.Cursors.Hand,
+            ToolTip=label
+        };
+        AutomationProperties.SetName(button,label);
+        button.SetResourceReference(Control.BackgroundProperty,selected?"AccentSoft":"Transparent");
+        button.SetResourceReference(Control.ForegroundProperty,selected?"Accent":"TextSecondary");
+        button.SetResourceReference(Control.BorderBrushProperty,"Transparent");
+        return button;
+    }
 
     /// <summary>
-    /// One sidebar (the app rail) and a single content column. Categories are a horizontal
-    /// pill strip on wide windows and collapse into one picker on narrow ones.
+    /// One rail and one content column. The seven sections are pills on wide windows and a
+    /// picker on narrow ones; the pages of the active section form a second, smaller row.
+    /// Every pill is a real button and the whole label is clickable.
     /// </summary>
     private UIElement SettingsWorkspace(string selected,UIElement content)
     {
+        var selectedPage=SettingsPage(selected) ?? SettingsSections[0].Pages[0];
+        var selectedSection=SettingsSectionFor(selectedPage.Key)!;
         var root=new Grid();
 
-        // Search stays at the top of the content column.
         var searchBox=Ui.Input(settingsSearchText);
-        searchBox.ToolTip="Nach Kategorie oder Einstellungsname suchen";
+        searchBox.ToolTip="Nach Bereich, Seite oder Einstellungsname suchen";
         searchBox.Padding=new Thickness(30,0,12,0);
         AutomationProperties.SetName(searchBox,"Search settings");
         var searchRow=new Grid();
@@ -135,7 +218,7 @@ public sealed partial class MainWindow
         var resultStack=new FrameworkElementFactory(typeof(StackPanel));
         resultStack.SetBinding(AutomationProperties.NameProperty,new System.Windows.Data.Binding(nameof(SettingsSearchResult.AutomationName)));
         var resultLabel=new FrameworkElementFactory(typeof(TextBlock));
-        resultLabel.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(SettingsSearchResult.Label)));
+        resultLabel.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(SettingsSearchResult.Page)));
         resultLabel.SetValue(TextBlock.FontWeightProperty,FontWeights.SemiBold);
         var resultDescription=new FrameworkElementFactory(typeof(TextBlock));
         resultDescription.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(SettingsSearchResult.Description)));
@@ -146,88 +229,54 @@ public sealed partial class MainWindow
         resultTemplate.VisualTree=resultStack;
         searchResults.ItemTemplate=resultTemplate;
 
-        // Category pills wrap instead of disappearing off the right edge, grouped with
-        // quiet section labels.
-        var categories=new WrapPanel{VerticalAlignment=VerticalAlignment.Center};
-        var firstGroup=true;
-        foreach(var group in SettingsDestinations.GroupBy(x=>x.Group))
+        var sections=new WrapPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,4)};
+        foreach(var section in SettingsSections)
         {
-            var groupLabel=Ui.Text(group.Key,10,true);
-            groupLabel.Margin=new Thickness(firstGroup?2:12,0,6,0);
-            groupLabel.VerticalAlignment=VerticalAlignment.Center;
-            groupLabel.FontWeight=FontWeights.SemiBold;
-            categories.Children.Add(groupLabel);
-            firstGroup=false;
-            foreach(var destination in group)
-            {
-                var iconName=destination.Key switch
-                {
-                    "General" or "Advanced" or "Debug"=>Ui.SettingsSvgIcon,
-                    "Dictation" or "Audio"=>Ui.MicSvgIcon,
-                    "Writing" or "Custom Words" or "Snippets"=>Ui.RetrySvgIcon,
-                    "Models"=>Ui.BarChartSvgIcon,
-                    "Applications" or "Privacy"=>Ui.FilesSvgIcon,
-                    "Updates"=>Ui.RetrySvgIcon,
-                    "About" or "Help"=>Ui.HistorySvgIcon,
-                    _=>Ui.SettingsSvgIcon
-                };
-                var label=new TextBlock{Text=destination.Label,FontSize=11,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center};
-                var entry=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-                var entryIcon=(FrameworkElement)Ui.Icon(iconName,12);entryIcon.Margin=new Thickness(0,0,5,0);
-                entry.Children.Add(entryIcon);entry.Children.Add(label);
-                var pill=new Button
-                {
-                    Content=entry,
-                    Height=26,
-                    MinHeight=0,
-                    Padding=new Thickness(8,0,8,0),
-                    Margin=new Thickness(0,0,4,4),
-                    FontSize=11,
-                    BorderThickness=new Thickness(1),
-                    HorizontalContentAlignment=HorizontalAlignment.Center,
-                    Cursor=System.Windows.Input.Cursors.Hand,
-                    ToolTip=destination.Label
-                };
-                AutomationProperties.SetName(pill,destination.Label);
-                var isSelected=destination.Key==selected;
-                pill.SetResourceReference(Control.BackgroundProperty,isSelected?"AccentSoft":"Transparent");
-                pill.SetResourceReference(Control.ForegroundProperty,isSelected?"Accent":"TextSecondary");
-                pill.SetResourceReference(Control.BorderBrushProperty,isSelected?"Accent":"Transparent");
-                pill.Click+=(_,_)=>{ settingsSearchTargetKey=null; Navigate(destination.Key); };
-                categories.Children.Add(pill);
-            }
+            var pill=NavPill(section.Label,section.Key==selectedSection.Key,12);
+            pill.Click+=(_,_)=>{ settingsSearchTargetKey=null; Navigate(section.Pages[0].Key); };
+            sections.Children.Add(pill);
         }
-        var categoryBar=new ScrollViewer
-        {
-            Content=categories,
-            HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
-            VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,
-            Padding=new Thickness(0,0,0,2),
-            Focusable=false
-        };
-        AutomationProperties.SetName(categoryBar,"Settings categories");
+        var sectionBar=new ScrollViewer{Content=sections,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,Focusable=false};
+        AutomationProperties.SetName(sectionBar,"Settings sections");
 
-        // The same destinations as one combo on narrow windows.
-        var compactChoice=Ui.Choice(SettingsDestinations.Select(x=>x.Label),SettingsDestinations.First(x=>x.Key==selected).Label,label=>
+        var pages=new WrapPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,0,4)};
+        foreach(var page in selectedSection.Pages)
         {
-            var destination=SettingsDestinations.First(x=>x.Label==label);
-            if(destination.Key!=selected)
-            {
-                settingsSearchTargetKey=null;
-                Navigate(destination.Key);
-            }
+            var pill=NavPill(page.Label,page.Key==selectedPage.Key,11);
+            pill.Click+=(_,_)=>{ settingsSearchTargetKey=null; Navigate(page.Key); };
+            pages.Children.Add(pill);
+        }
+        var pageBar=new ScrollViewer{Content=pages,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,Focusable=false,Visibility=selectedSection.Pages.Length>1?Visibility.Visible:Visibility.Collapsed};
+        AutomationProperties.SetName(pageBar,"Settings pages");
+
+        // A cached settings page keeps its pickers, so Navigate synchronizes them from the
+        // live route. The guard keeps that sync from navigating again.
+        var sectionChoice=Ui.Choice(SettingsSections.Select(x=>x.Label),selectedSection.Label,label=>
+        {
+            if(syncingSettingsPickers)return;
+            var target=SettingsSections.First(x=>x.Label==label);
+            if(target.Key!=SettingsSectionFor(currentPage)?.Key){settingsSearchTargetKey=null;Navigate(target.Pages[0].Key);}
         });
-        compactChoice.Margin=new Thickness(0,0,0,8);
-        compactChoice.HorizontalAlignment=HorizontalAlignment.Stretch;
-        compactChoice.Visibility=Visibility.Collapsed;
-        AutomationProperties.SetName(compactChoice,"Settings category");
+        sectionChoice.Margin=new Thickness(0,0,0,8);sectionChoice.HorizontalAlignment=HorizontalAlignment.Stretch;sectionChoice.Visibility=Visibility.Collapsed;
+        AutomationProperties.SetName(sectionChoice,"Settings section");
+        var pageChoice=Ui.Choice(selectedSection.Pages.Select(x=>x.Label),selectedPage.Label,label=>
+        {
+            if(syncingSettingsPickers)return;
+            var target=selectedSection.Pages.First(x=>x.Label==label);
+            if(target.Key!=currentPage){settingsSearchTargetKey=null;Navigate(target.Key);}
+        });
+        pageChoice.Margin=new Thickness(0,0,0,8);pageChoice.HorizontalAlignment=HorizontalAlignment.Stretch;pageChoice.Visibility=Visibility.Collapsed;
+        AutomationProperties.SetName(pageChoice,"Settings page");
+        settingsPickers[selectedPage.Key]=(sectionChoice,pageChoice);
 
         var toolbar=new StackPanel{Margin=new Thickness(0,0,0,8),MaxWidth=760,HorizontalAlignment=HorizontalAlignment.Stretch};
         toolbar.Children.Add(searchRow);
         toolbar.Children.Add(searchResults);
         toolbar.Children.Add(noMatches);
-        toolbar.Children.Add(categoryBar);
-        toolbar.Children.Add(compactChoice);
+        toolbar.Children.Add(sectionBar);
+        toolbar.Children.Add(pageBar);
+        toolbar.Children.Add(sectionChoice);
+        toolbar.Children.Add(pageChoice);
         root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         root.RowDefinitions.Add(new RowDefinition());
         root.Children.Add(toolbar);
@@ -257,23 +306,23 @@ public sealed partial class MainWindow
                 noMatches.Visibility=Visibility.Collapsed;
                 return;
             }
-
             var queryTerms=query.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
-            var matches=SettingsDestinations
-                .Select(destination=>
+            var matches=SettingsSections
+                .SelectMany(section=>section.Pages.Select(page=>(Section:section,Page:page)))
+                .Select(pair=>
                 {
-                    var terms=destination.SearchTerms.Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
-                    var searchText=$"{destination.Group} {destination.Label} {destination.Key} {destination.SearchTerms}";
+                    var terms=pair.Page.SearchTerms.Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
+                    var searchText=$"{pair.Section.Label} {pair.Section.Description} {pair.Page.Label} {pair.Page.Description} {pair.Page.Key} {pair.Page.SearchTerms}";
                     return new
                     {
-                        Destination=destination,
+                        Pair=pair,
                         Match=terms.FirstOrDefault(term=>queryTerms.All(queryTerm=>term.Contains(queryTerm,StringComparison.OrdinalIgnoreCase)))
-                            ??(queryTerms.All(queryTerm=>destination.Label.Contains(queryTerm,StringComparison.OrdinalIgnoreCase))?destination.Label:null),
+                            ??(queryTerms.All(queryTerm=>pair.Page.Label.Contains(queryTerm,StringComparison.OrdinalIgnoreCase))?pair.Page.Label:null),
                         Matches=queryTerms.All(queryTerm=>searchText.Contains(queryTerm,StringComparison.OrdinalIgnoreCase))
                     };
                 })
                 .Where(result=>result.Matches)
-                .Select(result=>new SettingsSearchResult(result.Destination.Label,result.Destination.Group,result.Destination.Key,result.Match??result.Destination.Label))
+                .Select(result=>new SettingsSearchResult(result.Pair.Section.Label,result.Pair.Page.Label,result.Pair.Page.Key,result.Match??result.Pair.Page.Label))
                 .ToArray();
             searchResults.ItemsSource=matches;
             searchResults.SelectedItem=restoreTarget&&settingsSearchTargetKey is not null
@@ -300,8 +349,10 @@ public sealed partial class MainWindow
         void ApplyLayout()
         {
             var compact=root.ActualWidth>0&&root.ActualWidth<700;
-            categoryBar.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
-            compactChoice.Visibility=compact?Visibility.Visible:Visibility.Collapsed;
+            sectionBar.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+            pageBar.Visibility=compact||selectedSection.Pages.Length<=1?Visibility.Collapsed:Visibility.Visible;
+            sectionChoice.Visibility=compact?Visibility.Visible:Visibility.Collapsed;
+            pageChoice.Visibility=compact&&selectedSection.Pages.Length>1?Visibility.Visible:Visibility.Collapsed;
         }
         root.SizeChanged+=(_,_)=>ApplyLayout();
         ApplyLayout();

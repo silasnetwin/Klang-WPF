@@ -62,14 +62,14 @@ public sealed class DiscordPresence : IDisposable
     /// Applies settings and dictation state. Cheap and safe to call from any thread; it only
     /// stores the desired activity and wakes the background worker.
     /// </summary>
-    public void Apply(AppSettings settings, OperationState state, string? speechModelName)
+    public void Apply(AppSettings settings, OperationState state, string? speechModelName, bool cloud = false)
     {
         ArgumentNullException.ThrowIfNull(settings);
         lock (gate)
         {
             enabled = settings.DiscordRichPresence;
             applicationId = DiscordApplicationId;
-            desired = enabled ? ActivityFor(state, speechModelName) : null;
+            desired = enabled ? ActivityFor(state, speechModelName, cloud) : null;
             version++;
             if (!enabled) SetStatus("Rich Presence aus");
             else if (!IsUsableApplicationId(applicationId)) SetStatus("Application ID fehlt");
@@ -86,7 +86,7 @@ public sealed class DiscordPresence : IDisposable
     }
 
     /// <summary>Maps the dictation state to the small, privacy-safe presence text.</summary>
-    internal static DiscordActivity ActivityFor(OperationState state, string? speechModelName)
+    internal static DiscordActivity ActivityFor(OperationState state, string? speechModelName, bool cloud = false)
     {
         var model = string.IsNullOrWhiteSpace(speechModelName) ? "Whisper AI" : speechModelName.Trim();
         return state switch
@@ -98,7 +98,7 @@ public sealed class DiscordPresence : IDisposable
                 "Wandelt Sprache in Text um...", "On-Device AI",
                 "klang_logo", "Klang – Voice-to-Text", null, null, false),
             _ => new DiscordActivity(
-                "Bereit zum Diktieren", $"{model} • Lokal",
+                "Bereit zum Diktieren", $"{model} • {(cloud ? "Groq" : "Lokal")}",
                 "klang_logo", "Klang – Voice-to-Text", null, null, true)
         };
     }

@@ -13,22 +13,22 @@
 </p>
 
 <p align="center">
-  Version 1.0.0 · Herausgeber: SilasNet · <a href="https://klang.silasnet.win">klang.silasnet.win</a> · <a href="https://github.com/silasnetwin/Klang-WPF">Quellcode</a>
+  Version 0.1.4 · Herausgeber: SilasNet · <a href="https://klang.silasnet.win">klang.silasnet.win</a> · <a href="https://github.com/silasnetwin/Klang-WPF">Quellcode</a>
 </p>
 
 ## Kurzüberblick
 
-Klang ist eine native Windows-Desktop-App, die gesprochene Sprache in fertig formulierten Text verwandelt – auf dem eigenen Rechner, in jeder Anwendung, ohne Konto und ohne Cloud-Transkription. Die App verbindet lokale Spracherkennung, eine deterministische Text-Pipeline und optionale lokale Sprachmodelle zu einem Diktier-Workflow, der sich nahtlos in Windows einfügt.
+Klang ist eine native Windows-Desktop-App, die gesprochene Sprache in fertig formulierten Text verwandelt – auf dem eigenen Rechner, in jeder Anwendung, ohne Konto und standardmäßig ohne Cloud-Transkription. Die App verbindet lokale Spracherkennung, eine deterministische Text-Pipeline und optionale lokale Sprachmodelle zu einem Diktier-Workflow, der sich nahtlos in Windows einfügt.
 
 ### Warum Klang?
 
-- **Lokal:** Spracherkennung und Textverarbeitung laufen auf dem Gerät. Es gibt keine Cloud-Transkription und keinen Kontozwang.
-- **Privat:** Keine Telemetrie, kein Cloud-Diktat. Verlauf und Notizen liegen in einer lokalen SQLite-Datenbank – der Verlauf ist optional.
+- **Lokal:** Spracherkennung und Textverarbeitung laufen standardmäßig auf dem Gerät. Eine Groq-Cloud-Transkription ist optional, nur mit eigenem API-Key und nie im Hintergrund aktiv. Es gibt keinen Kontozwang.
+- **Privat:** Keine Telemetrie. Verlauf und Notizen liegen in einer lokalen SQLite-Datenbank – der Verlauf ist optional.
 - **Nativ:** WPF-Oberfläche, WASAPI-Audioaufnahme, globale Hotkeys, UI Automation und Tray-Integration. Keine Browser-Runtime, kein Electron.
 - **Flexibel:** Austauschbare lokale Modelle für Spracherkennung, Textveredelung und Sprechererkennung.
-- **Ohne Cloud-Bindung:** Modelle, Einstellungen und Daten bleiben auf dem PC. Updates laufen über HTTPS-Manifeste mit SHA-256-Prüfsumme.
+- **Ohne Cloud-Bindung:** Modelle, Einstellungen und Daten bleiben auf dem PC. Updates laufen über offizielle GitHub-Releases mit SHA-256-Prüfsumme und nur nach Bestätigung.
 
-Klang befindet sich in aktiver Entwicklung. Die aktuelle Version 0.1.3 ist ein früher, aber vollständig lokal nutzbarer Stand. Funktionsumfang und Oberfläche können sich noch ändern; die lokale Verarbeitung ist der Kern des Designs.
+Klang befindet sich in aktiver Entwicklung. Die aktuelle Version 0.1.4 ist ein früher, aber vollständig lokal nutzbarer Stand. Funktionsumfang und Oberfläche können sich noch ändern; die lokale Verarbeitung ist der Kern des Designs.
 
 ## So funktioniert Klang
 
@@ -38,7 +38,7 @@ Klang befindet sich in aktiver Entwicklung. Die aktuelle Version 0.1.3 ist ein f
 4. **Veredelung:** Die Text-Pipeline setzt Interpunktion, entfernt Füllwörter, löst Selbstkorrekturen auf und wendet Vokabular, Snippets und Sprachkommandos an.
 5. **Einfügung:** Der fertige Text geht per UI Automation in das aktive Eingabefeld – mit Zwischenablage-Fallback und Wiederherstellung des vorherigen Inhalts.
 
-Alles davon passiert auf dem eigenen PC. Für Diktat und Textverarbeitung ist keine Internetverbindung nötig – nur für den Modell-Download und optionale Update-Prüfungen.
+Alles davon passiert standardmäßig auf dem eigenen PC. Für lokales Diktat und Textverarbeitung ist keine Internetverbindung nötig – nur für den Modell-Download, optionale Update-Prüfungen und die ausdrücklich gewählte Groq-Cloud-Transkription.
 
 ## Kern-Features
 
@@ -89,9 +89,9 @@ Beim Einfügen nutzt Klang UI Automation und fällt bei Bedarf auf die Zwischena
 
 ### 🔒 System-Integration & Datenschutz
 
-Klang lebt im Tray und ist über globale Hotkeys in jeder Anwendung erreichbar. UI Automation fügt Text ein, wo Windows es zulässt; die Zwischenablage dient als Fallback und wird wiederhergestellt. Discord Rich Presence zeigt nur Status und Modellnamen. Es gibt kein Konto, keine Telemetrie und keine Cloud-Transkription – Verlauf und Insights liegen in einer lokalen SQLite-Datenbank.
+Klang lebt im Tray und ist über globale Hotkeys in jeder Anwendung erreichbar. UI Automation fügt Text ein, wo Windows es zulässt; die Zwischenablage dient als Fallback und wird wiederhergestellt. Discord Rich Presence zeigt nur Status und Modellnamen. Es gibt kein Konto und keine Telemetrie; Cloud-Transkription ist optional (Groq) und standardmäßig aus. Verlauf und Insights liegen in einer lokalen SQLite-Datenbank.
 
-Ein Onboarding führt beim ersten Start durch die Einrichtung, das Update-Center prüft HTTPS-Manifeste mit SHA-256-Prüfsumme, und ein verstecktes Entwickler-Dashboard gibt Einblick in interne Zustände.
+Ein Onboarding führt beim ersten Start durch die Einrichtung, das Update-Center prüft offizielle GitHub-Releases und installiert nur nach Bestätigung, und ein verstecktes Entwickler-Dashboard gibt Einblick in interne Zustände.
 
 ### Klang im Vergleich
 
@@ -101,7 +101,7 @@ Ein Onboarding führt beim ersten Start durch die Einrichtung, das Update-Center
 | Diktat ohne Internetverbindung | ✅ nach Modell-Download | ❌ in der Regel nicht |
 | Konto oder Login | ✅ nicht erforderlich | ❌ meist erforderlich |
 | Telemetrie | ✅ keine | ❌ häufig standardmäßig |
-| Cloud-Transkription | ✅ keine | ❌ fester Bestandteil |
+| Cloud-Transkription | ✅ optional (Groq), standardmäßig aus | ❌ fester Bestandteil |
 | Verlauf | ✅ optional, lokal | ❌ in der Regel im Cloud-Konto |
 | Eigene Modelle | ✅ austauschbar | ❌ nicht vorgesehen |
 | Globale Hotkeys & System-Integration | ✅ nativ | teilweise |
@@ -154,7 +154,7 @@ Klang-WPF/
 │   ├── Klang.Models/                # eingebetteter Modellkatalog, Download und Verifikation
 │   ├── Klang.Storage/               # Einstellungs-Speicher, SQLite (Verlauf, Notizen)
 │   ├── Klang.Meetings/              # Meeting-Aufnahme, WeSpeaker-Diarisierung, PDF-Export
-│   ├── Klang.Updater/               # HTTPS-Update-Manifeste, SHA-256, GitHub Releases
+│   ├── Klang.Updater/               # GitHub-Releases, SHA-256, Update-Policy
 │   ├── Klang.WindowsIntegration/    # globale Hotkeys, UIA-Einfügung, Zwischenablage,
 │   │                                 # Discord IPC, Hardwareerkennung
 │   ├── Klang.Transcription.Native/   # CMake-Wrapper: whisper.cpp v1.9.4
@@ -219,7 +219,7 @@ Die drei Diktat-Hotkeys lassen sich in den Einstellungen ändern.
 
 ## Datenschutz
 
-Klang ist lokal-first: Es gibt kein Konto, keine Telemetrie und keine Cloud-Transkription. Alle gespeicherten Daten bleiben auf dem eigenen Rechner.
+Klang ist lokal-first: Es gibt kein Konto und keine Telemetrie. Cloud-Transkription ist optional (Groq), standardmäßig aus und nur mit einem gespeicherten Key aktiv. Ein Key wird DPAPI-verschlüsselt unter `credentials/` abgelegt und nie angezeigt oder protokolliert. Alle gespeicherten Daten bleiben auf dem eigenen Rechner.
 
 | Datum | Ablageort |
 |:--|:--|
@@ -230,7 +230,7 @@ Klang ist lokal-first: Es gibt kein Konto, keine Telemetrie und keine Cloud-Tran
 - Die Datenwurzel lässt sich über die Umgebungsvariable `KLANG_DATA_ROOT` überschreiben.
 - Der Transkript-Verlauf ist optional und standardmäßig aus.
 - Discord Rich Presence überträgt nur Status und Modellnamen.
-- Updates laufen über HTTPS-Manifeste mit SHA-256-Prüfsumme, optional über GitHub Releases.
+- Updates laufen über offizielle GitHub-Releases mit SHA-256-Prüfsumme; Installation nur nach Bestätigung.
 - Development-Builds verwenden ein separates Datenverzeichnis (`%LOCALAPPDATA%\SilasNet\Klang2Development`), damit Test- und stabile Daten nicht vermischt werden.
 
 ## Mitwirken

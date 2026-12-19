@@ -3,9 +3,11 @@ using Xunit;
 namespace Klang.Tests;
 public class CoreTests
 {
+    [Fact] public void TheDisplayedVersionMatchesTheAssemblyVersion()
+        => Assert.Equal(Brand.Version, typeof(Brand).Assembly.GetName().Version?.ToString(3));
     [Fact] public void CapsLockIsAnExplicitUnmodifiedShortcut()
     {
-        var settings = new AppSettings { PlainHotkey = new Hotkey(0,20), PushToTalk = true };
+        var settings = new AppSettings { PlainHotkey = new Hotkey(0,20) };
         settings.Validate();
         Assert.Equal("Caps Lock", settings.PlainHotkey.ToString());
         settings.PlainHotkey = new Hotkey(0,65);

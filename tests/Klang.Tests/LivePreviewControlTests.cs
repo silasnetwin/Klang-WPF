@@ -137,12 +137,14 @@ public sealed class LivePreviewControlTests
     [Fact]
     public void ChoosingAStandardModelActivatesItAndLeavesLiveTextAlone()
     {
-        var settings = new AppSettings { AutoQuality = true, ShowLiveTextInPill = true };
+        var settings = new AppSettings { AutoQuality = true, ShowLiveTextInPill = true, SpeechProvider = TranscriptionProviderKind.Groq };
         Assert.False(AppController.ApplyModelChoice(settings, Model("parakeet-tdt-0.6b-v3", "NeMo-Speech.cpp")));
         Assert.Equal("parakeet-tdt-0.6b-v3", settings.SpeechModel);
         Assert.True(settings.UseCustomSpeechModel);
         Assert.False(settings.AutoQuality);
         Assert.True(settings.ShowLiveTextInPill);
+        // A concrete local model is a local wish; it must not stay routed to the cloud.
+        Assert.Equal(TranscriptionProviderKind.Local, settings.SpeechProvider);
     }
 
     [Fact]

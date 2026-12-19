@@ -4,6 +4,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media.Effects;
 using Klang.Core;
+using Klang.Storage;
 using ShapeEllipse = System.Windows.Shapes.Ellipse;
 using ShapeLine = System.Windows.Shapes.Line;
 using ShapePath = System.Windows.Shapes.Path;
@@ -45,6 +46,7 @@ public sealed partial class MainWindow
     [ThreadStatic] private static SolidColorBrush? insightsPageBrush;
     [ThreadStatic] private static SolidColorBrush? insightsSurfaceBrush;
     [ThreadStatic] private static SolidColorBrush? insightsSurfaceAltBrush;
+    [ThreadStatic] private static SolidColorBrush? insightsAccentSoftBrush;
     [ThreadStatic] private static SolidColorBrush? insightsBorderBrush;
     [ThreadStatic] private static SolidColorBrush? insightsBorderStrongBrush;
     [ThreadStatic] private static SolidColorBrush? insightsCardBorderBrush;
@@ -62,6 +64,7 @@ public sealed partial class MainWindow
     private static SolidColorBrush insightsPage=>insightsPageBrush??=From(Palette.Dark.WindowBackground);
     private static SolidColorBrush insightsSurface=>insightsSurfaceBrush??=From(Palette.Dark.Card);
     private static SolidColorBrush insightsSurfaceAlt=>insightsSurfaceAltBrush??=From(Palette.Dark.SurfaceElevated);
+    private static SolidColorBrush insightsAccentSoft=>insightsAccentSoftBrush??=From(Palette.Dark.AccentSoft);
     private static SolidColorBrush insightsBorder=>insightsBorderBrush??=From(Palette.Dark.Border);
     private static SolidColorBrush insightsBorderStrong=>insightsBorderStrongBrush??=From(Palette.Dark.BorderStrong);
     private static SolidColorBrush insightsCardBorder=>insightsCardBorderBrush??=From(Palette.Dark.Border);
@@ -79,7 +82,7 @@ public sealed partial class MainWindow
     internal static void ApplyInsightsPalette(Palette palette)
     {
         static void Set(SolidColorBrush brush,string value)=>brush.Color=(Color)ColorConverter.ConvertFromString(value);
-        Set(insightsPage,palette.WindowBackground);Set(insightsSurface,palette.Card);Set(insightsSurfaceAlt,palette.SurfaceElevated);
+        Set(insightsPage,palette.WindowBackground);Set(insightsSurface,palette.Card);Set(insightsSurfaceAlt,palette.SurfaceElevated);Set(insightsAccentSoft,palette.AccentSoft);
         Set(insightsBorder,palette.Border);Set(insightsBorderStrong,palette.BorderStrong);Set(insightsInk,palette.TextPrimary);
         Set(insightsCardBorder,palette.Border);
         Set(insightsLabelInk,palette.TextSecondary);Set(insightsNoteInk,palette.TextTertiary);Set(insightsDarkInk,palette.AccentInk);
@@ -377,7 +380,15 @@ public sealed partial class MainWindow
 
     private UIElement Insights()
     {
-        var snapshot=c.History.Insights();
+        InsightsSnapshot snapshot;
+        try { snapshot=c.History.Insights(); }
+        catch(Exception error)
+        {
+            SafeLog.Write("Insights",error);
+            return InsightPageRoot(Ui.Stack(InsightHeader(),StudioPanel(
+                StudioText("Insights konnten nicht geladen werden.",18,insightsInk,FontWeights.SemiBold),
+                StudioText("Die gespeicherten Aggregatdaten sind gerade nicht lesbar. Öffne die Diagnose oder versuche es später erneut.",12.5,insightsLabelInk,null,18))));
+        }
         var count=snapshot.Lifetime.Sum(x=>Math.Max(0,x.Dictations));
         insightShareProfile=null;
         if(count==0)
@@ -487,8 +498,8 @@ public sealed partial class MainWindow
         void Select(bool showUsage)
         {
             host.Content=showUsage?usage:voice;
-            usageTab.Underline.Background=showUsage?insightsSurfaceAlt:Brushes.Transparent;
-            voiceTab.Underline.Background=showUsage?Brushes.Transparent:insightsSurfaceAlt;
+            usageTab.Underline.Background=showUsage?insightsAccentSoft:Brushes.Transparent;
+            voiceTab.Underline.Background=showUsage?Brushes.Transparent:insightsAccentSoft;
             usageTab.Label.Foreground=showUsage?insightsTeal:insightsLabelInk;
             voiceTab.Label.Foreground=showUsage?insightsLabelInk:insightsTeal;
         }

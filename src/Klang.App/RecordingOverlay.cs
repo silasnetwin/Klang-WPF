@@ -316,8 +316,8 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     private void PresentSimulatedProcessing()
     {
-        pillState=PillVisualState.Processing;timerText.Visibility=Visibility.Collapsed;
-        UseCompact();SetExpanded(true);ShowRecordingLayout(true);
+        pillState=PillVisualState.Processing;timerText.Text="Audio";timerText.Visibility=Visibility.Visible;
+        UseCompact();SetExpanded(true);ShowRecordingLayout(true);waveform.Width=44;
         UpdateRecIndicator();UpdateActionAvailability();
         caption.Text="";pill.ToolTip="Demo · Wird transkribiert";
         waveform.BeginProcessing();
@@ -359,12 +359,24 @@ public sealed class RecordingOverlay : ThemedWindow
         }
         PositionOverlay();
     }
-    public void ShowPreparing()
+    public void ShowPreparing(string detail = "Auf diesem PC")
     {
         dismiss.Stop();notice=false;errorDetails=null;state=OperationState.Idle;pillState=PillVisualState.Idle;paused=false;timer.Stop();UseCompact();waveform.ShowIdle();
         ShowRecordingLayout(false);StopPulse();SetExpanded(true);
         SetStatusIcon(Ui.Icon(Ui.MicSvgIcon,12));
-        SetStatus("Wird vorbereitet","Auf diesem PC");Reveal();
+        SetStatus("Wird vorbereitet",detail);Reveal();
+    }
+    /// <summary>
+    /// Names the current processing stage inside the pill ("Audio", "ASR", "Text", "Einfügen").
+    /// Short labels only: the pill has room for one word beside the badge and waveform.
+    /// </summary>
+    public void ShowProcessingStage(string stage,string? detail=null)
+    {
+        if(pillState!=PillVisualState.Processing||string.IsNullOrWhiteSpace(stage))return;
+        timerText.Text=stage;
+        timerText.Visibility=Visibility.Visible;
+        pill.ToolTip=string.IsNullOrWhiteSpace(detail)?"Wird verarbeitet · "+stage:detail;
+        System.Windows.Automation.AutomationProperties.SetName(pill,pill.ToolTip?.ToString()??"Wird verarbeitet");
     }
     public void Dismiss()
     {
@@ -669,6 +681,7 @@ public sealed class RecordingOverlay : ThemedWindow
             pillState=PillVisualState.Recording;paused=false;
             ShowRecordingLayout(true);
             UpdateRecIndicator();UpdateActionAvailability();
+            waveform.Width=51;
             clock.Restart();lastTimerText="0:00";timerText.Text="0:00";timerText.Visibility=Visibility.Visible;
             // The ticking timer is what turns the frozen 0:00 into the recording time.
             timer.Start();
@@ -680,7 +693,11 @@ public sealed class RecordingOverlay : ThemedWindow
         else if(value is OperationState.Transcribing or OperationState.Enhancing or OperationState.Inserting)
         {
             pillState=PillVisualState.Processing;paused=false;timer.Stop();ShowRecordingLayout(true);
-            timerText.Visibility=Visibility.Collapsed;
+            // The stage label replaces the stopped recording clock. It names what is
+            // happening now without inventing a percentage the engine cannot report.
+            waveform.Width=44;
+            timerText.Text=value switch{OperationState.Enhancing=>"Text",OperationState.Inserting=>"Einfügen",_=>"Audio"};
+            timerText.Visibility=Visibility.Visible;
             UpdateRecIndicator();UpdateActionAvailability();
             waveform.BeginProcessing();
             caption.Text="";

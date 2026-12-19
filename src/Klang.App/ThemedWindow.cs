@@ -51,26 +51,4 @@ public class ThemedWindow : Window
         ShowInTaskbar = true;
     }
 
-    /// <summary>
-    /// Applies the fixed compact shell used by the product window. The window draws its own
-    /// title bar, keeps the native taskbar entry, and relies on Windows 11's rounded DWM frame.
-    /// There is deliberately no resize border and no native caption hit area, so dragging and
-    /// caption actions stay under the app's control.
-    /// </summary>
-    protected void UseCompactChrome()
-    {
-        WindowStyle = WindowStyle.None;
-        ResizeMode = ResizeMode.NoResize;
-        WindowStartupLocation = WindowStartupLocation.CenterScreen;
-        ShowInTaskbar = true;
-        var chrome = new System.Windows.Shell.WindowChrome
-        {
-            CaptionHeight = 0,
-            ResizeBorderThickness = new Thickness(0),
-            GlassFrameThickness = new Thickness(0),
-            CornerRadius = new CornerRadius(0),
-            UseAeroCaptionButtons = false
-        };
-        System.Windows.Shell.WindowChrome.SetWindowChrome(this, chrome);
-    }
 }

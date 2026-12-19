@@ -13,8 +13,14 @@ internal static class Ui
         internal const double SpaceXxl = 32;
         internal const double RadiusControl = 10;
         internal const double RadiusCard = 12;
-        internal const double RadiusHero = 16;
-        internal static readonly Thickness CardPadding = new(20, 16, 20, 16);
+        internal const double FontPageTitle = 26;
+        internal const double FontSectionTitle = 16;
+        internal const double FontBody = 13;
+        internal const double FontMeta = 11.5;
+        internal const double FontLabel = 10;
+        internal static readonly Thickness CardPadding = new(18, 16, 18, 16);
+        internal static readonly Thickness PagePadding = new(24, 22, 24, 0);
+        internal static readonly Thickness CompactPagePadding = new(14, 16, 14, 0);
     }
 
     internal const string BarChartSvgIcon = "bar-chart";
@@ -145,25 +151,6 @@ internal static class Ui
             ? new Int32Rect(0, 0, source.PixelWidth, source.PixelHeight)
             : new Int32Rect(minX, minY, maxX - minX + 1, maxY - minY + 1);
     }
-    /// <summary>The liquid-glass wave mark used only in the navigation rail.</summary>
-    internal static Border SidebarLogo(double size = 30)
-    {
-        var image = new System.Windows.Controls.Image { Width = size, Height = size, Stretch = Stretch.Uniform };
-        try
-        {
-            var bitmap = new BitmapImage();
-            bitmap.BeginInit();
-            bitmap.CacheOption = BitmapCacheOption.OnLoad;
-            bitmap.UriSource = new Uri("pack://application:,,,/Klang.App;component/Assets/sidebar-logo.png", UriKind.Absolute);
-            bitmap.DecodePixelWidth = Math.Max(1, (int)Math.Round(size * 2));
-            bitmap.EndInit();
-            bitmap.Freeze();
-            image.Source = bitmap;
-        }
-        catch { }
-        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
-        return new Border { Width = size, Height = size, Child = image, Background = Brushes.Transparent };
-    }
     internal static TextBlock Text(string text, double size = 14, bool muted = false)
     {
         size = Math.Max(12, size);
@@ -191,7 +178,7 @@ internal static class Ui
     internal static Border Panel(params UIElement[] elements)
     {
         // A clear but fine contour keeps content from floating in the background.
-        var panel = new Border { BorderThickness = new Thickness(1), Padding = new Thickness(20,16,20,16), Margin = new Thickness(0,0,0,12), Child = Stack(elements), CornerRadius = new CornerRadius(12) };
+        var panel = new Border { BorderThickness = new Thickness(1), Padding = Tokens.CardPadding, Margin = new Thickness(0,0,0,12), Child = Stack(elements), CornerRadius = new CornerRadius(Tokens.RadiusCard) };
         panel.SetResourceReference(Border.BackgroundProperty,"Card");
         panel.SetResourceReference(Border.BorderBrushProperty,"Border");
         return panel;
@@ -235,14 +222,8 @@ internal static class Ui
         group.Children.Add(card);
         return group;
     }
-    internal static Border Hero(params UIElement[] elements) { var panel=Panel(elements); panel.Padding=new Thickness(24,20,24,20); panel.SetResourceReference(Border.BackgroundProperty,"AccentSoft"); panel.CornerRadius=new CornerRadius(Tokens.RadiusHero); return panel; }
-    /// <summary>Small uppercase label that groups a section without another container.</summary>
-    internal static TextBlock SectionLabel(string text)
-    {
-        var label = new TextBlock { Text = text.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(2,2,0,10) };
-        label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        return label;
-    }
+    /// <summary>The same quiet hero surface as Insights: a card with a hairline border.</summary>
+    internal static Border Hero(params UIElement[] elements) { var panel=Panel(elements); panel.Padding=new Thickness(24,20,24,20); panel.CornerRadius=new CornerRadius(Tokens.RadiusCard); return panel; }
     internal static Grid CompactSettingRow(string title, string? description, UIElement control)
     {
         var row = SettingRow(title, description, control);
@@ -280,10 +261,4 @@ internal static class Ui
         var combo = new ComboBox { ItemsSource = values, SelectedItem = selected }; combo.SelectionChanged += (_,_) => { if(combo.SelectedItem is T item) set(item); }; return combo;
     }
     internal static TextBox Input(string value = "", bool multiline = false) => new() { Text = value, AcceptsReturn = multiline, TextWrapping = multiline ? TextWrapping.Wrap : TextWrapping.NoWrap, MinHeight = multiline ? 110 : 0, VerticalScrollBarVisibility = ScrollBarVisibility.Auto };
-    internal static Border StatusPill(string text)
-    {
-        var label=Text(text,11); label.Margin=new Thickness(0); label.SetResourceReference(TextBlock.ForegroundProperty,"Accent");
-        var pill=new Border { Child=label, Style=(Style)Application.Current.FindResource("StatusPill") };
-        return pill;
-    }
 }

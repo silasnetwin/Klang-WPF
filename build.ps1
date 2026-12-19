@@ -141,7 +141,6 @@ Dotnet restore Klang.slnx
 Dotnet build Klang.slnx -c $Configuration --no-restore
 Dotnet test Klang.slnx -c $Configuration --no-build --logger 'trx;LogFileName=tests.trx' --results-directory artifacts
 Dotnet publish src/Klang.App -c $Configuration -r win-x64 --self-contained true -o (Join-Path $dist 'Klang') '-p:PublishTrimmed=false'
-Dotnet publish src/Klang.Mcp -c $Configuration -r win-x64 --self-contained true -o (Join-Path $dist 'Klang') '-p:PublishTrimmed=false'
 Copy-Item -LiteralPath $nativeDlls.FullName -Destination (Join-Path $dist 'Klang') -Force
 if(Test-Path -LiteralPath $cudaOut) { Copy-Item -LiteralPath $cudaOut -Destination (Join-Path $dist 'Klang') -Recurse -Force }
 Copy-Item -LiteralPath $parakeetDlls.FullName -Destination (Join-Path $dist 'Klang') -Force

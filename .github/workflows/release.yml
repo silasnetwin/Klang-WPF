@@ -31,7 +31,7 @@ jobs:
           dotnet-version: '10.0.x'
       - name: Build, test and package
         shell: pwsh
-        run: ./build.ps1 -Configuration Release -UpdateFeed https://github.com/silasnetwin/Klang/releases/latest/download/klang-update.json
+        run: ./build.ps1 -Configuration Release -UpdateFeed https://github.com/silasnetwin/Klang-WPF/releases/latest/download/klang-update.json
       - name: Optionally sign release files
         if: ${{ env.WINDOWS_SIGNING_PFX_BASE64 != '' && env.WINDOWS_SIGNING_PASSWORD != '' }}
         shell: pwsh

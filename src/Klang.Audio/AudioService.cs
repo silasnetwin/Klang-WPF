@@ -254,9 +254,10 @@ public static class AudioFiles
             if (inFrame > 0) levels.Add(Math.Sqrt(squareSum / inFrame));
         }
         var plan = SilenceTrim.PlanFromLevels(levels, rate, (int)Math.Min(totalSamples, int.MaxValue));
-        if (!plan.Trimmed) { File.Copy(source, destination, true); return false; }
+        // Nothing worth keeping away: no file is written, so the caller keeps the original.
+        // The former copy left a stale .trim.wav behind whenever the caller discarded it.
+        if (!plan.Trimmed) return false;
 
-        var kept = new List<float>(plan.LengthSamples);
         using (var reader = new AudioFileReader(source))
         {
             var provider = Mono16k(reader);
@@ -264,35 +265,36 @@ public static class AudioFiles
             // Skip exactly StartSample samples. Skipping whole buffers overshot by up to
             // one buffer (~1 s) and cut the first spoken words.
             long skipped = 0;
-            var pendingOffset = 0;
-            var pendingCount = 0;
             while (skipped < plan.StartSample)
             {
-                var read = provider.Read(buffer, 0, buffer.Length);
+                var read = provider.Read(buffer, 0, (int)Math.Min(buffer.Length, plan.StartSample - skipped));
                 if (read <= 0) break;
-                var remaining = plan.StartSample - skipped;
-                if (remaining >= read) { skipped += read; continue; }
-                pendingOffset = (int)remaining;
-                pendingCount = read - pendingOffset;
-                skipped += remaining;
+                skipped += read;
             }
-            long written = 0;
-            for (var index = pendingOffset; index < pendingOffset + pendingCount && written < plan.LengthSamples; index++, written++)
-                kept.Add(float.IsFinite(buffer[index]) ? buffer[index] : 0f);
-            int next;
-            while (written < plan.LengthSamples && (next = provider.Read(buffer, 0, buffer.Length)) > 0)
-            {
-                for (var index = 0; index < next && written < plan.LengthSamples; index++, written++)
-                {
-                    var sample = buffer[index];
-                    kept.Add(float.IsFinite(sample) ? sample : 0f);
-                }
-            }
+            // The kept range streams straight into the writer: a long recording is never
+            // held twice in memory as a list plus its final array.
+            // The result is written through the same 16 bit path the recorder uses, so the
+            // trimmed file has exactly the format the speech engine expects.
+            WaveFileWriter.CreateWaveFile16(destination, new BoundedSamples(provider, plan.LengthSamples));
         }
-        // The result is written through the same 16 bit path the recorder uses, so the
-        // trimmed file has exactly the format the speech engine expects.
-        WaveFileWriter.CreateWaveFile16(destination, new FloatSampleProvider(kept.ToArray(), rate));
         return true;
+    }
+
+    /// <summary>Forwards a bounded number of samples and replaces non-finite values with silence.</summary>
+    private sealed class BoundedSamples(ISampleProvider source, long limit) : ISampleProvider
+    {
+        private long written;
+        public WaveFormat WaveFormat => source.WaveFormat;
+        public int Read(float[] buffer, int offset, int count)
+        {
+            var wanted = (int)Math.Min(count, limit - written);
+            if (wanted <= 0) return 0;
+            var read = source.Read(buffer, offset, wanted);
+            for (var index = offset; index < offset + read; index++)
+                if (!float.IsFinite(buffer[index])) buffer[index] = 0f;
+            written += read;
+            return read;
+        }
     }
 
     /// <summary>Feeds a buffer of mono samples to the wave writer.</summary>

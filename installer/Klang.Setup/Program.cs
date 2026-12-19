@@ -114,7 +114,19 @@ internal static class Program
             File.Copy(Environment.ProcessPath!,Path.Combine(staging,"Klang-Uninstall.exe"),true);
             if(Directory.Exists(InstallRoot))Directory.Move(InstallRoot,backup);
             try{Directory.Move(staging,InstallRoot);}catch{if(Directory.Exists(backup))Directory.Move(backup,InstallRoot);throw;}
-            if(Directory.Exists(backup))Directory.Delete(backup,true);
+            // A CI-built package has no hardware acceleration payload. Keep this machine's
+            // existing CUDA/Vulkan runtime instead of silently downgrading to CPU.
+            var keepBackup=false;
+            if(Directory.Exists(backup))
+            {
+                foreach(var name in new[]{"native-cuda","native-vulkan"})
+                {
+                    var old=Path.Combine(backup,name);var target=Path.Combine(InstallRoot,name);
+                    if(!Directory.Exists(old)||Directory.Exists(target))continue;
+                    try{Directory.Move(old,target);}catch(IOException){keepBackup=true;}
+                }
+            }
+            if(Directory.Exists(backup)&&!keepBackup)Directory.Delete(backup,true);
         }
         finally{if(Directory.Exists(staging))Directory.Delete(staging,true);}
     }

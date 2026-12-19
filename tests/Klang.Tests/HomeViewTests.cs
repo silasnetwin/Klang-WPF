@@ -37,6 +37,84 @@ public sealed class HomeViewTests
         Assert.False(MainWindow.ShowsRealtimeBadge(live, liveModelInstalled: true, liveTextEnabled: false));
     }
 
+    [Theory]
+    [InlineData("Overview", "DictationHome")]
+    [InlineData("Home", "DictationHome")]
+    [InlineData("DictationHome", "DictationHome")]
+    [InlineData("Meeting", "Meetings")]
+    [InlineData("Notetaker", "Meetings")]
+    [InlineData("Meetings", "Meetings")]
+    [InlineData("Settings", "General")]
+    [InlineData("Statistics", "Insights")]
+    [InlineData("Voice Profile", "Insights")]
+    [InlineData("Cloud", "Cloud")]
+    [InlineData("Files", "Files")]
+    [InlineData("History", "History")]
+    [InlineData("Welcome", "Welcome")]
+    [InlineData("General", "General")]
+    [InlineData("Appearance", "Appearance")]
+    [InlineData("Insertion", "Insertion")]
+    [InlineData("Cloud Models", "Cloud Models")]
+    [InlineData("Advanced", "Advanced")]
+    [InlineData("Privacy", "Privacy")]
+    [InlineData("Updates", "Updates")]
+    [InlineData("Debug", "Debug")]
+    [InlineData("About", "About")]
+    [InlineData("Help", "Help")]
+    // The language page was folded into the recognition page; the old link still lands there.
+    [InlineData("Languages", "Dictation")]
+    public void EveryRealRouteResolves(string input, string expected)
+        => Assert.Equal(expected, MainWindow.NormalizeRoute(input));
+
+    [Fact]
+    public void EverySettingsPageIsRoutableAndListedOnce()
+    {
+        Assert.NotEmpty(MainWindow.SettingsPageKeys);
+        Assert.Equal(MainWindow.SettingsPageKeys.Count, MainWindow.SettingsPageKeys.Distinct(StringComparer.Ordinal).Count());
+        Assert.All(MainWindow.SettingsPageKeys, key => Assert.Equal(key, MainWindow.NormalizeRoute(key)));
+    }
+
+    [Theory]
+    [InlineData(TranscriptionProviderKind.Groq, true, true)]
+    [InlineData(TranscriptionProviderKind.Groq, false, false)]
+    [InlineData(TranscriptionProviderKind.Local, true, false)]
+    [InlineData(TranscriptionProviderKind.Local, false, false)]
+    public void CloudIsOnlyUsedWhenChosenAndAKeyExists(TranscriptionProviderKind provider, bool hasKey, bool cloud)
+        => Assert.Equal(cloud, ProviderChoice.UsesCloud(provider, hasKey));
+
+    [Theory]
+    [InlineData(false, false, "Nicht verbunden")]
+    [InlineData(true, false, "Verbunden")]
+    [InlineData(true, true, "Ungültig")]
+    public void GroqStatusDistinguishesAbsentConnectedAndRejected(bool hasKey, bool invalid, string expected)
+        => Assert.StartsWith(expected, AppController.GroqStatusText(hasKey, invalid));
+
+    [Theory]
+    [InlineData(760, true)]
+    [InlineData(839, true)]
+    [InlineData(840, false)]
+    [InlineData(1080, false)]
+    public void TheRailOnlyCollapsesWhenTheWindowIsNarrow(double width, bool compact)
+        => Assert.Equal(compact, MainWindow.UseCompactNavigation(width));
+
+    [Theory]
+    [InlineData("MCP")]
+    [InlineData("Mini")]
+    [InlineData("Highlights")]
+    [InlineData("Connectors")]
+    [InlineData("Calendar")]
+    [InlineData("")]
+    public void RemovedOrUnknownRoutesAreReportedInsteadOfSilentlyOpeningHome(string input)
+        => Assert.Null(MainWindow.NormalizeRoute(input));
+
+    [Theory]
+    [InlineData(true, true, "Groq")]
+    [InlineData(true, false, "Groq")]
+    [InlineData(false, true, "Echtzeit")]
+    [InlineData(false, false, "Lokal")]
+    public void ModelBadgeNamesTheActiveProvider(bool cloud, bool realtime, string expected)
+        => Assert.Equal(expected, MainWindow.ModelBadgeText(cloud, realtime));
+
     [Fact]
     public void HeatmapLegendRunsFromFewerToMore()
     {

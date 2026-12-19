@@ -1,6 +1,7 @@
 using System.Net.Http;
 using System.Security.Cryptography;
 using System.Text.Json;
+using Klang.Core;
 
 namespace Klang.Updater;
 
@@ -15,7 +16,7 @@ public sealed class GitHubReleaseService(HttpClient http)
     public async Task<ReleaseCheck> CheckAsync(string channel,Version installed,CancellationToken token)
     {
         if(channel is not ("stable" or "development"))throw new ArgumentException("Choose stable or development.");
-        using var request=new HttpRequestMessage(HttpMethod.Get,Endpoint);request.Headers.UserAgent.ParseAdd("Klang/0.1.3");request.Headers.Add("X-GitHub-Api-Version","2022-11-28");request.Headers.Accept.ParseAdd("application/vnd.github+json");
+        using var request=new HttpRequestMessage(HttpMethod.Get,Endpoint);request.Headers.UserAgent.ParseAdd("Klang/"+Brand.Version);request.Headers.Add("X-GitHub-Api-Version","2022-11-28");request.Headers.Accept.ParseAdd("application/vnd.github+json");
         using var response=await http.SendAsync(request,HttpCompletionOption.ResponseHeadersRead,token);response.EnsureSuccessStatusCode();var final=response.RequestMessage?.RequestUri??request.RequestUri!;if(final.Scheme!="https"||final.Host!="api.github.com"||!final.AbsolutePath.Equals("/repos/silasnetwin/Klang-WPF/releases",StringComparison.OrdinalIgnoreCase))throw new InvalidDataException("Release response came from an unexpected repository.");
         var data=await ReadBoundedAsync(response.Content,2_000_000,token);using var document=JsonDocument.Parse(data);var releases=new List<GitHubRelease>();
         foreach(var item in document.RootElement.EnumerateArray().Take(30))
