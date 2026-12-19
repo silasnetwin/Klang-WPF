@@ -253,13 +253,16 @@ public partial class App : Application
                 WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"phase2-"+destination+".png"));
             }
             window.Width=760;window.Height=640;
-            foreach(var destination in new[]{"DictationHome","Meetings","Insights","General"})
+            foreach(var destination in new[]{"DictationHome","Files","History","Meetings","Insights","General"})
             {
                 window.Navigate(destination);await Task.Delay(150);window.UpdateLayout();
                 WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"small-"+destination+".png"));
             }
             window.Navigate("General");content.UpdateLayout();
-            var settingsSearch=Controls<TextBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Search settings")
+            var brandToggle=Controls<Border>(window).FirstOrDefault(border=>AutomationProperties.GetName(border)=="Sidebar ein- oder ausklappen");
+            if(brandToggle is null||!System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(brandToggle))
+                throw new InvalidOperationException("The sidebar brand is not a clickable client area.");
+            var settingsSearch=Controls<TextBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Einstellungen durchsuchen")
                 ??throw new InvalidOperationException("The settings search field was not rendered.");
             settingsSearch.Text="transcription history";content.UpdateLayout();
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
@@ -305,6 +308,14 @@ public partial class App : Application
                 window.Navigate("DictationHome");
             }
             var focusBeforePill=WindowCapture.GetForegroundWindow();
+            // Side zones: the rotated pill must stay fully inside its narrow window.
+            controller.Settings.OverlaySnapPosition=OverlaySnapPosition.RightCenter;
+            overlay.SetState(OperationState.Recording);
+            await Task.Delay(400);
+            overlay.UpdateLayout();
+            WindowCapture.Save(overlay,Path.Combine(Brand.DataRoot,"pill-right.png"));
+            controller.Settings.OverlaySnapPosition=OverlaySnapPosition.BottomCenter;
+            overlay.Dismiss();
             overlay.ShowPreparing();
             await Task.Delay(220);
             VerifyAndSaveOverlay("pill-idle.png",208,84,"Wird vorbereitet","Auf diesem PC");

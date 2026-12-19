@@ -3,6 +3,8 @@ using System.Diagnostics;
 using System.Runtime.InteropServices;
 using System.ComponentModel;
 using Klang.Audio;
+using Klang.Meetings;
+using Klang.Storage;
 
 namespace Klang.App;
 
@@ -30,13 +32,13 @@ public sealed partial class MainWindow
         pauseQueueButton=Ui.Button("Pausieren",()=>{if(fileQueue is not null&&!queuePaused){queuePaused=true;queueResume=new(TaskCreationOptions.RunContinuationsAsynchronously);RefreshQueueControls();}});
         resumeQueueButton=Ui.Button("Fortsetzen",()=>{queuePaused=false;queueResume?.TrySetResult();RefreshQueueControls();});
         cancelQueueButton=Ui.Button("Abbrechen",()=>{queuePaused=false;queueResume?.TrySetResult();fileQueue?.Cancel();RefreshQueueControls();});
-        queueProgress=Ui.Text("",13,true);
-        queueProgressBar=new ProgressBar{Minimum=0,Maximum=1,Value=0,Height=4,Margin=new Thickness(0,4,0,10)};
+        queueProgress=Ui.Text("",12,true);
+        queueProgressBar=new ProgressBar{Minimum=0,Maximum=1,Value=0,Height=4,Margin=new Thickness(0,6,0,10)};
         queueEmptyState=Studio.Text("Noch keine Dateien in der Warteschlange. Dateien oder Ordner auswählen oder hierher ziehen.",13,"TextSecondary",lineHeight:18);
         queueEmptyState.Margin=new Thickness(0,12,0,12);
         fileQueueList=CreateFileQueueList();
         var exportChoice=Ui.Choice(new[]{"TXT","SRT","VTT"},exportFormat,x=>exportFormat=x);
-        exportChoice.Width=220;exportChoice.HorizontalAlignment=HorizontalAlignment.Left;
+        exportChoice.Width=double.NaN;
         var outputSummary=Ui.Text("",12,true);
         void UpdateOutputSummary()=>outputSummary.Text=string.IsNullOrWhiteSpace(c.Settings.FileOutputFolder)
             ?"Ausgabe: „Klang Transcripts“ neben jeder Quelldatei"
@@ -49,25 +51,82 @@ public sealed partial class MainWindow
             c.Settings.FileOutputFolder=dialog.FolderName;c.SaveSettings();UpdateOutputSummary();
         });
         var resetOutput=Ui.Button("Standardordner",()=>{c.Settings.FileOutputFolder="";c.SaveSettings();UpdateOutputSummary();});
+        var speakerModel=c.Models.Catalog.FirstOrDefault(model=>model.Id=="wespeaker");
+        var speakerReady=speakerModel is not null&&c.Models.IsInstalled(speakerModel);
+        var diarizeToggle=new CheckBox{Content="Sprecher im Export kennzeichnen",IsChecked=c.Settings.DiarizeFileExports,IsEnabled=speakerReady,Margin=new Thickness(0,8,0,0)};
+        diarizeToggle.Checked+=(_,_)=>{c.Settings.DiarizeFileExports=true;c.SaveDesktopPreferences();};
+        diarizeToggle.Unchecked+=(_,_)=>{c.Settings.DiarizeFileExports=false;c.SaveDesktopPreferences();};
+        var speakerHint=Studio.Text(speakerReady?"WeSpeaker erkennt Sprecher in TXT, SRT und VTT.":"WeSpeaker ist nicht installiert – unter Modelle herunterladen.",12,"TextSecondary",lineHeight:16);
         if(!fileRowsHandlerAttached){fileRowsHandlerAttached=true;fileRows.CollectionChanged+=(_,_)=>UpdateFileQueueEmptyState();}
-        var importContent=Ui.Stack(
-            Ui.Text("Audio oder Video hier ablegen",20),
-            Ui.Text("Auch Ordner werden nach unterstützten Dateien durchsucht. Die Verarbeitung bleibt auf diesem PC.",13,true),
-            Ui.Row(Ui.AsyncButton("Dateien wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio und Video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true),Ui.AsyncButton("Ordner wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);})),
-            Ui.Text("Exportformat",12,true),exportChoice,outputSummary,Ui.Row(chooseOutput,resetOutput));
-        var dropZone=new Border{Child=importContent,Padding=new Thickness(22,18,22,18),CornerRadius=new CornerRadius(12),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,0,12),AllowDrop=true};
-        dropZone.SetResourceReference(Border.BackgroundProperty,"Card");dropZone.SetResourceReference(Border.BorderBrushProperty,"BorderStrong");
-        dropZone.DragEnter+=(_,e)=>{dropZone.SetResourceReference(Border.BorderBrushProperty,"Accent");e.Effects=System.Windows.DragDropEffects.Copy;e.Handled=true;};
+
+        // Drop stage: the whole dashed area accepts files and the buttons stay real actions.
+        var dropGlyph=new System.Windows.Shapes.Path
+        {
+            Data=Geometry.Parse("M8,1 V11 M4,5 L8,1 L12,5 M2,13 H14"),
+            StrokeThickness=1.6,
+            Width=28,Height=28,Stretch=Stretch.Uniform,
+            HorizontalAlignment=HorizontalAlignment.Center,
+            Margin=new Thickness(0,0,0,10),
+            StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round
+        };
+        dropGlyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"Accent");
+        var dropTitle=Studio.Title("Audio oder Video hier ablegen");dropTitle.FontSize=20;
+        var dropHint=Studio.Text("Auch Ordner werden nach unterstützten Dateien durchsucht. Die Verarbeitung bleibt auf diesem PC.",12.5,"TextSecondary",lineHeight:18);
+        dropHint.TextAlignment=TextAlignment.Center;dropHint.MaxWidth=460;
+        var formats=Studio.Meta(string.Join("  ·  ",SupportedFileExtensions.Select(extension=>extension.TrimStart('.').ToUpperInvariant())));
+        formats.TextAlignment=TextAlignment.Center;formats.Margin=new Thickness(0,12,0,0);
+        var chooseFiles=Ui.AsyncButton("Dateien wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio und Video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true);
+        var chooseFolder=Ui.AsyncButton("Ordner wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);});
+        var dropStack=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        dropStack.Children.Add(dropGlyph);dropStack.Children.Add(dropTitle);dropStack.Children.Add(dropHint);dropStack.Children.Add(Ui.Row(chooseFiles,chooseFolder));dropStack.Children.Add(formats);
+        var dashed=new System.Windows.Shapes.Rectangle{RadiusX=12,RadiusY=12,StrokeThickness=1,StrokeDashArray=new DoubleCollection{4,3},IsHitTestVisible=false};
+        dashed.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"BorderStrong");
+        var dropInner=new Grid();dropInner.Children.Add(dashed);dropInner.Children.Add(new Border{Child=dropStack,Padding=new Thickness(24,24,24,20)});
+        var dropZone=new Border{Child=dropInner,CornerRadius=new CornerRadius(Ui.Tokens.RadiusCard),BorderThickness=new Thickness(0),Margin=new Thickness(0,0,0,12),AllowDrop=true};
+        dropZone.SetResourceReference(Border.BackgroundProperty,"Card");
+        dropZone.DragEnter+=(_,e)=>{dashed.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"Accent");e.Effects=System.Windows.DragDropEffects.Copy;e.Handled=true;};
         dropZone.DragOver+=(_,e)=>{e.Effects=System.Windows.DragDropEffects.Copy;e.Handled=true;};
-        dropZone.DragLeave+=(_,_)=>dropZone.SetResourceReference(Border.BorderBrushProperty,"BorderStrong");
-        dropZone.Drop+=async(_,e)=>{dropZone.SetResourceReference(Border.BorderBrushProperty,"BorderStrong");if(e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] paths)await ProcessFilesAsync(paths);e.Handled=true;};
-        var queueCard=Ui.Card(Ui.Text("Warteschlange",17),queueProgress,queueProgressBar,queueEmptyState,fileQueueList,Ui.Row(pauseQueueButton,resumeQueueButton,cancelQueueButton));
-        var content=Ui.Stack(dropZone,queueCard);
+        dropZone.DragLeave+=(_,_)=>dashed.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"BorderStrong");
+        dropZone.Drop+=async(_,e)=>{dashed.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"BorderStrong");if(e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] paths)await ProcessFilesAsync(paths);e.Handled=true;};
+
+        var outputCard=Studio.Card(
+            Studio.Label("Ausgabe"),
+            Ui.Text("Format",12,true),exportChoice,
+            outputSummary,
+            Ui.Row(chooseOutput,resetOutput),
+            diarizeToggle,speakerHint);
+
+        var top=new Grid();
+        top.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(2,GridUnitType.Star)});
+        top.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
+        top.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        top.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
+        top.Children.Add(dropZone);
+        Grid.SetColumn(outputCard,1);top.Children.Add(outputCard);
+        void ApplyFilesColumns()
+        {
+            var narrow=top.ActualWidth>0&&top.ActualWidth<680;
+            top.ColumnDefinitions[1].Width=narrow?new GridLength(0):new GridLength(1,GridUnitType.Star);
+            Grid.SetRow(outputCard,narrow?1:0);Grid.SetColumn(outputCard,narrow?0:1);Grid.SetColumnSpan(outputCard,narrow?2:1);
+            dropZone.Margin=narrow?new Thickness(0):new Thickness(0,0,12,0);
+            outputCard.Margin=narrow?new Thickness(0,12,0,0):new Thickness(12,0,0,0);
+        }
+        top.SizeChanged+=(_,_)=>ApplyFilesColumns();top.Loaded+=(_,_)=>ApplyFilesColumns();ApplyFilesColumns();
+
+        var queueTitle=Studio.Title("Warteschlange");
+        var queueHeader=new Grid();
+        queueHeader.ColumnDefinitions.Add(new ColumnDefinition());
+        queueHeader.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        queueHeader.Children.Add(queueTitle);
+        Grid.SetColumn(queueProgress,1);queueProgress.VerticalAlignment=VerticalAlignment.Center;queueHeader.Children.Add(queueProgress);
+        var queueCard=Studio.Card(queueHeader,queueProgressBar,queueEmptyState,fileQueueList,Ui.Row(pauseQueueButton,resumeQueueButton,cancelQueueButton));
+        queueCard.Margin=new Thickness(0);
+
+        var content=Ui.Stack(top,queueCard);
         UpdateFileQueueEmptyState();
         RefreshQueueControls();
         return content;
     }
-
     private ListBox CreateFileQueueList()
     {
         var text=new FrameworkElementFactory(typeof(TextBlock));
@@ -244,6 +303,8 @@ public sealed partial class MainWindow
             fileQueue = new CancellationTokenSource(); queuePaused=false; queueResume=null;RefreshQueueControls();
             var token = fileQueue.Token;
             var format=exportFormat;
+            var speakerModel=c.Settings.DiarizeFileExports?c.Models.Catalog.FirstOrDefault(model=>model.Id=="wespeaker"):null;
+            var speakerPath=speakerModel is not null&&c.Models.IsInstalled(speakerModel)?c.Models.PathFor(speakerModel):null;
             if(queueProgress is not null)queueProgress.Text=$"0 of {files.Count} completed";
             if(queueProgressBar is not null){queueProgressBar.Maximum=files.Count;queueProgressBar.Value=0;}
             var completed=0; var failed=0;
@@ -258,6 +319,17 @@ public sealed partial class MainWindow
                     wave=c.TemporaryWave();
                     fileRows[i]=$"Decoding ({i+1}/{files.Count}) · "+Path.GetFileName(file);await AudioFiles.ConvertAsync(file,wave,token);
                     fileRows[i]=$"Transcribing ({i+1}/{files.Count}) · "+Path.GetFileName(file);var result=await c.TranscribeBackgroundAsync(wave,token);
+                    if(speakerPath is not null&&result.Segments.Count>0)
+                    {
+                        fileRows[i]=$"Sprecher erkennen ({i+1}/{files.Count}) · "+Path.GetFileName(file);
+                        try
+                        {
+                            using var speakers=new SpeakerDiarization();
+                            var labeled=await speakers.LabelAsync(wave,result.Segments,speakerPath,token);
+                            result=result with{Segments=SpeakerLabels.Prefix(labeled),Text=SpeakerLabels.Text(labeled)};
+                        }
+                        catch(Exception error) when(error is not OperationCanceledException){SafeLog.Write("FileSpeakerLabels",error);}
+                    }
                     result=result with {Text=OutputPipeline.Format(result.Text,c.Settings.OutputCasing),Segments=result.Segments.Select(s=>s with {Text=OutputPipeline.Format(s.Text,c.Settings.OutputCasing)}).ToList()};
                     var folder=string.IsNullOrWhiteSpace(c.Settings.FileOutputFolder)
                         ?Path.Combine(Path.GetDirectoryName(file)!,"Klang Transcripts")

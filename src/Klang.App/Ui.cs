@@ -11,16 +11,16 @@ internal static class Ui
         internal const double SpaceLg = 16;
         internal const double SpaceXl = 24;
         internal const double SpaceXxl = 32;
-        internal const double RadiusControl = 10;
-        internal const double RadiusCard = 12;
-        internal const double FontPageTitle = 26;
+        internal const double RadiusControl = 4;
+        internal const double RadiusCard = 8;
+        internal const double FontPageTitle = 30;
         internal const double FontSectionTitle = 16;
         internal const double FontBody = 13;
         internal const double FontMeta = 11.5;
         internal const double FontLabel = 10;
-        internal static readonly Thickness CardPadding = new(18, 16, 18, 16);
-        internal static readonly Thickness PagePadding = new(24, 22, 24, 0);
-        internal static readonly Thickness CompactPagePadding = new(14, 16, 14, 0);
+        internal static readonly Thickness CardPadding = new(20, 18, 20, 18);
+        internal static readonly Thickness PagePadding = new(28, 24, 28, 0);
+        internal static readonly Thickness CompactPagePadding = new(16, 18, 16, 0);
     }
 
     internal const string BarChartSvgIcon = "bar-chart";
@@ -39,6 +39,7 @@ internal static class Ui
     internal const string UndoSvgIcon = "undo";
     internal const string CloseSvgIcon = "x";
     internal static StackPanel Stack(params UIElement[] items) { var panel = new StackPanel(); foreach(var item in items) panel.Children.Add(item); return panel; }
+
     /// <summary>Renders a local SVG Repo icon in the foreground colour of its containing control.</summary>
     internal static UIElement Icon(string name, double size = 16) => SvgRepoIcons.Create(name, size);
     /* OLD KLANG BRANDING — PRESERVED
@@ -85,6 +86,25 @@ internal static class Ui
         catch { }
         RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
         return new Border { Width = size, Height = size, CornerRadius = new CornerRadius(size * .24), ClipToBounds = true, Child = image };
+    }
+    /// <summary>The transparent waveform mark for the narrow rail (no tile, no background).</summary>
+    internal static FrameworkElement SidebarMark(double height = 28)
+    {
+        var image = new System.Windows.Controls.Image { Height = height, Stretch = Stretch.Uniform, HorizontalAlignment = HorizontalAlignment.Center };
+        RenderOptions.SetBitmapScalingMode(image, BitmapScalingMode.HighQuality);
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.DecodePixelHeight = Math.Max(1, (int)Math.Round(height * 2));
+            bitmap.UriSource = new Uri("pack://application:,,,/Klang.App;component/Assets/klang-logo.png", UriKind.Absolute);
+            bitmap.EndInit();
+            bitmap.Freeze();
+            image.Source = bitmap;
+        }
+        catch { }
+        return image;
     }
     /// <summary>The wide liquid-glass brand lockup, decoded sharply for the requested display width.</summary>
     internal static FrameworkElement BrandLogo(double width = 340)
@@ -178,7 +198,7 @@ internal static class Ui
     internal static Border Panel(params UIElement[] elements)
     {
         // A clear but fine contour keeps content from floating in the background.
-        var panel = new Border { BorderThickness = new Thickness(1), Padding = Tokens.CardPadding, Margin = new Thickness(0,0,0,12), Child = Stack(elements), CornerRadius = new CornerRadius(Tokens.RadiusCard) };
+        var panel = new Border { BorderThickness = new Thickness(0), Padding = Tokens.CardPadding, Margin = new Thickness(0,0,0,12), Child = Stack(elements), CornerRadius = new CornerRadius(Tokens.RadiusCard) };
         panel.SetResourceReference(Border.BackgroundProperty,"Card");
         panel.SetResourceReference(Border.BorderBrushProperty,"Border");
         return panel;
@@ -200,11 +220,11 @@ internal static class Ui
         var group = new StackPanel { Margin = new Thickness(0,0,0,18) };
         if (!string.IsNullOrWhiteSpace(title))
         {
-            var label = new TextBlock { Text = title.ToUpperInvariant(), FontSize = 11, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4,0,0,8) };
-            label.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+            var label = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4,0,0,8) };
+            label.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
             group.Children.Add(label);
         }
-        var card = new Border { CornerRadius = new CornerRadius(12), BorderThickness = new Thickness(1) };
+        var card = new Border { CornerRadius = new CornerRadius(Tokens.RadiusCard), BorderThickness = new Thickness(0) };
         card.SetResourceReference(Border.BackgroundProperty, "Card");
         card.SetResourceReference(Border.BorderBrushProperty, "Border");
         var stack = new StackPanel();

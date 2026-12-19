@@ -67,20 +67,21 @@ public sealed class AudioCaptureService : IAudioCaptureService, IMMNotificationC
             {
                 if (done.Task.IsCompleted) return;
                 writer.Write(e.Buffer, 0, e.BytesRecorded);
-                float peak = 0; double squareSum=0; var samples=0;
-                if (capture.WaveFormat.BitsPerSample == 32)
-                {
-                    var floating=capture.WaveFormat.Encoding==WaveFormatEncoding.IeeeFloat||capture.WaveFormat is WaveFormatExtensible extensible&&extensible.SubFormat==new Guid("00000003-0000-0010-8000-00aa00389b71");
-                    for (int i = 0; i + 3 < e.BytesRecorded; i += 4){var sample=floating?BitConverter.ToSingle(e.Buffer,i):BitConverter.ToInt32(e.Buffer,i)/2147483648f;if(float.IsFinite(sample)){peak=Math.Max(peak,Math.Abs(sample));squareSum+=(double)sample*sample;samples++;}}
-                }
-                else if (capture.WaveFormat.BitsPerSample == 16)
-                    for (int i = 0; i + 1 < e.BytesRecorded; i += 2) { var sample=BitConverter.ToInt16(e.Buffer, i) / 32768f; peak = Math.Max(peak, Math.Abs(sample)); squareSum+=(double)sample*sample;samples++; }
-                // RMS reflects sustained speech rather than a single click. The square-root
-                // response makes quiet natural speech visible without letting a peak pin the UI.
-                var rms=samples==0?0:Math.Sqrt(squareSum/samples);
-                var level=Math.Clamp((float)(Math.Sqrt(rms)*2.2),0,1);
-                Level?.Invoke(level);
             }
+            // Measure outside the writer lock: a slow disk write must never delay the level
+            // loop, and the level loop must never delay the audio callback's file write.
+            float peak = 0; double squareSum=0; var samples=0;
+            if (capture.WaveFormat.BitsPerSample == 32)
+            {
+                var floating=capture.WaveFormat.Encoding==WaveFormatEncoding.IeeeFloat||capture.WaveFormat is WaveFormatExtensible extensible&&extensible.SubFormat==new Guid("00000003-0000-0010-8000-00aa00389b71");
+                for (int i = 0; i + 3 < e.BytesRecorded; i += 4){var sample=floating?BitConverter.ToSingle(e.Buffer,i):BitConverter.ToInt32(e.Buffer,i)/2147483648f;if(float.IsFinite(sample)){peak=Math.Max(peak,Math.Abs(sample));squareSum+=(double)sample*sample;samples++;}}
+            }
+            else if (capture.WaveFormat.BitsPerSample == 16)
+                for (int i = 0; i + 1 < e.BytesRecorded; i += 2) { var sample=BitConverter.ToInt16(e.Buffer, i) / 32768f; peak = Math.Max(peak, Math.Abs(sample)); squareSum+=(double)sample*sample;samples++; }
+            // RMS reflects sustained speech rather than a single click. The square-root
+            // response makes quiet natural speech visible without letting a peak pin the UI.
+            var rms=samples==0?0:Math.Sqrt(squareSum/samples);
+            Level?.Invoke(Math.Clamp((float)(Math.Sqrt(rms)*2.2),0,1));
         };
         capture.RecordingStopped += (_, e) =>
         {

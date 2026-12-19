@@ -338,10 +338,10 @@ public sealed class OverlayLayoutTests
             overlay.ShowLivePartial(TwoLineLiveText);
             Assert.True(overlay.SeasonalIconActive);
             Assert.Equal(60, overlay.SeasonalTopOverhang);
-            // No fixed cap: the window grows past the zone minimum for the tall hat. The
-            // side zones are rotated, so the hat overhang grows their width instead.
+            // No fixed cap: the window grows past the zone minimum for the tall hat and the
+            // live card. The hat is upright above the pill in every zone, so it grows height.
             var minimum = OverlaySnapGeometry.WindowSizeFor(position, livePanelVisible: true);
-            var grown = overlay.IsVerticalLayout ? overlay.Width > minimum.Width : overlay.Height > minimum.Height;
+            var grown = overlay.Height > minimum.Height;
             Assert.True(grown, $"{position}: window={overlay.Width:0.#}x{overlay.Height:0.#}, minimum={minimum.Width:0.#}x{minimum.Height:0.#}");
 
             var (pillHost, pill, _) = LayOut(overlay);
@@ -420,9 +420,9 @@ public sealed class OverlayLayoutTests
     /// The pill's visual bounds. The side zones rotate it by 90 degrees around its
     /// centre, so the layout slot swaps width and height.
     /// </summary>
-    private static Rect VisualRect(RecordingOverlay overlay, Rect pillRect) => overlay.IsVerticalLayout
-        ? new Rect(pillRect.Left + (pillRect.Width - pillRect.Height) / 2, pillRect.Top + (pillRect.Height - pillRect.Width) / 2, pillRect.Height, pillRect.Width)
-        : pillRect;
+    // The side zones rotate during layout now, so the layout slot is already the visual
+    // box: swapping the axes again would report a rectangle that no longer exists.
+    private static Rect VisualRect(RecordingOverlay overlay, Rect pillRect) => pillRect;
 
     private static Rect PillRect(RecordingOverlay overlay, System.Windows.Controls.Grid pillHost, System.Windows.Controls.Border pill)
     {

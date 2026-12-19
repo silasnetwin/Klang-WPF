@@ -66,12 +66,25 @@ public sealed class SettingsStore
                 if(string.Equals(value.ReleaseChannel,"development",StringComparison.OrdinalIgnoreCase))value.ReleaseChannel="stable";
                 value.SchemaVersion=7;
             }
+            // Version 8 turns on spoken punctuation. It stays a visible toggle on the
+            // recognition page, so dictating about punctuation can turn it off again.
+            if(!document.RootElement.TryGetProperty("SchemaVersion",out version)||version.GetInt32()<8)
+            {
+                value.SpokenPunctuation=true;
+                value.SchemaVersion=8;
+            }
             value.Validate();return value;
         }
         catch (Exception e) when (e is JsonException or InvalidDataException or InvalidOperationException or FormatException)
         {
-            File.Move(path, path + ".recovered-" + DateTime.UtcNow.Ticks);
+            try { File.Move(path, path + ".recovered-" + DateTime.UtcNow.Ticks); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             RecoveryMessage = "Settings were damaged. Defaults have been restored and the old file has been preserved.";
+            return new();
+        }
+        catch (Exception e) when (e is IOException or UnauthorizedAccessException)
+        {
+            // A locked or unreadable file must not take the whole app down at startup.
+            RecoveryMessage = "Settings could not be read. Defaults are used for this session.";
             return new();
         }
     }
@@ -118,6 +131,8 @@ public sealed class HistoryRepository
             CREATE TABLE IF NOT EXISTS delivery_receipts(id TEXT PRIMARY KEY);
             CREATE TABLE IF NOT EXISTS voice_daily(day TEXT NOT NULL, language TEXT NOT NULL, dictations INTEGER NOT NULL, words INTEGER NOT NULL, duration REAL NOT NULL, changed INTEGER NOT NULL, recognition_count INTEGER NOT NULL, recognition REAL NOT NULL, insertion_count INTEGER NOT NULL, insertion REAL NOT NULL, PRIMARY KEY(day,language));
             CREATE TABLE IF NOT EXISTS dictation_verified_daily(day TEXT PRIMARY KEY, dictations INTEGER NOT NULL, improved INTEGER NOT NULL, processing_count INTEGER NOT NULL, processing_seconds REAL NOT NULL);
+            CREATE INDEX IF NOT EXISTS idx_history_stamp ON history(stamp);
+            CREATE INDEX IF NOT EXISTS idx_history_application ON history(application);
             """;
         cmd.ExecuteNonQuery();
     }
@@ -208,7 +223,7 @@ public sealed class HistoryRepository
     public void Delete(long id) { using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "DELETE FROM history WHERE id=$id"; cmd.Parameters.AddWithValue("$id", id); if(cmd.ExecuteNonQuery()>0)Changed?.Invoke(); }
     public bool UpdateRetainedText(long id,string text)
     {
-        if(id<=0||string.IsNullOrWhiteSpace(text)||text.Length>50000)throw new ArgumentException("Enter 1â€“50,000 characters of saved text.");
+        if(id<=0||string.IsNullOrWhiteSpace(text)||text.Length>50000)throw new ArgumentException("Enter 1–50,000 characters of saved text.");
         using var db=Open();using var command=db.CreateCommand();command.CommandText="UPDATE history SET enhanced=$text WHERE id=$id";command.Parameters.AddWithValue("$id",id);command.Parameters.AddWithValue("$text",text);return command.ExecuteNonQuery()==1;
     }
     /// <summary>Explicit session undo only. Does not replay usage, timing or delivery aggregates.</summary>

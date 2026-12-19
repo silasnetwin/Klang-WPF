@@ -125,6 +125,9 @@ public static partial class SpokenInstructions
     // sentence about English, translations, or grammar from being treated as an instruction.
     public static SpokenRequest Parse(string text)
     {
+        // Defensive bound: the command regexes are not written for pathological
+        // multi-kilobyte input and a hang here would stall a dictation.
+        if (text.Length > 20_000) return new(text, SpokenAction.None);
         var prompt = Regex.Match(text, @"(?:[,.;!?]\s*|\s+)(?:bitte\s+)?(?:mach(?:e)?\s+(?:mir\s+)?(?:daraus|aus\s+(?:diesem|dem)\s+text)\s+(?:bitte\s+)?(?:einen?\s+)?(?:guten?\s+|optimierten?\s+)?prompt\s+f[uü]r\s+chat\s*gpt|(?:turn|make)\s+(?:this|that)\s+into\s+(?:a\s+)?(?:chat\s*gpt\s+prompt|prompt\s+for\s+chat\s*gpt))\s*(?:bitte|please)?[.!?]*\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant);
         if (prompt.Success && prompt.Index > 0&&IsIntentionalBoundary(text,prompt.Index)) return new(ContentBeforeCommand(text,prompt.Index), SpokenAction.ChatGptPrompt);
         foreach(var (pattern,action) in NaturalCommandPatterns)

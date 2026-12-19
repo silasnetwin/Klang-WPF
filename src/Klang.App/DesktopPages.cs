@@ -27,10 +27,10 @@ public sealed partial class MainWindow
         Button NavButton(string label,string key,string path)
         {
             var button=Ui.Button("",()=>Navigate(key));
-            var labelBlock=new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0),FontSize=13};
+            var labelBlock=new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,0,0),FontSize=12.5};
             button.Tag=labelBlock;
             // The accent bar makes the current destination visible even without colour.
-            var indicator=new Border{Width=3,Height=16,CornerRadius=new CornerRadius(2),Margin=new Thickness(0,0,8,0),VerticalAlignment=VerticalAlignment.Center,Visibility=Visibility.Collapsed};
+            var indicator=new Border{Width=3,Height=15,CornerRadius=new CornerRadius(2),Margin=new Thickness(0,0,9,0),VerticalAlignment=VerticalAlignment.Center,Visibility=Visibility.Collapsed};
             indicator.SetResourceReference(Border.BackgroundProperty,"Accent");
             railIndicators[key]=indicator;
             button.Content=new StackPanel
@@ -47,8 +47,11 @@ public sealed partial class MainWindow
             button.HorizontalAlignment=HorizontalAlignment.Stretch;
             button.HorizontalContentAlignment=HorizontalAlignment.Left;
             button.Style=(Style)FindResource("SidebarNavigationButton");
-            button.MinHeight=40;button.Height=40;button.Padding=new Thickness(16,4,12,4);button.Margin=new Thickness(0,2,0,2);button.BorderThickness=new Thickness(0);
-            button.SetResourceReference(Control.BackgroundProperty,"Transparent");
+            // Inset rows read as one quiet list instead of a full-width block.
+            button.MinHeight=38;button.Height=38;button.Padding=new Thickness(14,4,12,4);button.Margin=new Thickness(10,2,10,2);button.BorderThickness=new Thickness(0);
+            // A real transparent brush, not a resource lookup: a null background is not
+            // hit-testable, which made the whole row (except its text) dead.
+            button.Background = Brushes.Transparent;
             button.SetResourceReference(Control.ForegroundProperty,"TextSecondary");
             railButtons[key]=button;
             button.ToolTip=label;
@@ -57,7 +60,12 @@ public sealed partial class MainWindow
         }
 
         // Align the mark with the navigation rows instead of pinning it to the rail edge.
-        var brand=new Border{Child=Ui.BrandLogoTrimmed(30),Margin=new Thickness(16,16,4,18),HorizontalAlignment=HorizontalAlignment.Left};
+        var brand=new Border{Child=Ui.BrandLogoTrimmed(30),Margin=new Thickness(16,16,4,18),HorizontalAlignment=HorizontalAlignment.Left,Cursor=System.Windows.Input.Cursors.Hand,ToolTip="Doppelklick: Sidebar ein- oder ausklappen",Background=Brushes.Transparent};
+        // The brand sits inside the 38 px caption area. Without this flag Windows treats
+        // a double-click as "maximize" before the WPF handler ever sees it.
+        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(brand,true);
+        System.Windows.Automation.AutomationProperties.SetName(brand,"Sidebar ein- oder ausklappen");
+        brand.MouseLeftButtonDown+=(_,e)=>{ if(e.ClickCount==2){ ToggleNavigationRail(); e.Handled=true; } };
         navigationBrand=brand;
         var main=new StackPanel{Margin=new Thickness(0,0,0,0),VerticalAlignment=VerticalAlignment.Top};
         foreach(var (label,key,path) in new[]
@@ -69,7 +77,7 @@ public sealed partial class MainWindow
         }) main.Children.Add(NavButton(label,key,path));
         // Settings is pinned to the bottom, visually detached from the four main destinations.
         var settings=NavButton("Einstellungen","Settings",Ui.SettingsSvgIcon);
-        settings.Margin=new Thickness(0,0,0,14);
+        settings.Margin=new Thickness(10,0,10,14);
         var panel=new DockPanel();
         DockPanel.SetDock(brand,Dock.Top);panel.Children.Add(brand);
         DockPanel.SetDock(settings,Dock.Bottom);panel.Children.Add(settings);
@@ -82,7 +90,8 @@ public sealed partial class MainWindow
             Padding=new Thickness(0)
         };
         mainNavigationRail=rail;
-        rail.SetResourceReference(Border.BackgroundProperty,"Sidebar");rail.SetResourceReference(Border.BorderBrushProperty,"Line");return rail;
+        // Same tone as the window with a hairline: a black slab beside the content reads heavy.
+        rail.SetResourceReference(Border.BackgroundProperty,"WindowBackground");rail.SetResourceReference(Border.BorderBrushProperty,"Line");return rail;
     }
 
     private sealed record SettingsPageDef(string Key,string Label,string Description,bool HeaderSave,string SearchTerms);
@@ -163,56 +172,25 @@ public sealed partial class MainWindow
         public string AutomationName=>$"{Page} - {Description}";
     }
 
-    /// <summary>One navigation pill; the selected one uses the single accent wash.</summary>
-    private static Button NavPill(string label,bool selected,double fontSize)
-    {
-        var button=new Button
-        {
-            Content=label,
-            Height=26,
-            MinHeight=0,
-            Padding=new Thickness(10,0,10,0),
-            Margin=new Thickness(0,0,6,6),
-            FontSize=fontSize,
-            BorderThickness=new Thickness(1),
-            HorizontalContentAlignment=HorizontalAlignment.Center,
-            Cursor=System.Windows.Input.Cursors.Hand,
-            ToolTip=label
-        };
-        AutomationProperties.SetName(button,label);
-        button.SetResourceReference(Control.BackgroundProperty,selected?"AccentSoft":"Transparent");
-        button.SetResourceReference(Control.ForegroundProperty,selected?"Accent":"TextSecondary");
-        button.SetResourceReference(Control.BorderBrushProperty,"Transparent");
-        return button;
-    }
-
     /// <summary>
-    /// One rail and one content column. The seven sections are pills on wide windows and a
-    /// picker on narrow ones; the pages of the active section form a second, smaller row.
-    /// Every pill is a real button and the whole label is clickable.
+    /// Plain settings: native WPF controls, one search field and two pickers.
+    /// No pills, no studio cards and no second responsive navigation.
     /// </summary>
     private UIElement SettingsWorkspace(string selected,UIElement content)
     {
         var selectedPage=SettingsPage(selected) ?? SettingsSections[0].Pages[0];
         var selectedSection=SettingsSectionFor(selectedPage.Key)!;
         var root=new Grid();
+        // Native controls inside settings, and no decorative card fill.
 
         var searchBox=Ui.Input(settingsSearchText);
-        searchBox.ToolTip="Nach Bereich, Seite oder Einstellungsname suchen";
-        searchBox.Padding=new Thickness(30,0,12,0);
-        AutomationProperties.SetName(searchBox,"Search settings");
-        var searchRow=new Grid();
-        searchRow.Children.Add(searchBox);
-        var searchIcon=(FrameworkElement)Ui.Icon(Ui.SearchSvgIcon,14);
-        searchIcon.HorizontalAlignment=HorizontalAlignment.Left;searchIcon.VerticalAlignment=VerticalAlignment.Center;
-        searchIcon.Margin=new Thickness(9,0,0,0);searchIcon.IsHitTestVisible=false;
-        searchRow.Children.Add(searchIcon);
-
+        searchBox.ToolTip="Nach Einstellung suchen";
+        searchBox.Margin=new Thickness(0,0,0,8);
+        AutomationProperties.SetName(searchBox,"Einstellungen durchsuchen");
         var noMatches=Ui.Text("Keine passenden Einstellungen gefunden.",12);
-        noMatches.Margin=new Thickness(2,8,0,0);
+        noMatches.Margin=new Thickness(0,4,0,0);
         noMatches.Visibility=Visibility.Collapsed;
-
-        var searchResults=new ListBox{MaxHeight=176,Margin=new Thickness(0,8,0,0),Visibility=Visibility.Collapsed};
+        var searchResults=new ListBox{MaxHeight=176,Margin=new Thickness(0,4,0,8),Visibility=Visibility.Collapsed};
         AutomationProperties.SetName(searchResults,"Matching settings");
         var resultTemplate=new DataTemplate(typeof(SettingsSearchResult));
         var resultStack=new FrameworkElementFactory(typeof(StackPanel));
@@ -224,40 +202,17 @@ public sealed partial class MainWindow
         resultDescription.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(SettingsSearchResult.Description)));
         resultDescription.SetValue(TextBlock.FontSizeProperty,12d);
         resultDescription.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        resultStack.AppendChild(resultLabel);
-        resultStack.AppendChild(resultDescription);
+        resultStack.AppendChild(resultLabel);resultStack.AppendChild(resultDescription);
         resultTemplate.VisualTree=resultStack;
         searchResults.ItemTemplate=resultTemplate;
 
-        var sections=new WrapPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,0,4)};
-        foreach(var section in SettingsSections)
-        {
-            var pill=NavPill(section.Label,section.Key==selectedSection.Key,12);
-            pill.Click+=(_,_)=>{ settingsSearchTargetKey=null; Navigate(section.Pages[0].Key); };
-            sections.Children.Add(pill);
-        }
-        var sectionBar=new ScrollViewer{Content=sections,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,Focusable=false};
-        AutomationProperties.SetName(sectionBar,"Settings sections");
-
-        var pages=new WrapPanel{VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,0,4)};
-        foreach(var page in selectedSection.Pages)
-        {
-            var pill=NavPill(page.Label,page.Key==selectedPage.Key,11);
-            pill.Click+=(_,_)=>{ settingsSearchTargetKey=null; Navigate(page.Key); };
-            pages.Children.Add(pill);
-        }
-        var pageBar=new ScrollViewer{Content=pages,HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,VerticalScrollBarVisibility=ScrollBarVisibility.Disabled,Focusable=false,Visibility=selectedSection.Pages.Length>1?Visibility.Visible:Visibility.Collapsed};
-        AutomationProperties.SetName(pageBar,"Settings pages");
-
-        // A cached settings page keeps its pickers, so Navigate synchronizes them from the
-        // live route. The guard keeps that sync from navigating again.
         var sectionChoice=Ui.Choice(SettingsSections.Select(x=>x.Label),selectedSection.Label,label=>
         {
             if(syncingSettingsPickers)return;
             var target=SettingsSections.First(x=>x.Label==label);
             if(target.Key!=SettingsSectionFor(currentPage)?.Key){settingsSearchTargetKey=null;Navigate(target.Pages[0].Key);}
         });
-        sectionChoice.Margin=new Thickness(0,0,0,8);sectionChoice.HorizontalAlignment=HorizontalAlignment.Stretch;sectionChoice.Visibility=Visibility.Collapsed;
+        sectionChoice.Width=220;sectionChoice.Margin=new Thickness(0,0,8,0);
         AutomationProperties.SetName(sectionChoice,"Settings section");
         var pageChoice=Ui.Choice(selectedSection.Pages.Select(x=>x.Label),selectedPage.Label,label=>
         {
@@ -265,23 +220,20 @@ public sealed partial class MainWindow
             var target=selectedSection.Pages.First(x=>x.Label==label);
             if(target.Key!=currentPage){settingsSearchTargetKey=null;Navigate(target.Key);}
         });
-        pageChoice.Margin=new Thickness(0,0,0,8);pageChoice.HorizontalAlignment=HorizontalAlignment.Stretch;pageChoice.Visibility=Visibility.Collapsed;
+        pageChoice.Width=240;pageChoice.Margin=new Thickness(0);
         AutomationProperties.SetName(pageChoice,"Settings page");
         settingsPickers[selectedPage.Key]=(sectionChoice,pageChoice);
 
-        var toolbar=new StackPanel{Margin=new Thickness(0,0,0,8),MaxWidth=760,HorizontalAlignment=HorizontalAlignment.Stretch};
-        toolbar.Children.Add(searchRow);
-        toolbar.Children.Add(searchResults);
-        toolbar.Children.Add(noMatches);
-        toolbar.Children.Add(sectionBar);
-        toolbar.Children.Add(pageBar);
-        toolbar.Children.Add(sectionChoice);
-        toolbar.Children.Add(pageChoice);
+        var pickers=new WrapPanel{Margin=new Thickness(0,0,0,10)};
+        pickers.Children.Add(Labeled("Bereich",sectionChoice));
+        pickers.Children.Add(Labeled("Seite",pageChoice));
+        var toolbar=new StackPanel{Margin=new Thickness(0,0,0,10),MaxWidth=920,HorizontalAlignment=HorizontalAlignment.Left};
+        toolbar.Children.Add(searchBox);toolbar.Children.Add(searchResults);toolbar.Children.Add(noMatches);toolbar.Children.Add(pickers);
         root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         root.RowDefinitions.Add(new RowDefinition());
         root.Children.Add(toolbar);
 
-        var bodyHost=new Grid{HorizontalAlignment=HorizontalAlignment.Stretch,MaxWidth=760};
+        var bodyHost=new Grid{HorizontalAlignment=HorizontalAlignment.Stretch,MaxWidth=920};
         bodyHost.Children.Add(content);
         var bodyScroll=new ScrollViewer
         {
@@ -294,6 +246,16 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(bodyScroll,"Settings content");
         Grid.SetRow(bodyScroll,1);
         root.Children.Add(bodyScroll);
+
+        static StackPanel Labeled(string text,ComboBox combo)
+        {
+            var stack=new StackPanel{Margin=new Thickness(0,0,12,0)};
+            var label=new TextBlock{Text=text,FontSize=11,Margin=new Thickness(0,0,0,4)};
+            label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+            combo.Margin=new Thickness(0);
+            stack.Children.Add(label);stack.Children.Add(combo);
+            return stack;
+        }
 
         void UpdateSearchResults(bool restoreTarget)
         {
@@ -345,17 +307,6 @@ public sealed partial class MainWindow
             settingsSearchTargetKey=result.Key;
             Navigate(result.Key);
         };
-
-        void ApplyLayout()
-        {
-            var compact=root.ActualWidth>0&&root.ActualWidth<700;
-            sectionBar.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
-            pageBar.Visibility=compact||selectedSection.Pages.Length<=1?Visibility.Collapsed:Visibility.Visible;
-            sectionChoice.Visibility=compact?Visibility.Visible:Visibility.Collapsed;
-            pageChoice.Visibility=compact&&selectedSection.Pages.Length>1?Visibility.Visible:Visibility.Collapsed;
-        }
-        root.SizeChanged+=(_,_)=>ApplyLayout();
-        ApplyLayout();
         return root;
     }
 }

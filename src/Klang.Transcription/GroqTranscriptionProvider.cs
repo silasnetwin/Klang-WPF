@@ -174,14 +174,14 @@ public sealed class GroqTranscriptionProvider : ICloudTranscriptionProvider, IDi
 
             var text = String(root, "text") is { } rawText ? TextProcessing.Clean(rawText) : "";
             var language = NormalizeLanguage(String(root, "language"), requested);
-            var duration = Number(root, "duration");
+            var duration = Seconds(Number(root, "duration"));
             var segments = new List<TranscriptSegment>();
             if (root.TryGetProperty("segments", out var segmentArray) && segmentArray.ValueKind == JsonValueKind.Array)
             {
                 foreach (var segment in segmentArray.EnumerateArray())
                 {
-                    var start = Number(segment, "start");
-                    var end = Math.Max(start, Number(segment, "end"));
+                    var start = Seconds(Number(segment, "start"));
+                    var end = Math.Max(start, Seconds(Number(segment, "end")));
                     var segmentText = String(segment, "text") is { } value ? TextProcessing.Clean(value) : "";
                     if (segmentText.Length == 0) continue;
                     segments.Add(new(TimeSpan.FromSeconds(Math.Max(0, start)), TimeSpan.FromSeconds(end), segmentText));
@@ -214,6 +214,9 @@ public sealed class GroqTranscriptionProvider : ICloudTranscriptionProvider, IDi
 
     private static double Number(JsonElement element, string property) =>
         element.TryGetProperty(property, out var value) && value.ValueKind == JsonValueKind.Number ? value.GetDouble() : 0;
+
+    /// <summary>A hostile or broken response must not overflow TimeSpan.</summary>
+    private static double Seconds(double value) => double.IsFinite(value) ? Math.Clamp(value, 0, 86_400) : 0;
 
     private static CancellationTokenSource Deadline(CancellationToken token, TimeSpan timeout)
     {

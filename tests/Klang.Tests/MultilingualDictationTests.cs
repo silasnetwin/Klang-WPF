@@ -27,6 +27,22 @@ public sealed class MultilingualDictationTests
         var settings=new AppSettings{CorrectObviousMistakes=true,AutomaticPunctuation=true,RemoveFillers=true,CustomWords=["GitHub","PowerShell","Codex","Unreal Engine"]};
         Assert.Equal(input,OutputPipeline.Prepare(input,settings));
     }
+    [Fact]
+    public void EveryEngineExposesItsDocumentedLanguageSet()
+    {
+        // Whisper keeps the broad list, Parakeet exactly the 25 European languages,
+        // Qwen its 30 codes, and Swiss German is understood as German by Whisper.
+        Assert.True(Languages.All.Count >= 95, $"The Whisper language list shrank to {Languages.All.Count}.");
+        Assert.Equal("de", Languages.SpeechCode("gsw"));
+        using var parakeet = new ParakeetEngine();
+        Assert.Equal(25, parakeet.Capabilities.Languages.Count(code => code != "auto"));
+        var qwen = QwenLanguages.Codes.Where(code => code != "auto").ToArray();
+        Assert.Equal(30, qwen.Length);
+        Assert.Contains("zh", qwen);
+        Assert.Contains("yue", qwen);
+        Assert.All(QwenLanguages.Codes, code => Assert.False(string.IsNullOrWhiteSpace(QwenLanguages.NameFor(code) ?? (code == "auto" ? "auto" : null)), $"No display name for {code}."));
+    }
+
     [Fact] public void OrdinaryDictationNeverStartsModelCorrectionEvenWithLegacyPreferenceEnabled()
     {
         Exception? failure=null;

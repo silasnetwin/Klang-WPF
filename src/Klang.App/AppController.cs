@@ -96,6 +96,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public bool SpeechSupportsLanguageSelection=>SpeechEngineName!="NeMo-Speech.cpp";
     public string SpeechLanguageSummary=>IsCloudActive
         ?"Groq erkennt viele Sprachen. Wähle Deutsch (de) für stabile Ergebnisse oder Automatisch für gemischte Sprache."
+        :SpeechEngineName=="Qwen3-ASR"
+            ?"Qwen3-ASR erkennt 30 Sprachen und 22 chinesische Dialekte. Die Dialekte laufen über Chinesisch oder Automatisch; wähle sonst deine Sprache direkt."
         :SpeechSupportsLanguageSelection
             ?"Wähle Deutsch (de) für bessere Erkennung, oder Automatisch für mehrsprachige Sprache. Englische Fachbegriffe werden nicht übersetzt."
             :"Parakeet ist mehrsprachig. Wähle Deutsch (de) als bevorzugte Sprache oder Automatisch für gemischte Sprache. Wenn die Erkennung ins Englische driftet, nutze ein Whisper-Modell mit Deutsch.";
@@ -180,6 +182,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     {
         WhisperEngine.ConfigureBackend(Settings.QuietMode?ProcessingDevice.Cpu:Settings.ProcessingDevice,
             Settings.QuietMode?Math.Min(2,Settings.CpuThreads==0?2:Settings.CpuThreads):Settings.CpuThreads);
+        WhisperEngine.ConfigureFastDecoding(Settings.FastDecoding);
         LocalEnhancementEngine.ConfigureBackend(Settings.ProcessingDevice);
         var parakeetThreads=Settings.QuietMode?Settings.QuietParakeetThreads:Settings.ParakeetThreads;
         if (Speech is TranscriptionEngineRouter router){router.ConfigureHotwords(Settings.CustomWords);router.ConfigureParakeetThreads(parakeetThreads);}
@@ -239,6 +242,10 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private float pendingLevel;
     private int levelDispatchQueued;
     private bool audioReceived;
+    private string speakerSummary="", speakerTranscript="";
+    /// <summary>Speaker count of the last dictation, shown on Home. Never part of the inserted text.</summary>
+    public string LastSpeakerSummary=>speakerSummary;
+    public string LastSpeakerTranscript=>speakerTranscript;
     private string livePreview="";
     public string LivePreview { get => livePreview; private set { livePreview=value; Changed(); } }
     private CancellationTokenSource? previewCts;
@@ -741,6 +748,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private async Task FinishDictationAsync()
     {
         if (operation is null || recording is null) return;
+        // A new dictation owns the speaker badge; a failed or plain run leaves it empty.
+        speakerSummary="";speakerTranscript="";
+        Changed(nameof(LastSpeakerSummary));Changed(nameof(LastSpeakerTranscript));
         var token = operation.Token;
         string? checkOriginal=null,checkFinal=null;bool checkConfirmed=false;
         try
@@ -764,7 +774,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             feedback.Play(Settings.Sounds, FeedbackSound.Finished);
             try { await speechWarmup; } catch(OperationCanceledException) when(token.IsCancellationRequested) { throw; }
             catch(Exception error) { SafeLog.Write("SpeechWarmup",error); }
-            var result = await TranscribeAsync(recording, token,() => MarkTiming("T4"),() => { MarkTiming("T5"); ProcessingStage("ASR"); },target is null?WritingSurface.Neutral:WritingContext.Detect(target.Executable,target.WindowTitle)); MarkTiming("T6"); ProcessingStage("Text"); token.ThrowIfCancellationRequested();
+            var result = await TranscribeAsync(recording, token,() => MarkTiming("T4"),() => { MarkTiming("T5"); ProcessingStage("ASR"); },target is null?WritingSurface.Neutral:WritingContext.Detect(target.Executable,target.WindowTitle),diarize: Settings.DiarizeDictations); MarkTiming("T6"); ProcessingStage("Text"); token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(result.Text))
             {
                 if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Dictation",("stage","transcript_empty"),("audio_received",audioReceived));
@@ -783,7 +793,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             string improved=text==result.Text?"":text;
             insertion.ForgetReceipt();LastText = text;
             Machine.Move(OperationState.Inserting); Status = "Inserting text";Readiness=new(ReadinessStage.Inserting);
-            MarkTiming("T10");ProcessingStage("Einfügen");
+            MarkTiming("T10");ProcessingStage("Einf.");
             if(await InsertAsync(target, text, token,point => MarkTiming(point)))
             {
                 MarkTiming("T11");CompleteTimings(true);
@@ -813,7 +823,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
 #endif
             insertion.CancelCaretRestore(); try{Clipboard.ClearSnapshot();}catch(Exception clipboardError){SafeLog.Write("ClipboardSnapshot",clipboardError);} speechWarmup=Task.CompletedTask;ducker.Dispose(); DeleteRecording(); Reset(); Readiness=new(ReadinessStage.Ready); }
     }
-    public async Task<TranscriptionResult> TranscribeAsync(string wave, CancellationToken token,Action? preprocessed=null,Action? recognitionStarted=null,WritingSurface surface=WritingSurface.Neutral)
+    public async Task<TranscriptionResult> TranscribeAsync(string wave, CancellationToken token,Action? preprocessed=null,Action? recognitionStarted=null,WritingSurface surface=WritingSurface.Neutral,bool diarize=false)
     {
         var signal=await Task.Run(()=>AudioFiles.Analyze(wave,token),token);
         preprocessed?.Invoke();
@@ -863,6 +873,24 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                 SafeLog.WriteDiagnostic("SpeechLanguage",("requested",outcome.RequestedLanguage),("reported",outcome.Result.Language),("model",LastSpeechModel));
                 if(outcome.Provider==TranscriptionProviderKind.Local&&outcome.ModelId!=EffectiveSpeechModel)
                     Status="Using "+(Models.Catalog.FirstOrDefault(m=>m.Id==outcome.ModelId)?.Name??outcome.ModelId)+" while the preferred model is unavailable";
+            }
+            // Speaker turns are display metadata only: the returned text (what gets
+            // inserted) stays exactly as recognized. Runs before the temp WAV is deleted.
+            if(diarize&&outcome.Result.Segments.Count>0)
+            {
+                try
+                {
+                    var speakerModel=Models.Catalog.FirstOrDefault(model=>model.Id=="wespeaker");
+                    if(speakerModel is not null&&Models.IsInstalled(speakerModel))
+                    {
+                        using var speakers=new Klang.Meetings.SpeakerDiarization();
+                        var labeled=await speakers.LabelAsync(prepared,outcome.Result.Segments,Models.PathFor(speakerModel),token);
+                        speakerSummary=SpeakerLabels.Summary(labeled);
+                        speakerTranscript=SpeakerLabels.Text(labeled);
+                        Changed(nameof(LastSpeakerSummary));Changed(nameof(LastSpeakerTranscript));
+                    }
+                }
+                catch(Exception error) when(error is not OperationCanceledException){SafeLog.Write("SpeakerLabels",error);}
             }
             return outcome.Result;
         }

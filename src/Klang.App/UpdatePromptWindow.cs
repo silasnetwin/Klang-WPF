@@ -119,7 +119,6 @@ public sealed class UpdatePromptWindow : ThemedWindow
                     throw new InvalidDataException("Die Update-Datei wurde nach dem Download verändert. Bitte erneut herunterladen.");
             }
             status.Text = "Starte Installer…";
-            installStarted = true;
             // A new version is being installed: clear the postpone and save the notify choice.
             settings.SkippedUpdateVersion = "";
             saveSettings();
@@ -128,6 +127,8 @@ public sealed class UpdatePromptWindow : ThemedWindow
                 UseShellExecute = true,
                 Arguments = $"--update --wait-pid {Environment.ProcessId}"
             });
+            // Only after the installer really started: a failed start keeps the dialog usable.
+            installStarted = true;
             Close();
             quit();
         }

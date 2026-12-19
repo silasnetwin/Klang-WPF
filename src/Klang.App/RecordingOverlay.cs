@@ -214,12 +214,9 @@ public sealed class RecordingOverlay : ThemedWindow
         recordingRow.Visibility=Visibility.Collapsed;
         Grid.SetRow(recordingRow,2);compact.Children.Add(recordingRow);
 
-        var pillTransform=new TransformGroup();
-        // The side zones rotate the whole pill by 90 degrees; the slide-in offset is
-        // applied after the rotation in the same group.
-        pillTransform.Children.Add(rotate);
-        pillTransform.Children.Add(slide);
-        pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(IdleHeight/2),Padding=new Thickness(0),BorderThickness=new Thickness(1),SnapsToDevicePixels=true,Opacity=0,RenderTransform=pillTransform,RenderTransformOrigin=new Point(.5,.5),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
+        // Rotate during layout, not after it: the side window is only ~60 px wide, and a
+        // render transform would keep the pill's 168 px layout box and clip it.
+        pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(IdleHeight/2),Padding=new Thickness(0),BorderThickness=new Thickness(1),SnapsToDevicePixels=true,Opacity=0,LayoutTransform=rotate,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
         pillLayer.Children.Add(decorHost);System.Windows.Controls.Panel.SetZIndex(decorHost,0);
         pillLayer.Children.Add(compact);System.Windows.Controls.Panel.SetZIndex(compact,1);
         pill.Child=pillLayer;
@@ -739,7 +736,8 @@ public sealed class RecordingOverlay : ThemedWindow
         // content keeps its readable horizontal layout in every zone.
         rotate.Angle=IsVerticalLayout?-90:0;
         SeatPillInWindow();
-        waveform.Width=51;
+        // The processing stage label shares the clock slot; give it the extra room.
+        waveform.Width=pillState==PillVisualState.Processing?44:51;
         waveform.Height=22;
         ConfigureRecordingRow();
         ConfigureStatusRow();
@@ -1073,7 +1071,7 @@ public sealed class RecordingOverlay : ThemedWindow
         var animated=IsVisible&&SystemParameters.ClientAreaAnimation;
         var duration=animated?TimeSpan.FromMilliseconds(200):TimeSpan.Zero;
         var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
-        pill.CornerRadius=new CornerRadius(16);
+        pill.CornerRadius=new CornerRadius(24);
         pill.Padding=new Thickness(12,5,12,5);
         liveText.MaxWidth=LiveTextMaxWidth;
         liveText.Width=double.NaN;
@@ -1147,11 +1145,11 @@ public sealed class RecordingOverlay : ThemedWindow
         var minimum=OverlaySnapGeometry.WindowSizeFor(controller.Settings.OverlaySnapPosition,live);
         var target=PillTarget(live);
         // 16 px above the pill (for the seasonal hat) and 8 px below it (shadow and the
-        // rounded bottom edge). The side pill is rotated: its visual box swaps the axes
-        // and the hat overhang points sideways.
+        // rounded bottom edge). The side pill is rotated during layout: its box swaps the
+        // axes, and the hat still sits above the top end.
         var overhang=SeasonalTopOverhang;
         if(IsVerticalLayout)
-            return new Size(Math.Max(minimum.Width,target.Height+24+overhang),Math.Max(minimum.Height,target.Width+24));
+            return new Size(Math.Max(minimum.Width,target.Height+24),Math.Max(minimum.Height,target.Width+24+overhang+(decorHost.Content is null?0:decorStyle.Size)));
         return new Size(Math.Max(minimum.Width,target.Width+24),Math.Max(minimum.Height,target.Height+24+overhang));
     }
     /// <summary>
@@ -1323,7 +1321,22 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         var insetX = pill.Padding.Left + pill.BorderThickness.Left;
         var insetY = pill.Padding.Top + pill.BorderThickness.Top;
+        if (IsVerticalLayout)
+        {
+            // The pill is turned upright but the accessory stays upright: counter-rotate it
+            // and move it from the local top-right corner to the middle of the top end.
+            decorHost.HorizontalAlignment = HorizontalAlignment.Right;
+            decorHost.VerticalAlignment = VerticalAlignment.Center;
+            // Push it past the top end so it sits on the capsule instead of covering it.
+            decorHost.Margin = new Thickness(-insetX, 0, -decorStyle.OffsetX - insetX - decorStyle.Size / 2, 0);
+            decorHost.RenderTransformOrigin = new Point(.5, .5);
+            decorHost.RenderTransform = new RotateTransform(90);
+            return;
+        }
+        decorHost.HorizontalAlignment = HorizontalAlignment.Right;
+        decorHost.VerticalAlignment = VerticalAlignment.Top;
         decorHost.Margin = new Thickness(-insetX, decorStyle.OffsetY - insetY, -decorStyle.OffsetX - insetX, 0);
+        decorHost.RenderTransform = null;
     }
     /// <summary>High-resolution seasonal artwork, decoded once and scaled with high quality.</summary>
     private static FrameworkElement SeasonalImage(string fileName, SeasonalIconStyle style)

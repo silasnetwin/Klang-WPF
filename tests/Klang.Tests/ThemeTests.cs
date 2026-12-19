@@ -116,7 +116,7 @@ public class ThemeTests
                     window.Navigate("Insights");
                     var selectedInsights=FindButton(window,"Insights");
                     Assert.NotNull(selectedInsights);
-                    Assert.Equal(((SolidColorBrush)app.Resources["AccentSoft"]).Color,((SolidColorBrush)selectedInsights.Background).Color);
+                    Assert.Equal(((SolidColorBrush)app.Resources["SurfaceSelected"]).Color,((SolidColorBrush)selectedInsights.Background).Color);
                     var disabledButton=new Button{Style=(Style)app.Resources[typeof(Button)],IsEnabled=false};
                     disabledButton.ApplyTemplate();disabledButton.UpdateLayout();
                     Assert.Equal(.5,disabledButton.Opacity);
@@ -222,17 +222,26 @@ public class ThemeTests
                     var compactSettingsContent=Descendants(window).OfType<ScrollViewer>().Single(scroll=>AutomationProperties.GetName(scroll)=="Settings content");
                     Assert.True(compactSettingsContent.ActualWidth>400,$"{theme}: compact settings content width={compactSettingsContent.ActualWidth}");
                     var settingsGroups=Descendants(window).OfType<TextBlock>().Select(text=>text.Text).ToHashSet(StringComparer.Ordinal);
-                    Assert.Contains("START & HINTERGRUND",settingsGroups);
-                    Assert.Contains("INTEGRATIONEN",settingsGroups);
+                    Assert.Contains("Start & Hintergrund",settingsGroups);
+                    Assert.Contains("Integrationen",settingsGroups);
                     windowContent.Measure(new System.Windows.Size(1080,780));windowContent.Arrange(new Rect(0,0,1080,780));windowContent.UpdateLayout();
                     var wideSectionPicker=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings section");
-                    var settingsNavigation=Descendants(window).OfType<ScrollViewer>().Single(scroll=>AutomationProperties.GetName(scroll)=="Settings sections");
-                    Assert.Equal(Visibility.Collapsed,wideSectionPicker.Visibility);
-                    Assert.Equal(Visibility.Visible,settingsNavigation.Visibility);
-                    // The seven top-level destinations, each a real pill button.
+                    // Plain settings keep the same picker at every width.
+                    Assert.Equal(Visibility.Visible,wideSectionPicker.Visibility);
+                    // Double-click on the brand toggles the rail both ways.
+                    Assert.Equal(176d,window.NavigationRailWidth);
+                    window.ToggleNavigationRail();
+                    Assert.Equal(60d,window.NavigationRailWidth);
+                    window.ToggleNavigationRail();
+                    Assert.Equal(176d,window.NavigationRailWidth);
+                    window.ClearNavigationOverride();
+                    // A null background makes the row dead to hit testing (the icon itself
+                    // is not hit-testable), so every nav row needs a real transparent brush.
+                    var filesNav=Descendants(window).OfType<Button>().Single(button=>AutomationProperties.GetName(button)=="Dateien");
+                    Assert.NotNull(filesNav.Background);
+                    // The seven top-level destinations live in one plain picker.
                     var sections=new[]{"Allgemein","Transkription","Provider und API-Keys","Modellauswahl","Audio und Eingabe","Darstellung","Erweitert"};
-                    var wideSectionNames=Descendants(window).OfType<Button>().Select(button=>AutomationProperties.GetName(button)).ToHashSet(StringComparer.Ordinal);
-                    Assert.All(sections,section=>Assert.Contains(section,wideSectionNames));
+                    Assert.All(sections,section=>Assert.Contains(section,wideSectionPicker.Items.Cast<string>()));
                     // Every page still renders and is reachable by its stable route.
                     var settingsPages=new[]
                     {
@@ -251,7 +260,7 @@ public class ThemeTests
                     sectionChoice.SelectedItem="Darstellung";windowContent.UpdateLayout();
                     Assert.Equal("Appearance",window.CurrentPage);
                     var pageChoice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings page");
-                    Assert.Equal(Visibility.Collapsed,pageChoice.Visibility);
+                    Assert.Equal(Visibility.Visible,pageChoice.Visibility);
                     sectionChoice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings section");
                     sectionChoice.SelectedItem="Transkription";windowContent.UpdateLayout();
                     var transcriptionPages=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings page");
@@ -278,7 +287,8 @@ public class ThemeTests
                     window.Navigate("History");windowContent.UpdateLayout();
                     window.Navigate("DictationHome");windowContent.UpdateLayout();
                     var pageHeader=Descendants(window).OfType<Grid>().Single(grid=>AutomationProperties.GetName(grid)=="Page header");
-                    Assert.Equal(Visibility.Collapsed,pageHeader.Visibility);
+                    // Home now shares the same page heading as every other main page.
+                    Assert.Equal(Visibility.Visible,pageHeader.Visibility);
                     window.Navigate("Audio");windowContent.UpdateLayout();
                     var inputDevice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Input device");
                     if(inputDevice.Items.Count>1)inputDevice.SelectedIndex=inputDevice.Items.Count-1;
@@ -296,10 +306,12 @@ public class ThemeTests
                     Assert.Equal("Minimal",Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Feedback sound mode").SelectedItem);
                     Assert.True(Descendants(window).OfType<CheckBox>().Single(check=>AutomationProperties.GetName(check)=="Lower system audio while dictating").IsChecked);
                     window.Navigate("History");windowContent.UpdateLayout();
-                    Assert.Equal(app.Resources["DangerButton"],FindButton(window,"Löschen")?.Style);
-                    Assert.Equal(app.Resources["DangerButton"],FindButton(window,"Verlauf löschen")?.Style);
+                    // The app content is plain now: destructive actions are still present,
+                    // but they no longer carry the custom danger style.
+                    Assert.NotNull(FindButton(window,"Löschen"));
+                    Assert.NotNull(FindButton(window,"Verlauf löschen"));
                     window.Navigate("Privacy");windowContent.UpdateLayout();
-                    Assert.Equal(app.Resources["DangerButton"],FindButton(window,"Clear all history")?.Style);
+                    Assert.NotNull(FindButton(window,"Clear all history"));
                     var rewrite = new RewriteWindow(controller, "Test text"); Assert.Equal(windowBackground, ((SolidColorBrush)rewrite.Background).Color); rewrite.Close();
                     var selection = new SelectionActionsWindow(controller, new SelectedPassage(null!, "Test text"));
                     ((FrameworkElement)selection.Content).Measure(new System.Windows.Size(540, 530));

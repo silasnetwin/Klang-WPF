@@ -14,7 +14,8 @@ internal static class SpeechBenchmark
         var model = manager.Catalog.Single(item => item.Id == args[2]);
         if (!manager.IsInstalled(model)) throw new InvalidOperationException("Install the model before benchmarking.");
         await manager.EnsureVerifiedAsync(model, CancellationToken.None);
-        WhisperEngine.ConfigureBackend(ProcessingDevice.Cpu, 4);
+        WhisperEngine.ConfigureBackend(Environment.GetEnvironmentVariable("KLANG_BENCH_GPU") == "1" ? ProcessingDevice.Gpu : ProcessingDevice.Cpu, 4);
+        WhisperEngine.ConfigureFastDecoding(Environment.GetEnvironmentVariable("KLANG_BENCH_FAST") == "1");
         using ITranscriptionEngine engine = model.Engine switch
         {
             "NeMo-Speech.cpp" => new ParakeetEngine(),
@@ -30,7 +31,8 @@ internal static class SpeechBenchmark
         {
             var cpu = process.TotalProcessorTime;
             clock.Restart();
-            var result = await engine.TranscribeAsync(args[0], manager.PathFor(model), args[3], "", true, CancellationToken.None);
+            var prompt = Environment.GetEnvironmentVariable("KLANG_BENCH_PROMPT") ?? "";
+            var result = await engine.TranscribeAsync(args[0], manager.PathFor(model), args[3], prompt, true, CancellationToken.None);
             var elapsed = clock.Elapsed.TotalMilliseconds;
             process.Refresh();
             if (string.IsNullOrWhiteSpace(result.Text)) throw new InvalidDataException("Empty benchmark transcript.");

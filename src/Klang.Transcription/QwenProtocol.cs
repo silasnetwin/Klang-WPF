@@ -53,7 +53,12 @@ public static class QwenProtocol
     }
 }
 
-/// <summary>The languages Qwen3-ASR can transcribe. "tl" is the app's code for Filipino.</summary>
+/// <summary>
+/// The languages Qwen3-ASR can transcribe. "tl" is the app's code for Filipino.
+/// The 22 Chinese dialects from the official model card (Sichuan, Wu, Minnan, the
+/// Cantonese accents, …) have no ISO codes of their own; they are covered by
+/// Chinese (<c>zh</c>) or automatic detection and are therefore not separate menu entries.
+/// </summary>
 public static class QwenLanguages
 {
     private static readonly IReadOnlyDictionary<string, string> Names = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase)

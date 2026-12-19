@@ -114,6 +114,22 @@ public sealed class GroqProviderTests
     }
 
     [Fact]
+    public async Task AHugeDurationInTheResponseIsClampedInsteadOfOverflowing()
+    {
+        var wave = TempWave();
+        try
+        {
+            using var provider = Provider(new StubHandler(request => Json(request, """
+                {"text":"Hallo","duration":1e308,"segments":[{"start":1e308,"end":1e308,"text":"Hallo"}]}
+                """)));
+            var result = await provider.TranscribeAsync(new TranscriptionJob(wave, "de", ""), CancellationToken.None);
+            Assert.True(result.Result.Duration <= TimeSpan.FromDays(1));
+            Assert.All(result.Result.Segments, segment => Assert.True(segment.End <= TimeSpan.FromDays(1)));
+        }
+        finally { File.Delete(wave); }
+    }
+
+    [Fact]
     public async Task ACanceledCallerIsNotReportedAsTimeout()
     {
         var wave = TempWave();

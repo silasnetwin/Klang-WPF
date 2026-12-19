@@ -10,6 +10,8 @@
 #include <ggml-backend.h>
 
 struct sf_whisper_context { whisper_context* context = nullptr; std::atomic<unsigned long long> cancel_generation{0}; std::mutex gate; };
+static std::atomic<bool> fast_decoding{false};
+extern "C" __declspec(dllexport) void sf_whisper_set_fast(int fast) { fast_decoding.store(fast != 0); }
 struct sf_abort_data { sf_whisper_context* handle; unsigned long long generation; };
 
 static void set_error(char** error, const char* message) { if (!error) return; const auto length = std::strlen(message) + 1; *error = static_cast<char*>(CoTaskMemAlloc(length)); if (*error) std::memcpy(*error, message, length); }
@@ -96,7 +98,11 @@ extern "C" __declspec(dllexport) int sf_whisper_transcribe(sf_whisper_context* h
     // Greedy with a small best-of keeps the decoder near beam-search quality but needs
     // far fewer decoder passes (the default greedy best_of and beam search both run 5).
     auto parameters = whisper_full_default_params(WHISPER_SAMPLING_GREEDY);
-    parameters.greedy.best_of = 2;
+    // Fast decoding trades a second greedy candidate and most temperature retries for
+    // a 4x shorter worst case. The fallback still runs at 0, 0.5 and 1.0 temperature.
+    const bool fast = fast_decoding.load();
+    parameters.greedy.best_of = fast ? 1 : 2;
+    parameters.temperature_inc = fast ? 0.5f : 0.2f;
     parameters.n_threads = threads > 0 ? threads : 1;
     // Only encode the audio that is there (plus two seconds of margin) instead of always
     // padding to the full 30 second window. Short dictations get a much smaller encoder.

@@ -1,0 +1,47 @@
+using Klang.Core;
+using Xunit;
+
+namespace Klang.Tests;
+
+public sealed class SpeakerLabelsTests
+{
+    private static TranscriptSegment Segment(double start, double end, string text, string speaker = "") =>
+        new(TimeSpan.FromSeconds(start), TimeSpan.FromSeconds(end), text, speaker);
+
+    [Fact]
+    public void ConsecutiveSegmentsOfTheSameSpeakerBecomeOneParagraph()
+    {
+        var text = SpeakerLabels.Text(
+        [
+            Segment(0, 1, "Hallo", "Speaker 1"),
+            Segment(1, 2, "zusammen.", "Speaker 1"),
+            Segment(2, 3, "Guten Tag.", "Speaker 2"),
+            Segment(3, 4, "Wie geht es?", "Speaker 1")
+        ]);
+        Assert.Equal("Sprecher 1: Hallo zusammen.\n\nSprecher 2: Guten Tag.\n\nSprecher 1: Wie geht es?", text);
+    }
+
+    [Fact]
+    public void SubtitlesGetTheSpeakerPrefix()
+    {
+        var prefixed = SpeakerLabels.Prefix([Segment(0, 1, "Hallo", "Speaker 3"), Segment(1, 2, "Ohne Sprecher")]);
+        Assert.Equal("Sprecher 3: Hallo", prefixed[0].Text);
+        Assert.Equal("Ohne Sprecher", prefixed[1].Text);
+        Assert.Equal("", prefixed[1].Speaker);
+    }
+
+    [Fact]
+    public void SummaryCountsDistinctSpeakers()
+    {
+        Assert.Equal("", SpeakerLabels.Summary([]));
+        Assert.Equal("1 Sprecher", SpeakerLabels.Summary([Segment(0, 1, "a", "Speaker 1"), Segment(1, 2, "b", "Speaker 1")]));
+        Assert.Equal("2 Sprecher", SpeakerLabels.Summary([Segment(0, 1, "a", "Speaker 1"), Segment(1, 2, "b", "Speaker 2")]));
+    }
+
+    [Fact]
+    public void UnknownSpeakerStaysReadable()
+    {
+        Assert.Equal("Unbekannt", SpeakerLabels.Display("Unknown speaker"));
+        Assert.Equal("Unbekannt: text", SpeakerLabels.Text([Segment(0, 1, "text", "Unknown speaker")]));
+    }
+}

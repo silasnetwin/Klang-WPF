@@ -16,6 +16,7 @@ public sealed class WhisperEngine : ITranscriptionEngine
     private static bool preferGpu;
     private static int configuredThreads;
     private static ProcessingDevice configuredDevice = ProcessingDevice.Automatic;
+    private static bool fastDecoding;
     private static bool gpuUnavailableNotified;
     private static bool gpuActiveNotified;
     /// <summary>The last backend that actually loaded, or null before the next load.</summary>
@@ -30,6 +31,8 @@ public sealed class WhisperEngine : ITranscriptionEngine
         preferGpu = device != ProcessingDevice.Cpu; // Automatic/Gpu try GPU first, then fall back to CPU
         configuredThreads = Math.Clamp(cpuThreads, 0, Math.Max(1, Environment.ProcessorCount));
     }
+    /// <summary>One greedy candidate and a 0.5 temperature step instead of 0.2.</summary>
+    public static void ConfigureFastDecoding(bool fast) => fastDecoding = fast;
 
     // The resolver has to exist before the first P/Invoke of this assembly. The type
     // constructor runs on first use of WhisperEngine, which owns every native call.
@@ -59,6 +62,7 @@ public sealed class WhisperEngine : ITranscriptionEngine
                 // Leave one logical processor for the shell and capture path unless the user
                 // selected an explicit thread count. This keeps a dictation responsive while
                 // still allowing enough parallelism for short recordings.
+                Native.SetFastDecoding(fastDecoding);
                 var response = Native.Transcribe(context, samples, language, prompt, RecognitionThreadCount(Environment.ProcessorCount, configuredThreads));
                 cancellationToken.ThrowIfCancellationRequested();
                 return ParseNativeResult(response, language);
@@ -142,7 +146,13 @@ public sealed class WhisperEngine : ITranscriptionEngine
         if (offset != samples.Length) Array.Resize(ref samples, offset);
         return samples;
     }
-    public void Dispose() { Unload(); gate.Dispose(); }
+    private int disposed;
+    public void Dispose()
+    {
+        // The router and the service container both own this engine.
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        Unload(); gate.Dispose();
+    }
     internal static int RecognitionThreadCount(int logicalProcessorCount, int configuredThreadCount = 0)
     {
         var available = Math.Max(1, logicalProcessorCount);
@@ -174,6 +184,8 @@ public sealed class WhisperEngine : ITranscriptionEngine
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_cancel")] internal static extern void Cancel(IntPtr context);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_transcribe")] private static extern int TranscribeNative(IntPtr context, float[] samples, int count, [MarshalAs(UnmanagedType.LPUTF8Str)] string language, [MarshalAs(UnmanagedType.LPUTF8Str)] string prompt, int threads, out IntPtr result, out IntPtr error);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_free_string")] private static extern void FreeString(IntPtr value);
+        [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_set_fast")] private static extern void SetFastNative(int fast);
+        internal static void SetFastDecoding(bool fast) { try { SetFastNative(fast ? 1 : 0); } catch (EntryPointNotFoundException) { } }
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_load_backends")] private static extern void LoadBackendsNative([MarshalAs(UnmanagedType.LPUTF8Str)] string directory);
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_gpu_device_count")] private static extern int GpuDeviceCountNative();
         [DllImport(Library, CallingConvention = CallingConvention.Cdecl, EntryPoint = "sf_whisper_gpu_device_description")] private static extern IntPtr GpuDeviceDescriptionNative();

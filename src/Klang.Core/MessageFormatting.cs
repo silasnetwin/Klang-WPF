@@ -74,6 +74,8 @@ public static class MessageFormatting
                 rest = rest[..signMatch.Index].Trim().TrimEnd(',', ';', ':');
             }
             if (greeting is null && signOff is null) return text;
+            // A bare greeting is not a message body: never turn "Hallo!" into "Hallo, ".
+            if (greeting is not null && signOff is null && rest.Length == 0) return text;
 
             var email = surface == WritingSurface.Email || (greeting is not null && FormalGreeting.IsMatch(greeting)) || signOff is not null;
             var body = email ? Sentence(rest) : Chat(rest);

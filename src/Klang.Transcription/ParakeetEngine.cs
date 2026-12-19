@@ -123,7 +123,13 @@ public sealed class ParakeetEngine : ITranscriptionEngine
     }
     private void Unload() { if (recognizer != IntPtr.Zero) Native.Destroy(recognizer); recognizer = IntPtr.Zero; loadedPath = null; }
     public async Task UnloadAsync(CancellationToken cancellationToken) { await gate.WaitAsync(cancellationToken); try { Unload(); } finally { gate.Release(); } }
-    public void Dispose() { Unload(); gate.Dispose(); }
+    private int disposed;
+    public void Dispose()
+    {
+        // The router and the service container both own this engine.
+        if (Interlocked.Exchange(ref disposed, 1) != 0) return;
+        Unload(); gate.Dispose();
+    }
     private static void Ensure(int status) { if (status != 0) throw new InvalidOperationException(Native.Utf8(Native.LastError()) ?? "NeMo-Speech.cpp could not complete transcription."); }
     private static float[] Read16kMonoWave(string path, CancellationToken token)
     {

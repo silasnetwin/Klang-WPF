@@ -63,6 +63,7 @@ public sealed partial class MainWindow
                 download=new();pauseButton.IsEnabled=true;progress.Visibility=Visibility.Visible;
                 try { await c.Models.DownloadAsync(model,new Progress<DownloadProgress>(p=> {progress.Value=p.Percent;modelStatus.Text=$"{p.Stage} · {p.Received/1048576:N0} / {p.Total/1048576:N0} MB";}),download.Token); ready=true; modelStatus.Text="Bereit (offline)";downloadButton!.Content="Integrität prüfen";deleteButton.IsEnabled=true;if(useButton is not null&&c.EffectiveSpeechModel!=model.Id)useButton.IsEnabled=true; }
                 catch(OperationCanceledException){modelStatus.Text="Pausiert – „Download / fortsetzen“ startet neu.";}
+                catch(Exception error){modelStatus.Text="Download fehlgeschlagen: "+error.Message;}
                 finally{pauseButton.IsEnabled=false;progress.Visibility=Visibility.Collapsed;download.Dispose();download=null;}
             },!ready);
             // At compact width the model identity and its actions cannot share one row.
@@ -71,7 +72,7 @@ public sealed partial class MainWindow
             actions.Children.Add(downloadButton); actions.Children.Add(pauseButton); actions.Children.Add(deleteButton);
             var description=model.Engine switch
             {
-                "Qwen3-ASR"=>"Höchste Genauigkeit, aber deutlich langsamer: läuft in einem Python-Sidecar auf der CPU.",
+                "Qwen3-ASR"=>"Höchste Genauigkeit, aber deutlich langsamer: läuft in einem Python-Sidecar auf der CPU. 30 Sprachen + 22 chinesische Dialekte über Chinesisch/Automatisch.",
                 "NeMo-Speech.cpp"=>"Parakeet TDT V3: sehr schnelle CPU-Erkennung in 25 europäischen Sprachen.",
                 "Whisper"=>"Whisper: bewährte Genauigkeit für Deutsch und viele weitere Sprachen, optional mit GPU/Vulkan.",
                 "llama.cpp"=>"Lokales Schreibmodell für Korrektur, Umschreiben und Übersetzung.",

@@ -31,7 +31,6 @@ public sealed partial class MainWindow
     private List<MeetingSegment> editingSegments=[];
     private List<MeetingMarker> editingMarkers=[];
     internal Func<string,IMeetingCapture> MeetingCaptureFactory {get;set;}=directory=>new MeetingCapture(directory);
-    internal Func<string,CancellationToken,Task<TranscriptionResult>>? MeetingTranscriber {get;set;}
     private UIElement Meetings()
     {
         noteSaveTimer?.Stop();
@@ -202,7 +201,7 @@ public sealed partial class MainWindow
                     catch(IOException){keptPath="";}
                     var wave=c.TemporaryWave();try
                     {
-                        token.ThrowIfCancellationRequested();await AudioFiles.ConvertCapturedWaveAsync(chunk.Path,wave,token);var result=await (MeetingTranscriber?.Invoke(wave,token)??c.TranscribeAsync(wave,token));token.ThrowIfCancellationRequested();
+                        token.ThrowIfCancellationRequested();await AudioFiles.ConvertCapturedWaveAsync(chunk.Path,wave,token);var result=await c.TranscribeAsync(wave,token);token.ThrowIfCancellationRequested();
                         if(!string.IsNullOrWhiteSpace(result.Text))
                         {
                             var note=c.Notes.Get(id)!;

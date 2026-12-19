@@ -42,6 +42,14 @@ public sealed class SmartEnhancementTests
         Assert.Contains("hacke", OutputPipeline.Prepare("Ich hacke Holz.", Settings), StringComparison.Ordinal);
     }
 
+    [Theory]
+    [InlineData("Hallo!")]
+    [InlineData("Hallo?")]
+    [InlineData("Hallo.")]
+    [InlineData("Hallo")]
+    public void ABareGreetingKeepsItsOwnPunctuation(string greeting)
+        => Assert.Equal(greeting, MessageFormatting.Format(greeting));
+
     [Fact]
     public void MessageGreetingStaysOnTheSameLine()
     {

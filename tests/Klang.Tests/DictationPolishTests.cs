@@ -65,7 +65,7 @@ public sealed class DictationPolishTests
             File.WriteAllText(Path.Combine(directory,"settings.json"),"{\"ShowQuickActions\":true,\"SpeechModel\":\"parakeet-tdt-0.6b-v3\",\"CustomWords\":[\"PersonalName\"]}");
             var store=new SettingsStore(directory);var settings=store.Load();
             Assert.False(settings.ShowSuccessConfirmation);
-            Assert.False(settings.SpokenPunctuation);
+            Assert.True(settings.SpokenPunctuation);
             Assert.Equal("PersonalName",Assert.Single(settings.CustomWords));
             settings.ShowSuccessConfirmation=true;settings.SpokenPunctuation=true;store.Save(settings);
             var restored=new SettingsStore(directory).Load();
@@ -101,8 +101,39 @@ public sealed class DictationPolishTests
     [InlineData("drei komma fünf und Version 3 punkt 5","drei komma fünf und Version 3 punkt 5")]
     [InlineData("Das Wort Punkt bleibt stehen","Das Wort Punkt bleibt stehen")]
     [InlineData("Er sagte: \"Hallo punkt ich komme\"","Er sagte: \"Hallo punkt ich komme\"")]
+    [InlineData("punkt",".")]
+    [InlineData("komma",",")]
+    [InlineData("ausrufezeichen","!")]
+    [InlineData("doppelpunkt",":")]
+    [InlineData("hallo punkt,","hallo.")]
+    [InlineData("hallo punkt!","hallo.")]
+    [InlineData("hallo komma,","hallo,")]
+    [InlineData("hallo punktzahl","hallo punktzahl")]
+    [InlineData("hallo. punkt wie geht es","hallo. Wie geht es")]
+    [InlineData("hallo koma wie geht es","hallo, wie geht es")]
+    [InlineData("hallo! ausrufezeichen","hallo!")]
+    [InlineData("hallo ausrufezeichen","hallo!")]
+    [InlineData("hallo ausrufe zeichen","hallo!")]
+    [InlineData("wirklich fragezeichen","wirklich?")]
+    [InlineData("hallo doppel punkt welt","hallo: welt")]
+    [InlineData("merke doppelpunkt wichtig","merke: wichtig")]
+    [InlineData("hallo doppelpunkt wie geht es","hallo: wie geht es")]
+    [InlineData("eins semikolon zwei","eins; zwei")]
+    [InlineData("ich meine gedankenstrich das ist wichtig","ich meine – das ist wichtig")]
+    [InlineData("hallo ausrufezeichen wie geht es","hallo! Wie geht es")]
+    [InlineData("das ist ein ausrufezeichen","das ist ein ausrufezeichen")]
+    [InlineData("ich mag ausrufezeichen","ich mag ausrufezeichen")]
     public void SpokenPunctuationPreservesLiteralAndAmbiguousUses(string input,string expected)=>
         Assert.Equal(expected,SpeechCleanup.ExpandSpokenPunctuation(input));
+
+    [Theory]
+    [InlineData("hallo ausrufezeichen","Hallo!")]
+    [InlineData("hallo fragezeichen","Hallo?")]
+    [InlineData("hallo doppelpunkt","Hallo:")]
+    [InlineData("hallo komma","Hallo,")]
+    [InlineData("hallo punkt","Hallo.")]
+    public void SpokenMarksSurviveTheWholePipeline(string input,string expected)
+        => Assert.Equal(expected,OutputPipeline.Prepare(input,new AppSettings()));
 
     [Fact]
     public void GermanCasePreservesSlangAndDoesNotInventMissingWords()

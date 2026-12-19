@@ -494,7 +494,7 @@ public sealed class ShareCarouselWindow : Window
         return new Border
         {
             Background = WhiteInk(0.46),
-            CornerRadius = new CornerRadius(12),
+            CornerRadius = new CornerRadius(Ui.Tokens.RadiusCard),
             Padding = new Thickness(11, 8, 11, 9),
             Child = stack
         };

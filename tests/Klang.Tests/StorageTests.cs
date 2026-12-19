@@ -47,6 +47,17 @@ public sealed class StorageTests : IDisposable
     }
     [Theory][InlineData("{\"Language\":null}")][InlineData("{\"PlainHotkey\":null}")][InlineData("{\"SchemaVersion\":\"wrong\"}")][InlineData("[]")]
     public void StructurallyInvalidSettingsRecoverWithoutCrashing(string json){Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"settings.json"),json);var store=new SettingsStore(directory);Assert.Equal(SpeechQuality.Balanced,store.Load().Quality);Assert.NotNull(store.RecoveryMessage);}
+    [Fact] public void ALockedSettingsFileFallsBackForTheSessionInsteadOfCrashing()
+    {
+        Directory.CreateDirectory(directory);
+        var path=Path.Combine(directory,"settings.json");
+        File.WriteAllText(path,"{}");
+        using var locked=new FileStream(path,FileMode.Open,FileAccess.ReadWrite,FileShare.None);
+        var store=new SettingsStore(directory);
+        var settings=store.Load();
+        Assert.NotNull(store.RecoveryMessage);
+        Assert.Equal(SpeechQuality.Balanced,settings.Quality);
+    }
     [Fact] public void SettingsRoundTrip(){var store=new SettingsStore(directory);var settings=new AppSettings{Language="de",StoreHistory=false,ExpandTypedSnippets=true,ProcessingDevice=ProcessingDevice.Gpu,CpuThreads=4,MinHoldMs=2000,SpeechProvider=TranscriptionProviderKind.Groq,GroqModel="whisper-large-v3"};store.Save(settings);var actual=store.Load();Assert.Equal("de",actual.Language);Assert.False(actual.StoreHistory);Assert.True(actual.ExpandTypedSnippets);Assert.Equal(ProcessingDevice.Gpu,actual.ProcessingDevice);Assert.Equal(4,actual.CpuThreads);Assert.Equal(2000,actual.MinHoldMs);Assert.Equal(TranscriptionProviderKind.Groq,actual.SpeechProvider);Assert.Equal("whisper-large-v3",actual.GroqModel);}
     [Fact] public void InvalidProviderSettingsFallBackToLocalDefaults(){var settings=new AppSettings{SpeechProvider=(TranscriptionProviderKind)99,GroqModel=" "};settings.Validate();Assert.Equal(TranscriptionProviderKind.Local,settings.SpeechProvider);Assert.Equal("whisper-large-v3-turbo",settings.GroqModel);}
     [Fact] public void ResetPreferencesRestoresDefaultsButKeepsPersonalContent()
@@ -54,7 +65,7 @@ public sealed class StorageTests : IDisposable
         var settings=new AppSettings
         {
             Theme="Dark",SpeechProvider=TranscriptionProviderKind.Groq,GroqModel="whisper-large-v3",
-            Language="en",Quality=SpeechQuality.Maximum,AutoQuality=false,LaunchAtLogin=false,KeepSpeechLoaded=false,
+            Language="en",Quality=SpeechQuality.Maximum,AutoQuality=false,LaunchAtLogin=false,KeepSpeechLoaded=false,FastDecoding=false,
             CustomWords=["Eigenname"],ImportedNames=["Kontakt"],Snippets=[new Snippet("n","t","c")],
             Profiles=[new ApplicationProfile("app.exe",InsertionStrategy.Clipboard,false,"x")],
             VocabularyCorrections=[new VocabularyCorrection("a","b")],Onboarded=true
@@ -68,6 +79,7 @@ public sealed class StorageTests : IDisposable
         Assert.True(settings.AutoQuality);
         Assert.True(settings.LaunchAtLogin);
         Assert.True(settings.KeepSpeechLoaded);
+        Assert.True(settings.FastDecoding);
         Assert.Equal(new[]{"Eigenname"},settings.CustomWords);
         Assert.Equal(new[]{"Kontakt"},settings.ImportedNames);
         Assert.Single(settings.Snippets);
@@ -81,7 +93,7 @@ public sealed class StorageTests : IDisposable
         File.WriteAllText(Path.Combine(directory,"settings.json"),"{\"SchemaVersion\":4,\"Backend\":\"GPU / accelerated\"}");
         var settings=new SettingsStore(directory).Load();
         Assert.Equal(ProcessingDevice.Gpu,settings.ProcessingDevice);
-        Assert.Equal(7,settings.SchemaVersion);
+        Assert.Equal(8,settings.SchemaVersion);
     }
     [Fact] public void ReadableProcessingDeviceNamesLoadWithoutRecovery()
     {
@@ -102,8 +114,8 @@ public sealed class StorageTests : IDisposable
         Assert.Equal(0,settings.MinHoldMs);
     }
     [Fact] public void OldSettingsMigrateWithoutLosingUserData(){Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"settings.json"),"{\"Language\":\"de\",\"SpeechModel\":\"base\",\"CustomWords\":[\"Mara\"],\"StoreHistory\":false}");var settings=new SettingsStore(directory).Load();Assert.Equal("small",settings.EffectiveSpeechModel);Assert.Equal("de",settings.Language);Assert.Equal("Mara",Assert.Single(settings.CustomWords));Assert.False(settings.StoreHistory);Assert.Equal("Off",settings.Sounds);Assert.False(settings.ExpandTypedSnippets);}
-    [Fact] public void V2MigrationRemovesLegacySecondShortcutWithoutChangingTheUsersDictationShortcut(){Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"settings.json"),"{\"SchemaVersion\":2,\"PlainHotkey\":{\"Modifiers\":2,\"Key\":65},\"EnhancedHotkey\":{\"Modifiers\":6,\"Key\":32}}");var settings=new SettingsStore(directory).Load();Assert.Equal(new Hotkey(2,65),settings.PlainHotkey);Assert.Equal(new Hotkey(3,32),settings.PushToTalkHotkey);Assert.Equal(7,settings.SchemaVersion);}
-    [Fact] public void SchemaSevenEnablesUpdateChecksAndMovesTheOldDevelopmentDefaultToStable()
+    [Fact] public void V2MigrationRemovesLegacySecondShortcutWithoutChangingTheUsersDictationShortcut(){Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"settings.json"),"{\"SchemaVersion\":2,\"PlainHotkey\":{\"Modifiers\":2,\"Key\":65},\"EnhancedHotkey\":{\"Modifiers\":6,\"Key\":32}}");var settings=new SettingsStore(directory).Load();Assert.Equal(new Hotkey(2,65),settings.PlainHotkey);Assert.Equal(new Hotkey(3,32),settings.PushToTalkHotkey);Assert.Equal(8,settings.SchemaVersion);}
+    [Fact] public void SchemaEightEnablesUpdateChecksSpokenPunctuationAndTheStableDefault()
     {
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory,"settings.json"),"{\"SchemaVersion\":6,\"GithubUpdateChecks\":false,\"ReleaseChannel\":\"development\"}");
@@ -111,7 +123,8 @@ public sealed class StorageTests : IDisposable
         Assert.True(settings.GithubUpdateChecks);
         Assert.True(settings.NotifyUpdates);
         Assert.Equal("stable",settings.ReleaseChannel);
-        Assert.Equal(7,settings.SchemaVersion);
+        Assert.True(settings.SpokenPunctuation);
+        Assert.Equal(8,settings.SchemaVersion);
     }
     [Fact] public void PushToTalkShortcutMigrationAvoidsExistingUserShortcuts(){Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"settings.json"),"{\"SchemaVersion\":5,\"PlainHotkey\":{\"Modifiers\":3,\"Key\":32},\"EditHotkey\":{\"Modifiers\":6,\"Key\":69}}");var settings=new SettingsStore(directory).Load();Assert.NotEqual(settings.PlainHotkey,settings.PushToTalkHotkey);Assert.NotEqual(settings.EditHotkey,settings.PushToTalkHotkey);}
     [Fact] public void ExistingInstallationsKeepTheirChosenProfileInsteadOfAGuess()

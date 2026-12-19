@@ -45,11 +45,13 @@ public static class KlangDictionary
     public static IReadOnlyList<string> PromptTerms(IEnumerable<string> customWords, IEnumerable<VocabularyCorrection> corrections, bool includeTechVocabulary = false, bool includeBusinessVocabulary = false)
     {
         var terms = new List<string>();
+        var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         void Add(string? value)
         {
             var text = value?.Trim();
             if (string.IsNullOrWhiteSpace(text)) return;
-            if (!terms.Contains(text, StringComparer.OrdinalIgnoreCase)) terms.Add(text);
+            // A hash lookup keeps a 1,000-word vocabulary linear instead of quadratic.
+            if (seen.Add(text)) terms.Add(text);
         }
         // The user's own words and names come first: they matter most inside the token budget.
         foreach (var word in customWords) Add(word);

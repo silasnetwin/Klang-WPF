@@ -172,8 +172,8 @@ public sealed partial class MainWindow
         {
             Background=background??insightsSurface,
             BorderBrush=insightsCardBorder,
-            BorderThickness=new Thickness(1),
-            CornerRadius=new CornerRadius(12),
+            BorderThickness=new Thickness(0),
+            CornerRadius=new CornerRadius(Ui.Tokens.RadiusCard),
             Padding=padding??new Thickness(18),
             Margin=new Thickness(0,0,0,12),
             Child=child
@@ -380,6 +380,8 @@ public sealed partial class MainWindow
 
     private UIElement Insights()
     {
+        // A failed load must not leave the share button wired to the previous profile.
+        insightShareProfile=null;
         InsightsSnapshot snapshot;
         try { snapshot=c.History.Insights(); }
         catch(Exception error)
@@ -425,7 +427,7 @@ public sealed partial class MainWindow
     private static Border StudioHero(params UIElement[] elements)
         => new()
         {
-            CornerRadius=new CornerRadius(12),
+            CornerRadius=new CornerRadius(Ui.Tokens.RadiusCard),
             BorderBrush=insightsCardBorder,
             BorderThickness=new Thickness(1),
             Padding=new Thickness(18),

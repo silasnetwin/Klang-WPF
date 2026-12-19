@@ -126,7 +126,7 @@ public sealed record Hotkey(uint Modifiers, uint Key)
 }
 public sealed class AppSettings
 {
-    public int SchemaVersion { get; set; } = 7;
+    public int SchemaVersion { get; set; } = 8;
     public bool Onboarded { get; set; }
     public string Language { get; set; } = "de";
     public string SpeechModel { get; set; } = "small";
@@ -140,8 +140,8 @@ public sealed class AppSettings
     public bool UseCustomSpeechModel {get;set;}
     public OutputCasing OutputCasing {get;set;}
     public bool AutomaticPunctuation {get;set;} = true;
-    /// <summary>Opt-in explicit German punctuation words. Literal text and code bypass this.</summary>
-    public bool SpokenPunctuation {get;set;}
+    /// <summary>Explicit German punctuation words. Literal text and code bypass this.</summary>
+    public bool SpokenPunctuation {get;set;} = true;
     public bool CorrectObviousMistakes {get;set;} = true;
     public bool SpokenInstructions {get;set;} = true;
     /// <summary>Opt-in brief confirmation inside the compact recording pill. Errors stay visible.</summary>
@@ -159,6 +159,10 @@ public sealed class AppSettings
     /// </summary>
     public bool ShowLiveTextInPill { get => showLiveTextInPill; set => showLiveTextInPill = value; }
     public bool SelectionActions { get; set; } = true;
+    /// <summary>Show speaker turns for the last dictation on Home; the inserted text stays unchanged.</summary>
+    public bool DiarizeDictations { get; set; }
+    /// <summary>Prefix speaker turns in TXT/SRT/VTT exports of transcribed files.</summary>
+    public bool DiarizeFileExports { get; set; }
     public bool RemoveFillers { get; set; }
     /// <summary>Optional birthday (month/day) for a small overlay easter egg. Not shown elsewhere.</summary>
     public int BirthdayMonth { get; set; }
@@ -182,6 +186,8 @@ public sealed class AppSettings
     public ProcessingDevice ProcessingDevice { get; set; } = ProcessingDevice.Automatic;
     /// <summary>Whisper recognition threads. Zero selects a safe automatic value.</summary>
     public int CpuThreads { get; set; }
+    /// <summary>Fewer decoder candidates and temperature retries: faster, slightly less forgiving on hard audio.</summary>
+    public bool FastDecoding { get; set; } = true;
     public int ParakeetThreads {get;set;}=4;
     public int QuietParakeetThreads {get;set;}=2;
     public int SpokenActionTimeoutSeconds {get;set;}=30;
@@ -348,10 +354,10 @@ public sealed class AppSettings
         Quality = defaults.Quality; AutoQuality = defaults.AutoQuality; UseCustomSpeechModel = defaults.UseCustomSpeechModel;
         OutputCasing = defaults.OutputCasing; AutomaticPunctuation = defaults.AutomaticPunctuation; SpokenPunctuation = defaults.SpokenPunctuation;
         CorrectObviousMistakes = defaults.CorrectObviousMistakes; SpokenInstructions = defaults.SpokenInstructions; ShowSuccessConfirmation = defaults.ShowSuccessConfirmation;
-        ShowLiveTextInPill = defaults.ShowLiveTextInPill; SelectionActions = defaults.SelectionActions; RemoveFillers = defaults.RemoveFillers;
+        ShowLiveTextInPill = defaults.ShowLiveTextInPill; SelectionActions = defaults.SelectionActions; DiarizeDictations = defaults.DiarizeDictations; DiarizeFileExports = defaults.DiarizeFileExports; RemoveFillers = defaults.RemoveFillers;
         BirthdayMonth = defaults.BirthdayMonth; BirthdayDay = defaults.BirthdayDay; SeasonalPreview = defaults.SeasonalPreview;
         QuietMode = defaults.QuietMode; TypingWordsPerMinute = defaults.TypingWordsPerMinute; AppAwareFormatting = defaults.AppAwareFormatting; HistoryRetentionDays = defaults.HistoryRetentionDays;
-        Theme = defaults.Theme; ProcessingDevice = defaults.ProcessingDevice; CpuThreads = defaults.CpuThreads; ParakeetThreads = defaults.ParakeetThreads;
+        Theme = defaults.Theme; ProcessingDevice = defaults.ProcessingDevice; CpuThreads = defaults.CpuThreads; FastDecoding = defaults.FastDecoding; ParakeetThreads = defaults.ParakeetThreads;
         QuietParakeetThreads = defaults.QuietParakeetThreads; SpokenActionTimeoutSeconds = defaults.SpokenActionTimeoutSeconds; MinHoldMs = defaults.MinHoldMs;
         MicrophoneId = defaults.MicrophoneId; PlainHotkey = defaults.PlainHotkey; PushToTalkHotkey = defaults.PushToTalkHotkey; EditHotkey = defaults.EditHotkey;
         Clipboard = defaults.Clipboard; StoreHistory = defaults.StoreHistory; DuckAudio = defaults.DuckAudio; Sounds = defaults.Sounds; ExpandTypedSnippets = defaults.ExpandTypedSnippets;

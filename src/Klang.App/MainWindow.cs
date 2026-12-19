@@ -37,12 +37,14 @@ public sealed partial class MainWindow : ThemedWindow
     private DispatcherOperation? pagePrefetch;
     private readonly TextBlock heading = Ui.Text("Overview",28);
     private readonly TextBlock subtitle = Ui.Text("",13,true);
-    private readonly ScrollViewer pageScroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, Focusable = false, IsTabStop = false };
+    // Vertical only: a horizontal bar on the shared page host is always a layout leak.
+    private readonly ScrollViewer pageScroll = new() { VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled, Focusable = false, IsTabStop = false };
     private Border? mainNavigationRail;
     private Grid? appLayout;
     private Grid? contentGrid;
     private Border? navigationBrand;
     private bool compactNavigation;
+    private bool? sidebarCollapsedOverride;
     private Grid? pageHeader;
     private Button? pageSettingsSave;
     private string currentPage = "Overview";
@@ -70,7 +72,6 @@ public sealed partial class MainWindow : ThemedWindow
     private TextBlock? homeWordsValue;
     private TextBlock? homeSavedValue;
     private TextBlock? homeRateValue;
-    private Grid? homeWeekChart;
     private TextBlock? homeModelBadgeText;
     private bool homeLiveModelAvailable;
     private CheckBox? homeAutoInsertSwitch;
@@ -120,8 +121,8 @@ public sealed partial class MainWindow : ThemedWindow
         content.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         content.RowDefinitions.Add(new RowDefinition());
         pageHeader = new Grid { HorizontalAlignment=HorizontalAlignment.Stretch };
-        heading.FontSize=Ui.Tokens.FontPageTitle;heading.Margin=new Thickness(0,0,0,8); heading.FontWeight=FontWeights.SemiBold;
-        subtitle.Margin=new Thickness(0,0,0,10);
+        heading.FontSize=Ui.Tokens.FontPageTitle;heading.Margin=new Thickness(0,0,0,6); heading.FontWeight=FontWeights.SemiBold;
+        subtitle.Margin=new Thickness(0,0,0,14);
         pageHeader.ColumnDefinitions.Add(new ColumnDefinition());
         pageHeader.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         pageHeader.Children.Add(Ui.Stack(heading,subtitle));
@@ -231,15 +232,17 @@ public sealed partial class MainWindow : ThemedWindow
         else if(c.Busy)c.Cancel();
         else if(!c.Paused)c.ToggleDictation();
     }
-    private void ControllerChanged(object? sender,PropertyChangedEventArgs e)
+    // Status changes arrive in bursts (readiness, status, busy, overlay). One queued
+    // update at Background priority keeps them from running in front of the
+    // transcription continuation on the UI thread.
+    private DispatcherOperation? footerUpdate;
+    private void ScheduleFooterUpdate()
     {
-        // UpdateFooter already refreshes the home page; one dispatcher hop per burst.
-        Dispatcher.BeginInvoke(UpdateFooter);
+        if(footerUpdate is {Status:DispatcherOperationStatus.Pending})return;
+        footerUpdate=Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{footerUpdate=null;UpdateFooter();UpdateWaveformState();}));
     }
-    private void MachineChanged(OperationState state)
-    {
-        Dispatcher.BeginInvoke(()=>{UpdateFooter();UpdateWaveformState();});
-    }
+    private void ControllerChanged(object? sender,PropertyChangedEventArgs e)=>ScheduleFooterUpdate();
+    private void MachineChanged(OperationState state)=>ScheduleFooterUpdate();
     private void AudioLevel(float level) => Dispatcher.BeginInvoke(()=>homeWave?.Add(level));
     private void UpdateWaveformState() => UpdateHomeWaveState();
     private void UpdateHomeWaveState()
@@ -255,7 +258,9 @@ public sealed partial class MainWindow : ThemedWindow
         else if(processing&&SystemParameters.ClientAreaAnimation)homeWave.BeginProcessing();
         else if(c.Paused)homeWave.BeginPaused();
         else homeWave.ShowIdle();
-        homeWave.Visibility=Visibility.Visible;
+        // Idle needs no waveform: the action and status carry the state, and the stage
+        // stays calm. Recording and processing show the live shape.
+        homeWave.Visibility=recording||processing?Visibility.Visible:Visibility.Collapsed;
     }
     private void UpdateFooter()
     {
@@ -396,17 +401,17 @@ public sealed partial class MainWindow : ThemedWindow
         heading.Text=settingsSection?.Label ?? (name switch { "DictationHome"=>"Diktat","Meetings"=>"Meeting","Files"=>"Dateien","History"=>"Verlauf","Insights"=>"Insights", "Welcome"=>"Willkommen", _=>name });
         // Home and onboarding carry their own headline; a second title above them only
         // repeats the message and pushes the actual content down.
-        var showHeader = name is not ("DictationHome" or "Welcome");
+        var showHeader = name != "Welcome";
         if(pageHeader is not null)pageHeader.Visibility=showHeader?Visibility.Visible:Visibility.Collapsed;
         subtitle.Visibility=showHeader?Visibility.Visible:Visibility.Collapsed;
         subtitle.Text=settingsPage?.Description ?? (name switch
         {
-            "DictationHome"=>"Private, offline speech to text. Your words stay on this PC.",
+            "DictationHome"=>"Privat, offline: Sprache zu Text. Deine Wörter bleiben auf diesem PC.",
             "Files"=>"Aufnahmen und Videos in durchsuchbaren Text verwandeln.",
             "History"=>"Frühere Diktate finden und wiederverwenden.",
             "Insights"=>"Deine Diktat-Aktivität, Sprechtempo und geschätzte Zeitersparnis.",
-            "Meetings"=>"Your conversations and notes, kept local.",
-            _=>"Configure Klang for your workflow."
+            "Meetings"=>"Deine Gespräche und Notizen bleiben lokal.",
+            _=>"Klang für deinen Workflow einrichten."
         });
         var inSettings = InSettingsWorkspace(name);
         var cacheKey = inSettings ? "settings:" + name : name;
@@ -442,14 +447,24 @@ public sealed partial class MainWindow : ThemedWindow
     /// <summary>The labelled rail needs this width; below it only the icons remain.</summary>
     internal static bool UseCompactNavigation(double width) => width < 840;
 
+    /// <summary>Double-click on the brand: collapse an open rail, expand a collapsed one.</summary>
+    internal void ToggleNavigationRail()
+    {
+        sidebarCollapsedOverride=!compactNavigation;
+        ApplyNavigationLayout();
+    }
+    internal void ClearNavigationOverride()=>sidebarCollapsedOverride=null;
+    internal double NavigationRailWidth=>mainNavigationRail?.Width??0;
+
     /// <summary>Paint the selected destination; hover never replaces this state.</summary>
     private void RefreshNavigationSelection()
     {
         foreach(var (key,button) in railButtons)
         {
             var isSelected=key==currentPage||(key=="Settings"&&IsSettingsPage(currentPage));
-            button.SetResourceReference(Control.BackgroundProperty,isSelected?"AccentSoft":"Transparent");
-            button.SetResourceReference(Control.ForegroundProperty,isSelected?"Accent":"TextSecondary");
+            if(isSelected)button.SetResourceReference(Control.BackgroundProperty,"SurfaceSelected");else button.Background=Brushes.Transparent;
+            // With a label the accent bar carries the state; in the icon rail the icon itself does.
+            button.SetResourceReference(Control.ForegroundProperty,isSelected?(compactNavigation?"Accent":"TextPrimary"):"TextSecondary");
             button.FontWeight=isSelected?FontWeights.SemiBold:FontWeights.Normal;
             if(railIndicators.TryGetValue(key,out var indicator))
                 indicator.Visibility=isSelected&&!compactNavigation?Visibility.Visible:Visibility.Collapsed;
@@ -464,13 +479,23 @@ public sealed partial class MainWindow : ThemedWindow
     {
         if(mainNavigationRail is null)return;
         var width=ActualWidth>0?ActualWidth:Width;
-        var compact=UseCompactNavigation(width);
+        // A double-click on the logo wins over the window-width rule until the user
+        // toggles again; resizing alone does not undo an explicit choice.
+        var compact=sidebarCollapsedOverride ?? UseCompactNavigation(width);
+        var targetWidth=compact?60:176;
+        // Resizing fires continuously: rebuilding the brand bitmap and every label on
+        // each tick would make the window janky. Only a mode change does real work.
+        if(compact==compactNavigation&&Math.Abs(mainNavigationRail.Width-targetWidth)<.5)return;
         compactNavigation=compact;
-        mainNavigationRail.Width=compact?60:176;
+        mainNavigationRail.Width=targetWidth;
         if(appLayout is not null)appLayout.ColumnDefinitions[0].Width=GridLength.Auto;
         if(navigationBrand is not null)
         {
-            navigationBrand.Child=compact?Ui.Logo(28):Ui.BrandLogoTrimmed(30);
+            // Narrow rail: the transparent waveform mark, not the square app tile.
+            navigationBrand.Child=compact?Ui.SidebarMark(28):Ui.BrandLogoTrimmed(30);
+            // Keep the brand Border itself as the hit target: the child image must not
+            // swallow the double-click that belongs to the sidebar toggle.
+            if(navigationBrand.Child is UIElement logo)logo.IsHitTestVisible=false;
             navigationBrand.Margin=compact?new Thickness(0,16,0,18):new Thickness(16,16,4,18);
             navigationBrand.HorizontalAlignment=compact?HorizontalAlignment.Center:HorizontalAlignment.Left;
         }
@@ -635,7 +660,6 @@ public sealed partial class MainWindow : ThemedWindow
         homeMicBrush = CreateHomeMicBrush(palette);
     }
 
-    private static string HomeGreeting(DateTime now) => now.Hour < 11 ? "Guten Morgen." : now.Hour < 18 ? "Guten Nachmittag." : "Guten Abend.";
     private string HomeShortcutLabel()
     {
         var text = GermanHotkeyText(c.Settings.PlainHotkey);
@@ -650,21 +674,6 @@ public sealed partial class MainWindow : ThemedWindow
         TextWrapping = TextWrapping.Wrap,
         Margin = new Thickness(0)
     };
-    private static TextBlock HomeCardTitle(string text) => HomeLabel(text, 10.5, HomeStudioSecondary, FontWeights.SemiBold);
-    private static Border HomeCard(params UIElement[] children)
-    {
-        var stack = new StackPanel();
-        foreach (var child in children) stack.Children.Add(child);
-        return new Border
-        {
-            Background = HomeStudioCard,
-            CornerRadius = new CornerRadius(Ui.Tokens.RadiusCard),
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(16, 14, 16, 14),
-            Margin = new Thickness(0, 0, 0, 12),
-            Child = stack
-        };
-    }
     private static string HomeAppName(string application)
     {
         var name = (application ?? "").Trim();
@@ -715,81 +724,80 @@ public sealed partial class MainWindow : ThemedWindow
         homeRenderedFeedFilter = "";
         homeRenderedInsightsSignature = "";
         homeFeedFilter = "";
+        // A rebuilt page must not inherit the pulsing recording brush from the previous one.
+        homeRecordingBrush.BeginAnimation(SolidColorBrush.OpacityProperty, null);
+        homeRecordingBrush.Opacity = 1;
 
-        var now = DateTime.Now;
-        var date = new TextBlock { Text=now.ToString("dddd, d. MMMM",HomeCulture),FontSize=12,FontWeight=FontWeights.SemiBold,Foreground=HomeStudioAccent,Margin=new Thickness(0,0,0,6) };
-        AutomationProperties.SetName(date,"Heutiges Datum");
-        var greeting = new TextBlock { Text=HomeGreeting(now),FontSize=Ui.Tokens.FontPageTitle,FontWeight=FontWeights.SemiBold,Foreground=HomeStudioInk,Margin=new Thickness(0,0,0,4) };
-        var subtitle = new TextBlock { Text="Deine Stimme. Klarer Text.",FontSize=15,Foreground=HomeStudioSecondary,Margin=new Thickness(0),TextWrapping=TextWrapping.Wrap };
-        var copy = new StackPanel { VerticalAlignment=VerticalAlignment.Center };
-        copy.Children.Add(date); copy.Children.Add(greeting); copy.Children.Add(subtitle);
+        // One primary action, one honest status.
+        var micLabel = new TextBlock { Text = "Aufnahme starten", FontSize = 14, FontWeight = FontWeights.SemiBold, Foreground = HomeStudioInk, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 14, 0, 0) };
+        homeMicLabel = micLabel;
+        var state = new TextBlock { Text = "Bereit zum Diktieren", FontSize = 12, Foreground = HomeStudioTertiary, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0) };
+        homeStatusTitle = state;
+        var micGlyph = MicGlyph(32, Brushes.Transparent);
+        micGlyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "AccentInk");
+        var mic = new Button { Content = micGlyph, Width = 72, Height = 72, Padding = new Thickness(0), Background = HomeMicIdleBrush, BorderThickness = new Thickness(0), Cursor = System.Windows.Input.Cursors.Hand, HorizontalAlignment = HorizontalAlignment.Center, Style = (Style)FindResource("HeroRecordButton") };
+        mic.SetResourceReference(Control.ForegroundProperty, "AccentInk");
+        homeMic = mic;
+        AutomationProperties.SetName(mic, "Aufnahme starten");
+        AutomationProperties.SetHelpText(mic, "Diktat starten, stoppen oder abbrechen.");
+        mic.Click += (_, _) => DictationAction();
+        var wave = new Waveform { Width = 320, Height = 34, Visibility = Visibility.Hidden, Margin = new Thickness(0, 14, 0, 0), HorizontalAlignment = HorizontalAlignment.Center };
+        homeWave = wave;
+        var shortcuts = ShortcutKeyChips();
+        var micRing = new Border { Width = 104, Height = 104, CornerRadius = new CornerRadius(52), HorizontalAlignment = HorizontalAlignment.Center };
+        micRing.SetResourceReference(Border.BackgroundProperty, "AccentSoft");
+        var micHost = new Grid { Width = 104, Height = 104, HorizontalAlignment = HorizontalAlignment.Center };
+        micHost.Children.Add(micRing);
+        micHost.Children.Add(mic);
+        var stageBody = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Center };
+        stageBody.Children.Add(micHost);
+        stageBody.Children.Add(micLabel);
+        stageBody.Children.Add(state);
+        stageBody.Children.Add(wave);
+        stageBody.Children.Add(shortcuts);
+        var stage = new Border { Child = stageBody, Padding = new Thickness(28, 30, 28, 24), CornerRadius = new CornerRadius(Ui.Tokens.RadiusCard), BorderThickness = new Thickness(0), Margin = new Thickness(0, 0, 0, 14) };
+        stage.SetResourceReference(Border.BackgroundProperty, "Card");
+        var error = BuildHomeErrorBanner();
 
-        var micLabel=new TextBlock{Text="Aufnahme starten",FontSize=14,FontWeight=FontWeights.SemiBold,Foreground=HomeStudioInk,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,8,0,0)};
-        homeMicLabel=micLabel;
-        var micGlyph=MicGlyph(28,Brushes.Transparent);
-        micGlyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"AccentInk");
-        var mic=new Button{Content=micGlyph,Width=72,Height=72,Padding=new Thickness(0),Background=HomeMicIdleBrush,BorderThickness=new Thickness(0),Cursor=System.Windows.Input.Cursors.Hand,HorizontalAlignment=HorizontalAlignment.Center,Style=(Style)FindResource("HeroRecordButton")};
-        mic.SetResourceReference(Control.ForegroundProperty,"AccentInk");
-        homeMic=mic;
-        AutomationProperties.SetHelpText(mic,"Diktat starten, stoppen oder abbrechen.");mic.Click+=(_,_)=>DictationAction();
-        var shortcut=ShortcutKeyChips();
-        AutomationProperties.SetName(shortcut,"Tastenkürzel Diktat");
-        var state=new TextBlock{Text="Bereit zum Diktieren",FontSize=12,Foreground=HomeStudioTertiary,HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,6,0,0)};
-        homeStatusTitle=state;
-        var actionStack=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        actionStack.Children.Add(mic);actionStack.Children.Add(micLabel);actionStack.Children.Add(state);actionStack.Children.Add(shortcut);
-        var selectors=BuildHomeSelectors();
-        var waveform=homeWave;
-        if(waveform is not null){waveform.Width=260;waveform.Height=54;waveform.Visibility=Visibility.Visible;waveform.HorizontalAlignment=HorizontalAlignment.Center;}
-        var stageGrid=new Grid{Margin=new Thickness(0,0,0,14),MinHeight=170};
-        stageGrid.ColumnDefinitions.Add(new ColumnDefinition());stageGrid.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(260)});
-        stageGrid.Children.Add(copy);
-        var stageAction=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
-        if(waveform is not null)stageAction.Children.Add(waveform);stageAction.Children.Add(actionStack);
-        Grid.SetColumn(stageAction,1);stageGrid.Children.Add(stageAction);
-        var stage=new Border{Child=stageGrid,Padding=new Thickness(24,18,24,18),CornerRadius=new CornerRadius(Ui.Tokens.RadiusCard),BorderThickness=new Thickness(1),Margin=new Thickness(0,0,0,12)};
-        stage.SetResourceReference(Border.BackgroundProperty,"Card");stage.SetResourceReference(Border.BorderBrushProperty,"Border");
-        var error=BuildHomeErrorBanner();
+        // Session controls: one compact row instead of a dashboard card.
+        var session = BuildHomeSelectors();
+        session.Margin = new Thickness(0, 0, 0, 16);
 
-        var feedTitle = new TextBlock { Text = "HEUTE", FontSize = 11, FontWeight = FontWeights.SemiBold, Foreground = HomeStudioSecondary, VerticalAlignment = VerticalAlignment.Center };
-        AutomationProperties.SetName(feedTitle, "Heutige Diktate");
+        // Recent dictations, with the daily numbers as one quiet line.
+        var feedTitle = new TextBlock { Text = "HEUTE", FontSize = Ui.Tokens.FontLabel, FontWeight = FontWeights.SemiBold, Foreground = HomeStudioSecondary, VerticalAlignment = VerticalAlignment.Center };
         homeFeedTitle = feedTitle;
-        var filterPills = new WrapPanel { Margin = new Thickness(0, 0, 0, 6) };
+        var filterPills = new WrapPanel { Margin = new Thickness(0, 6, 0, 4) };
         homeFilterPills = filterPills;
         var recentList = new StackPanel();
         homeRecentList = recentList;
-        var feed = new StackPanel { Margin = new Thickness(0, 0, 0, 2) };
-        feed.Children.Add(feedTitle);
-        feed.Children.Add(filterPills);
-        feed.Children.Add(recentList);
-
+        var words = HomeMetricValue("0", "Wörter diktiert value"); homeWordsValue = words;
+        var saved = HomeMetricValue("0 Sek", "Tippzeit gespart value"); homeSavedValue = saved;
+        var rate = HomeMetricValue("–", "Wörter pro Minute value"); homeRateValue = rate;
+        var metaRow = new WrapPanel { Margin = new Thickness(0, 2, 0, 4) };
+        metaRow.Children.Add(HomeStat("Wörter heute", words));
+        metaRow.Children.Add(HomeStat("Tippzeit gespart", saved));
+        metaRow.Children.Add(HomeStat("Wörter / Minute", rate));
         var historyLink = new Button
         {
-            Content = "Gesamten Verlauf öffnen →",
-            FontSize = 11.5,
-            FontWeight = FontWeights.SemiBold,
-            Foreground = HomeStudioAccentInk,
-            Background = Brushes.Transparent,
-            BorderThickness = new Thickness(0),
-            Padding = new Thickness(0),
-            Margin = new Thickness(0, 10, 0, 16),
-            MinHeight = 0,
-            HorizontalAlignment = HorizontalAlignment.Left,
-            Cursor = System.Windows.Input.Cursors.Hand,
-            FocusVisualStyle = null
+            Content = "Gesamten Verlauf öffnen →", FontSize = 11.5, FontWeight = FontWeights.SemiBold,
+            Foreground = HomeStudioAccentInk, Background = Brushes.Transparent, BorderThickness = new Thickness(0),
+            Padding = new Thickness(0), Margin = new Thickness(0, 8, 0, 0), MinHeight = 0,
+            HorizontalAlignment = HorizontalAlignment.Left, Cursor = System.Windows.Input.Cursors.Hand, FocusVisualStyle = null
         };
-        AutomationProperties.SetName(historyLink, "Gesamten Verlauf öffnen");
-        AutomationProperties.SetHelpText(historyLink, "Alle anzeigen");
         historyLink.Click += (_, _) => Navigate("History");
+        var feed = Studio.Card(feedTitle, filterPills, metaRow, recentList, historyLink);
+        feed.Margin = new Thickness(0);
+        feed.VerticalAlignment = VerticalAlignment.Top;
 
-        var studio=new StackPanel();
-        studio.Children.Add(stage);studio.Children.Add(error);studio.Children.Add(selectors);
-        studio.Children.Add(BuildHomeMetricsCard());
-        studio.Children.Add(feed);studio.Children.Add(historyLink);
+        var column = new StackPanel { MaxWidth = 780, HorizontalAlignment = HorizontalAlignment.Left };
+        column.Children.Add(stage);
+        column.Children.Add(error);
+        column.Children.Add(session);
+        column.Children.Add(feed);
 
         var scroll = new ScrollViewer
         {
-            Content = studio,
+            Content = column,
             VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
             HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
             HorizontalContentAlignment = HorizontalAlignment.Stretch,
@@ -797,14 +805,7 @@ public sealed partial class MainWindow : ThemedWindow
             Focusable = false,
             IsTabStop = false
         };
-        var root = new Border
-        {
-            Background = Brushes.Transparent,
-            CornerRadius = new CornerRadius(0),
-            Child = scroll
-        };
-        // Fill the page viewport even when the studio content is short, so the dark
-        // surface never ends in a strip of the light window background.
+        var root = new Border { Background = Brushes.Transparent, CornerRadius = new CornerRadius(0), Child = scroll };
         root.SetBinding(FrameworkElement.MinHeightProperty, new Binding(nameof(ScrollViewer.ViewportHeight)) { Source = pageScroll, Mode = BindingMode.OneWay });
         AutomationProperties.SetName(root, "Dictation home");
         RenderHomeFilters();
@@ -813,6 +814,18 @@ public sealed partial class MainWindow : ThemedWindow
         return root;
     }
 
+    private static StackPanel HomeStat(string label, TextBlock value)
+    {
+        var stack = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 18, 2) };
+        var caption = new TextBlock { Text = label, FontSize = 11.5, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(0, 0, 6, 0) };
+        caption.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+        value.FontSize = 11.5;
+        value.FontWeight = FontWeights.SemiBold;
+        value.VerticalAlignment = VerticalAlignment.Center;
+        stack.Children.Add(caption);
+        stack.Children.Add(value);
+        return stack;
+    }
     private Border BuildHomeErrorBanner()
     {
         var errorText = new TextBlock { FontSize = 11.5, TextWrapping = TextWrapping.Wrap, VerticalAlignment = VerticalAlignment.Center, Foreground = HomeStudioInk };
@@ -863,41 +876,11 @@ public sealed partial class MainWindow : ThemedWindow
         }
     }
 
-    private Border BuildHomeMetricsCard()
-    {
-        var wordsMetric = HomeMetricValue("0", "Wörter diktiert value");
-        homeWordsValue = wordsMetric;
-        var savedMetric = HomeMetricValue("0 Sek", "Tippzeit gespart value");
-        homeSavedValue = savedMetric;
-        var rateMetric = HomeMetricValue("–", "Wörter pro Minute value");
-        homeRateValue = rateMetric;
-        var metrics = new Grid { Margin = new Thickness(0, 10, 0, 2) };
-        for(var index=0;index<3;index++)metrics.ColumnDefinitions.Add(new ColumnDefinition());
-        metrics.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        metrics.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        var word=HomeMetric(wordsMetric,"Wörter heute");var time=HomeMetric(savedMetric,"Tippzeit gespart");var speed=HomeMetric(rateMetric,"Wörter / Minute");
-        metrics.Children.Add(word);Grid.SetColumn(time,1);metrics.Children.Add(time);Grid.SetColumn(speed,2);metrics.Children.Add(speed);
-        var weekChart = new Grid { Height = 76, Margin = new Thickness(0, 8, 0, 0),VerticalAlignment=VerticalAlignment.Center };
-        for (var index = 0; index < 7; index++) weekChart.ColumnDefinitions.Add(new ColumnDefinition());
-        AutomationProperties.SetName(weekChart, "Wörter der letzten sieben Tage");
-        homeWeekChart = weekChart;
-        Grid.SetRow(weekChart,1);Grid.SetColumnSpan(weekChart,3);metrics.Children.Add(weekChart);
-        return HomeCard(HomeCardTitle("DEIN WOCHENBLICK"), metrics);
-    }
-
     private static TextBlock HomeMetricValue(string text, string automationName)
     {
-        var block = new TextBlock { Text = text, FontSize = 22, FontWeight = FontWeights.SemiBold, Foreground = HomeStudioInk, Margin = new Thickness(0, 0, 0, 1) };
+        var block = new TextBlock { Text = text, FontSize = 18, FontWeight = FontWeights.SemiBold, Foreground = HomeStudioInk, Margin = new Thickness(0) };
         AutomationProperties.SetName(block, automationName);
         return block;
-    }
-
-    private static StackPanel HomeMetric(TextBlock value, string label)
-    {
-        var stack = new StackPanel { Margin = new Thickness(0, 0, 0, 10) };
-        stack.Children.Add(value);
-        stack.Children.Add(HomeLabel(label, 10.5, HomeStudioSecondary));
-        return stack;
     }
 
     private void RenderHomeMetrics()
@@ -918,54 +901,6 @@ public sealed partial class MainWindow : ThemedWindow
         saved.ToolTip = $"Tippzeit bei {typing:N0} Wörtern pro Minute";
         rate.Text = wordsPerMinute is double value ? value.ToString("N0", HomeCulture) : "–";
         rate.ToolTip = wordsPerMinute is null ? "Noch keine Aufnahmezeit heute gemessen." : "Durchschnittliches Sprechtempo der heutigen Diktate";
-        RenderHomeWeekChart();
-    }
-
-    private void RenderHomeWeekChart()
-    {
-        var chart = homeWeekChart;
-        if (chart is null) return;
-        chart.Children.Clear();
-        var today = DateOnly.FromDateTime(DateTime.Now);
-        var byDay = new Dictionary<DateOnly, long>();
-        if (homeInsights is not null)
-            foreach (var group in homeInsights.Daily.GroupBy(day => day.Day))
-                byDay[group.Key] = group.Sum(day => Math.Max(0, day.Words));
-        var days = Enumerable.Range(0, 7).Select(offset => today.AddDays(offset - 6)).ToArray();
-        var maximum = Math.Max(1, days.Select(day => byDay.GetValueOrDefault(day)).DefaultIfEmpty(0).Max());
-        for (var index = 0; index < days.Length; index++)
-        {
-            var day = days[index];
-            var isToday = day == today;
-            var dayWords = byDay.GetValueOrDefault(day);
-            var bar = new Border
-            {
-                Width = 12,
-                Height = 5 + Math.Min(30, dayWords / (double)maximum * 30),
-                CornerRadius = new CornerRadius(3),
-                Background = isToday ? HomeStudioAccent : HomeStudioTertiary,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                VerticalAlignment = VerticalAlignment.Bottom
-            };
-            var plot = new Grid { Height = 42 };
-            // A quiet track keeps days without dictation readable instead of invisible.
-            plot.Children.Add(new Border { Width = 12, Height = 34, CornerRadius = new CornerRadius(3), Background = HomeStudioHairline, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Bottom });
-            if (dayWords > 0) plot.Children.Add(bar);
-            var label = new TextBlock
-            {
-                Text = isToday ? "Heute" : HomeCulture.DateTimeFormat.AbbreviatedDayNames[(int)day.DayOfWeek].TrimEnd('.'),
-                FontSize = 11,
-                Foreground = isToday ? HomeStudioAccentInk : HomeStudioTertiary,
-                HorizontalAlignment = HorizontalAlignment.Center,
-                Margin = new Thickness(0, 4, 0, 0)
-            };
-            var column = new StackPanel { ToolTip = $"{day:D} · {HomeWordCount(dayWords)}" };
-            column.Children.Add(plot);
-            column.Children.Add(label);
-            AutomationProperties.SetName(column, column.ToolTip?.ToString() ?? "Tag");
-            Grid.SetColumn(column, index);
-            chart.Children.Add(column);
-        }
     }
 
     private FrameworkElement BuildHomeSelectors()
@@ -973,9 +908,6 @@ public sealed partial class MainWindow : ThemedWindow
         var micChoices = new List<DeviceChoice> { new(null, "Windows-Standard") };
         micChoices.AddRange(c.Audio.Microphones().Select(device => new DeviceChoice(device.Id, device.Name)));
         var micSelector = HomeComboBox(micChoices, micChoices.FirstOrDefault(device => device.Id == c.Settings.MicrophoneId) ?? micChoices[0]);
-        // Full Windows device names stay readable: a wider box, an ellipsis for very
-        // long names, and the complete name as a tooltip.
-        micSelector.Width = 300;
         micSelector.ItemTemplate = HomeComboTextTemplate(nameof(DeviceChoice.Name), nameof(DeviceChoice.Name));
         AutomationProperties.SetName(micSelector, "Mikrofon");
         micSelector.SelectionChanged += (_, _) =>
@@ -985,9 +917,6 @@ public sealed partial class MainWindow : ThemedWindow
             c.SaveDesktopPreferences();
         };
         homeMicSelector = micSelector;
-        var wave = new Waveform { Width = 112, Height = 14, HorizontalAlignment = HorizontalAlignment.Left, Margin = new Thickness(0, 3, 0, 0), Visibility = Visibility.Hidden };
-        AutomationProperties.SetName(wave, "Audio level");
-        homeWave = wave;
 
         var speechModels = c.Models.Catalog
             .Where(model => c.Models.IsInstalled(model)
@@ -995,7 +924,12 @@ public sealed partial class MainWindow : ThemedWindow
                 && (model.Engine != "Qwen3-ASR" || Klang.Transcription.QwenEngine.RuntimeAvailable))
             .ToList();
         ComboBox modelSelector;
-        if (speechModels.Count > 0)
+        if (c.IsCloudActive)
+        {
+            modelSelector = HomeComboBox(new[] { c.CloudModelName }, c.CloudModelName);
+            AutomationProperties.SetName(modelSelector, "Groq-Modell");
+        }
+        else if (speechModels.Count > 0)
         {
             modelSelector = HomeComboBox(speechModels, speechModels.FirstOrDefault(model => model.Id == c.EffectiveSpeechModel) ?? speechModels[0]);
             AutomationProperties.SetName(modelSelector, "KI-Modell");
@@ -1024,17 +958,15 @@ public sealed partial class MainWindow : ThemedWindow
             };
         }
         homeModelSelector = modelSelector;
-        modelSelector.Width = 165;
         homeLiveModelAvailable = c.LiveSpeechModelInstalled;
         var badgeText = new TextBlock { Text = "Lokal", FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = HomeStudioAccentInk };
         homeModelBadgeText = badgeText;
         var modelBadge = new Border
         {
-            CornerRadius = new CornerRadius(5),
+            CornerRadius = new CornerRadius(4),
             Padding = new Thickness(5, 1, 5, 1),
             Background = HomeStudioAccentSoft,
             HorizontalAlignment = HorizontalAlignment.Left,
-            Margin = new Thickness(0, 3, 0, 0),
             Child = badgeText
         };
 
@@ -1044,7 +976,7 @@ public sealed partial class MainWindow : ThemedWindow
         {
             new LanguageChoice("de", "Deutsch"),
             new LanguageChoice("en", "Englisch"),
-            new LanguageChoice("auto", "Auto")
+            new LanguageChoice("auto", "Automatisch")
         };
         var languageSelector = HomeComboBox(languageChoices,
             languageChoices.FirstOrDefault(language => language.Code == c.Settings.Language)
@@ -1059,10 +991,9 @@ public sealed partial class MainWindow : ThemedWindow
         };
         homeLanguageSelector = languageSelector;
 
-        // The clipboard preference is the existing insertion setting: it decides whether
-        // Klang restores the previous clipboard or leaves the inserted text there.
         var autoInsert = new CheckBox
         {
+            Content = "Automatisch einfügen",
             IsChecked = c.Settings.Clipboard != ClipboardMode.Replace,
             Margin = new Thickness(0),
             MinHeight = 0,
@@ -1086,26 +1017,28 @@ public sealed partial class MainWindow : ThemedWindow
         };
         homeAutoInsertSwitch = autoInsert;
 
-        var cells=new (string,FrameworkElement)[]{("Mikrofon",micSelector),("Modell",modelSelector),("Sprache",languageSelector),("Automatisch einfügen",autoInsert)};
-        var rows=new UniformGrid{Columns=4,Rows=1,Margin=new Thickness(0,10,0,0)};
-        for(var index=0;index<cells.Length;index++)
+        var row = new WrapPanel();
+        StackPanel Field(string label, FrameworkElement control, FrameworkElement? badge = null)
         {
-            var stack=new StackPanel{Margin=new Thickness(index==0?0:8,0,8,0)};
-            var label=new TextBlock{Text=cells[index].Item1,FontSize=12,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center};
-            label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-            var labelRow=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,0,0,6)};
-            labelRow.Children.Add(label);
-            if(index==1){modelBadge.Margin=new Thickness(6,0,0,0);modelBadge.VerticalAlignment=VerticalAlignment.Center;labelRow.Children.Add(modelBadge);}
-            stack.Children.Add(labelRow);
-            var control=cells[index].Item2;control.HorizontalAlignment=HorizontalAlignment.Stretch;
-            if(control is ComboBox combo)combo.Width=double.NaN;
+            var stack = new StackPanel { Margin = new Thickness(0, 0, 12, 8) };
+            var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
+            var caption = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold };
+            caption.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+            head.Children.Add(caption);
+            if (badge is not null) { badge.Margin = new Thickness(6, 0, 0, 0); head.Children.Add(badge); }
+            stack.Children.Add(head);
+            control.Width = 170;
+            control.HorizontalAlignment = HorizontalAlignment.Left;
             stack.Children.Add(control);
-            rows.Children.Add(stack);
+            return stack;
         }
-        rows.SizeChanged+=(_,_)=>{rows.Columns=rows.ActualWidth<660?2:4;rows.Rows=rows.ActualWidth<660?2:1;};
-        return HomeCard(rows);
+        row.Children.Add(Field("Mikrofon", micSelector));
+        row.Children.Add(Field("Modell", modelSelector, modelBadge));
+        row.Children.Add(Field("Sprache", languageSelector));
+        autoInsert.Margin = new Thickness(0, 18, 12, 8);
+        row.Children.Add(autoInsert);
+        return row;
     }
-
     private static DataTemplate HomeComboTextTemplate(string path, string? tooltipPath = null)
     {
         var text = new FrameworkElementFactory(typeof(TextBlock));
@@ -1122,8 +1055,8 @@ public sealed partial class MainWindow : ThemedWindow
         ItemsSource = items,
         SelectedItem = selected,
         Width = 132,
-        Height = 34,
-        MinHeight = 34,
+        Height = 32,
+        MinHeight = 32,
         MinWidth = 0,
         ItemTemplate = HomeComboTextTemplate("."),
         Background = HomeStudioMutedBar,
@@ -1135,52 +1068,11 @@ public sealed partial class MainWindow : ThemedWindow
         FontSize = 11.5
     };
 
-    private static FrameworkElement HomeGlyph(string data) => new System.Windows.Shapes.Path
-    {
-        Data = Geometry.Parse(data),
-        Stroke = HomeStudioTertiary,
-        StrokeThickness = 1.3,
-        StrokeStartLineCap = PenLineCap.Round,
-        StrokeEndLineCap = PenLineCap.Round,
-        StrokeLineJoin = PenLineJoin.Round,
-        Fill = Brushes.Transparent,
-        Width = 14,
-        Height = 14,
-        Stretch = Stretch.Uniform,
-        VerticalAlignment = VerticalAlignment.Center,
-        HorizontalAlignment = HorizontalAlignment.Center
-    };
-
-    private static Grid HomeInputRow(FrameworkElement icon, string label, TextBlock? hint, FrameworkElement control)
-    {
-        var row = new Grid { Margin = new Thickness(0, 0, 0, 10) };
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        row.ColumnDefinitions.Add(new ColumnDefinition());
-        row.ColumnDefinitions.Add(new ColumnDefinition { Width = GridLength.Auto });
-        icon.Margin = new Thickness(0, 0, 9, 0);
-        icon.VerticalAlignment = VerticalAlignment.Center;
-        row.Children.Add(icon);
-        var copy = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        copy.Children.Add(new TextBlock { Text = label, FontSize = 12, FontWeight = FontWeights.SemiBold, Foreground = HomeStudioInk });
-        if (hint is not null) copy.Children.Add(hint);
-        Grid.SetColumn(copy, 1);
-        row.Children.Add(copy);
-        control.VerticalAlignment = VerticalAlignment.Center;
-        Grid.SetColumn(control, 2);
-        row.Children.Add(control);
-        return row;
-    }
-
-    /// <summary>
-    /// The Echtzeit badge describes the selected model, never the mere presence of a
-    /// downloaded streaming model: every offline model reads "Lokal".
-    /// </summary>
-    internal static bool ShowsRealtimeBadge(ModelDefinition? selected,bool liveModelInstalled,bool liveTextEnabled) =>
-        selected is not null&&AppController.IsLivePreviewModel(selected)&&liveModelInstalled&&liveTextEnabled;
+    internal static bool ShowsRealtimeBadge(ModelDefinition? selected, bool liveModelInstalled, bool liveTextEnabled) =>
+        selected is not null && AppController.IsLivePreviewModel(selected) && liveModelInstalled && liveTextEnabled;
 
     /// <summary>The short model badge on Home: the cloud provider wins over a live-preview hint.</summary>
-    internal static string ModelBadgeText(bool cloud,bool realtime)=>cloud?"Groq":realtime?"Echtzeit":"Lokal";
-
+    internal static string ModelBadgeText(bool cloud, bool realtime) => cloud ? "Groq" : realtime ? "Echtzeit" : "Lokal";
 
     private void UpdateHome()
     {
@@ -1244,6 +1136,9 @@ public sealed partial class MainWindow : ThemedWindow
         RenderHomeShortcutChips();
         UpdateHomeSelectors();
         UpdateHomeWaveState();
+        // The feed and its metrics cannot change while an operation runs; deferring the
+        // rebuild keeps the stop-to-insert path short. The Idle transition runs it again.
+        if(c.Busy)return;
         RenderHomeList();
         RefreshRecentTranscriptions();
     }
@@ -1321,7 +1216,7 @@ public sealed partial class MainWindow : ThemedWindow
             var model = ReferenceEquals(selector, homeModelSelector);
             selector.IsEnabled = !busy && !(model && cloud) && (!language || c.SpeechSupportsLanguageSelection);
             selector.ToolTip = busy ? "Während einer laufenden Verarbeitung nicht änderbar."
-                : model && cloud ? "Groq ist aktiv. Das Cloud-Modell wählst du unter Einstellungen → Cloud."
+                : model && cloud ? "Groq ist aktiv. Das Cloud-Modell wählst du unter Einstellungen → Modellauswahl → Cloud-Modelle."
                 : language && !c.SpeechSupportsLanguageSelection ? "Die aktive Engine erkennt die Sprache automatisch."
                 : null;
         }
@@ -1441,7 +1336,7 @@ public sealed partial class MainWindow : ThemedWindow
         var shown = 0;
         if (lastText.Length > 0 && homeFeedFilter.Length == 0 && shown < maxRows)
         {
-            list.Children.Add(BuildHomeRow(lastText, "gerade eben", null, true));
+            list.Children.Add(BuildHomeRow(lastText, "gerade eben", null, true, speakerSummary: c.LastSpeakerSummary, speakerDetail: c.LastSpeakerTranscript));
             seen.Add(lastText);
             any = true;
             shown++;
@@ -1476,7 +1371,7 @@ public sealed partial class MainWindow : ThemedWindow
         UpdateHomeFeedHeader();
     }
 
-    private Grid BuildHomeRow(string text, string meta, string? application, bool last, int? words = null)
+    private Grid BuildHomeRow(string text, string meta, string? application, bool last, int? words = null, string? speakerSummary = null, string? speakerDetail = null)
     {
         var row = new Grid { Margin = new Thickness(2, 7, 2, 7), Background = Brushes.Transparent };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(66) });
@@ -1515,6 +1410,12 @@ public sealed partial class MainWindow : ThemedWindow
         metaRow.Children.Add(appName);
         var wordCount = words ?? InsightsMetrics.WordCount(text);
         metaRow.Children.Add(new TextBlock { Text = "• " + HomeWordCount(wordCount), FontSize = 10.5, Foreground = HomeStudioTertiary, VerticalAlignment = VerticalAlignment.Center });
+        if (!string.IsNullOrWhiteSpace(speakerSummary))
+        {
+            var speaker = new TextBlock { Text = "• " + speakerSummary, FontSize = 10.5, Foreground = HomeStudioSecondary, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), ToolTip = speakerDetail };
+            AutomationProperties.SetName(speaker, speakerSummary);
+            metaRow.Children.Add(speaker);
+        }
         body.Children.Add(metaRow);
         Grid.SetColumn(body, 1);
         row.Children.Add(body);
@@ -1772,9 +1673,30 @@ public sealed partial class MainWindow : ThemedWindow
         var casingChoices=new[]{new CasingChoice("Standard","Saubere Zeichensetzung und Groß-/Kleinschreibung",OutputCasing.Normal),new CasingChoice("Alles kleingeschrieben","lowercase",OutputCasing.Lowercase),new CasingChoice("ALLES GROSSGESCHRIEBEN","UPPERCASE",OutputCasing.Uppercase)};
         var output=Ui.Choice(casingChoices,casingChoices.First(x=>x.Value==c.Settings.OutputCasing),x=>c.Settings.OutputCasing=x.Value);
         var commands=Ui.Stack(SpokenActions.Examples.Select(example=>Ui.Text("„"+example.Spoken+"“  →  "+example.Effect,13,true)).ToArray());
+        var turboModel=c.Models.Catalog.FirstOrDefault(model=>model.Id=="large-v3-turbo");
+        var swissButton=Ui.Button("Schweizerdeutsch · Whisper Turbo",()=>
+        {
+            if(turboModel is null||!c.Models.IsInstalled(turboModel))throw new InvalidOperationException("Whisper Turbo ist nicht installiert. Bitte unter Modelle herunterladen.");
+            c.Settings.SpeechModel=turboModel.Id;
+            c.Settings.UseCustomSpeechModel=true;
+            c.Settings.AutoQuality=false;
+            c.Settings.Language="gsw";
+            c.SaveSettings();
+            Navigate("Dictation");
+        });
+        swissButton.IsEnabled=turboModel is not null&&c.Models.IsInstalled(turboModel);
+        if(!swissButton.IsEnabled)swissButton.ToolTip="Whisper Turbo ist nicht installiert.";
+        CheckBox SpeakerToggle()
+        {
+            var toggle=Ui.Check("",c.Settings.DiarizeDictations,x=>c.Settings.DiarizeDictations=x);
+            toggle.IsEnabled=c.Models.Catalog.Any(model=>model.Id=="wespeaker"&&c.Models.IsInstalled(model));
+            if(!toggle.IsEnabled)toggle.ToolTip="WeSpeaker ist nicht installiert – unter Modelle herunterladen.";
+            return toggle;
+        }
         return Ui.Stack(
             Ui.SettingsGroup("Sprache & Erkennung",
                 Ui.CompactSettingRow("Sprache",c.SpeechLanguageSummary,language),
+                Ui.CompactSettingRow("Schweizerdeutsch","Preset: Whisper Turbo versteht Schweizerdeutsch und gibt Hochdeutsch aus.",swissButton),
                 Ui.CompactSettingRow("Live-Vorschau während der Aufnahme","Zeigt erkannten Text im Overlay. Nur Anzeige – die Erkennung bleibt unverändert.",livePreview)),
             Ui.SettingsGroup("Textverarbeitung",
                 Ui.CompactSettingRow("Schreibbereinigung","Satzzeichen, freigegebene Wörterbuchschreibweise und explizite Selbstkorrekturen. Keine vollständige Grammatikkorrektur.",smartFormatting),
@@ -1782,6 +1704,7 @@ public sealed partial class MainWindow : ThemedWindow
                 Ui.CompactSettingRow("Füllwörter entfernen","Nur eindeutige Füllwörter entfernen.",fillers),
                 Ui.CompactSettingRow("App-bewusste Formatierung","Nutzt einen zurückhaltenden Schreibhinweis für die aktive App.",appContext),
                 Ui.CompactSettingRow("Gesprochene Befehle","Aktion am Ende derselben Aufnahme. Nur explizite Umformungen nutzen ein Schreibmodell.",spoken),
+                Ui.CompactSettingRow("Sprecher nach Diktat anzeigen","Zeigt erkannte Sprecher im Verlauf der Startseite. Der eingefügte Text bleibt unverändert. Benötigt WeSpeaker unter Modelle.",SpeakerToggle()),
                 Ui.CompactSettingRow("Timeout für gesprochene Befehle","Lokales Ollama-Modell: "+c.Settings.LocalGrammarModel+". Bei Timeout bleibt der Originaltext erhalten.",Ui.Choice(new[]{5,10,15,20,30,45,60},c.Settings.SpokenActionTimeoutSeconds,x=>c.Settings.SpokenActionTimeoutSeconds=x)),
                 Ui.CompactSettingRow("Ausgabe",null,output)),
             Ui.SettingsGroup("Beispiele für Befehle", commands));
@@ -2047,6 +1970,17 @@ public sealed partial class MainWindow : ThemedWindow
         void ScheduleRefresh(){refreshTimer.Stop();refreshTimer.Start();}
         var empty=Studio.Text("",14,"TextPrimary",FontWeights.SemiBold,18);empty.TextAlignment=TextAlignment.Center;empty.MaxWidth=460;empty.Margin=new Thickness(0,2,0,8);
         var emptyAction=Ui.Button("Datenschutz öffnen",()=>Navigate("Privacy"));emptyAction.Visibility=Visibility.Collapsed;emptyAction.Margin=new Thickness(0,10,0,0);
+        var emptyGlyph=new System.Windows.Shapes.Path
+        {
+            Data=Geometry.Parse("M 14,4.2 C 11.9,4.2 10.2,5.9 10.2,8 V 13.2 C 10.2,15.3 11.9,17 14,17 C 16.1,17 17.8,15.3 17.8,13.2 V 8 C 17.8,5.9 16.1,4.2 14,4.2 Z M 7.8,12.6 C 7.8,16 10.6,18.8 14,18.8 C 17.4,18.8 20.2,16 20.2,12.6 M 14,18.8 V 23 M 10.4,23 H 17.6"),
+            StrokeThickness=1.5,Width=26,Height=26,Stretch=Stretch.Uniform,
+            HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,0,0,12)
+        };
+        emptyGlyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"Accent");
+        var emptyCopy=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center,MaxWidth=460};
+        emptyCopy.Children.Add(emptyGlyph);emptyCopy.Children.Add(empty);emptyCopy.Children.Add(emptyAction);
+        var emptyCard=new Border{Child=emptyCopy,Padding=new Thickness(30,28,30,28),CornerRadius=new CornerRadius(Ui.Tokens.RadiusCard),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,BorderThickness=new Thickness(1),Visibility=Visibility.Collapsed};
+        emptyCard.SetResourceReference(Border.BackgroundProperty,"Card");emptyCard.SetResourceReference(Border.BorderBrushProperty,"Border");
         var copy=Ui.Button("Kopieren",CopySelected);
         var reuse=Ui.Button("Wiederverwenden",ReuseSelected);
         var delete=Ui.DangerButton("Löschen",static()=>{});
@@ -2117,7 +2051,7 @@ public sealed partial class MainWindow : ThemedWindow
         actions.AppendChild(copyRowButton);
         actions.AppendChild(editRowButton);
         var cardBorder = new FrameworkElementFactory(typeof(Border));
-        cardBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(12));
+        cardBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(Ui.Tokens.RadiusCard));
         cardBorder.SetValue(Border.PaddingProperty, new Thickness(16,12,20,12));
         cardBorder.SetValue(Border.MarginProperty, new Thickness(0,0,0,8));
         cardBorder.SetResourceReference(Border.BackgroundProperty, "Card");
@@ -2179,7 +2113,7 @@ public sealed partial class MainWindow : ThemedWindow
             clear.IsEnabled=list.Items.Count>0;
         }
         delete.Click+=(_,_)=>DeleteSelected();
-        clear.Click+=async(_,_)=>{if(Confirm("Permanently delete all transcription history? Lifetime statistics will remain.")){await SettleSearchAsync();await Task.Run(()=>c.History.ClearHistory());RefreshAsync();}};
+        clear.Click+=async(_,_)=>{if(!Confirm("Permanently delete all transcription history? Lifetime statistics will remain."))return;try{await SettleSearchAsync();await Task.Run(()=>c.History.ClearHistory());RefreshAsync();}catch(Exception error){c.Notify("Verlauf konnte nicht gelöscht werden: "+error.Message);}};
         list.ContextMenuOpening+=(_,_)=>UpdateActions();
         EventHandler refreshTimerTick=(sender,args)=>{refreshTimer.Stop();RefreshAsync();};
         refreshTimer.Tick+=refreshTimerTick;
@@ -2200,7 +2134,7 @@ public sealed partial class MainWindow : ThemedWindow
                 if(generation==refreshGeneration)
                 {
                     empty.Text="Der Verlauf konnte nicht gelesen werden. Details stehen in der Diagnose.";
-                    empty.Visibility=Visibility.Visible;emptyAction.Visibility=Visibility.Collapsed;list.Visibility=Visibility.Collapsed;
+                    empty.Visibility=Visibility.Visible;emptyCard.Visibility=Visibility.Visible;emptyAction.Visibility=Visibility.Collapsed;list.Visibility=Visibility.Collapsed;
                 }
                 return;
             }
@@ -2211,6 +2145,7 @@ public sealed partial class MainWindow : ThemedWindow
             list.ItemsSource=view;
             empty.Text=entries.Count>0?"":!string.IsNullOrWhiteSpace(query)?"Keine Diktate passen zu dieser Suche.":c.Settings.StoreHistory?"Noch keine Diktate. Beende ein Diktat – es erscheint dann hier.":"Verlauf ist aus. Aktiviere ihn unter Datenschutz, um künftige Diktate zu speichern.";
             empty.Visibility=entries.Count==0?Visibility.Visible:Visibility.Collapsed;
+            emptyCard.Visibility=empty.Visibility;
             emptyAction.Visibility=entries.Count==0&&!c.Settings.StoreHistory&&string.IsNullOrWhiteSpace(query)?Visibility.Visible:Visibility.Collapsed;
             list.Visibility=entries.Count==0?Visibility.Collapsed:Visibility.Visible;
             UpdateActions();
@@ -2226,9 +2161,7 @@ public sealed partial class MainWindow : ThemedWindow
         listArea.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         list.ClipToBounds=true;
         Grid.SetRow(list,0);listArea.Children.Add(list);
-        var emptyHost=new StackPanel{VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Center};
-        emptyHost.Children.Add(empty);emptyHost.Children.Add(emptyAction);
-        Grid.SetRow(emptyHost,0);listArea.Children.Add(emptyHost);
+        Grid.SetRow(emptyCard,0);listArea.Children.Add(emptyCard);
         var actionBar=new Border
         {
             BorderThickness=new Thickness(0,1,0,0),
@@ -2271,7 +2204,7 @@ public sealed partial class MainWindow : ThemedWindow
                 Ui.CompactSettingRow("Aufbewahrung","0 = behalten bis gelöscht; sonst werden ältere Einträge entfernt.",Ui.Choice(new[]{0,7,30,90,365},c.Settings.HistoryRetentionDays,x=>c.Settings.HistoryRetentionDays=x)),
                 Ui.Text("Insights speichert nur Aggregate (Tage, Wörter, Zeiten, Sprache, App, Modell) – getrennt vom Verlauf. Datei-Exporte, Meeting-Notizen und Logs liegen ebenfalls separat.",12,true),
                 Ui.Row(
-                    Ui.DangerButton("Clear all history",async()=> {if(Confirm("Permanently delete all saved history?")){await Task.Run(()=>c.History.ClearHistory());c.Inform("Verlauf gelöscht.");}}),
+                    Ui.DangerButton("Clear all history",async()=> {if(!Confirm("Permanently delete all saved history?"))return;try{await Task.Run(()=>c.History.ClearHistory());c.Inform("Verlauf gelöscht.");}catch(Exception error){c.Notify("Verlauf konnte nicht gelöscht werden: "+error.Message);}}),
                     Ui.Button("Open local data folder",()=>Process.Start(new ProcessStartInfo(Brand.DataRoot){UseShellExecute=true}))))
             ,
             Ui.SettingsGroup("Zurücksetzen",
@@ -2303,6 +2236,7 @@ public sealed partial class MainWindow : ThemedWindow
                 Ui.Text("Whisper CPU threads",13,true),
                 threadChoice,
                 Ui.CompactSettingRow("Quiet Mode","Begrenzt Worker, senkt die Priorität und entlädt das Modell nach der Verarbeitung.",Ui.Check("",c.Settings.QuietMode,x=>c.Settings.QuietMode=x)),
+                Ui.CompactSettingRow("Schnelle Dekodierung","Ein Decoder-Durchlauf und gröbere Temperatur-Stufen statt vieler Wiederholungen. Bei schwierigem Audio kann die Genauigkeit leicht sinken.",Ui.Check("",c.Settings.FastDecoding,x=>c.Settings.FastDecoding=x)),
                 Ui.AsyncButton("Release speech memory",async()=>{await c.RunExclusiveAsync(token=>Task.Run(()=>c.Speech.UnloadAsync(token)));c.Inform("Speech memory released. The next dictation loads the model again.");}),
                 Ui.Check("Keep speech model loaded between uses",c.Settings.KeepSpeechLoaded,x=>{c.Settings.KeepSpeechLoaded=x;c.ApplyModelUnloadPolicy();}),Ui.Text("KI-Modelle im Speicher",13,true),unloadChoice,
                 Ui.Text("Automatic nutzt die CPU für kurze Diktate; GPU wird verwendet, wenn verfügbar. Ein geladenes Modell spart Ladezeit, kostet aber RAM.",12,true),
