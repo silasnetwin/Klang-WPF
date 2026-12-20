@@ -14,6 +14,10 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+      # The extension's adapter contract runs on the stock runner Node, no install.
+      - name: Test the VS Code extension adapter
+        shell: pwsh
+        run: node extensions/klang-vscode/extension.test.js
       - name: Build, test and package
         shell: pwsh
         run: ./build.ps1 -Configuration Release
