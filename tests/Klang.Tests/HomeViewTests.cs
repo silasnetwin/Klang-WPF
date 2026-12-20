@@ -2,6 +2,7 @@ using Klang.App;
 using Klang.Core;
 using Xunit;
 using Border = System.Windows.Controls.Border;
+using Button = System.Windows.Controls.Button;
 using TextBlock = System.Windows.Controls.TextBlock;
 
 namespace Klang.Tests;
@@ -128,6 +129,28 @@ public sealed class HomeViewTests
     [InlineData(false, false, "Lokal")]
     public void ModelBadgeNamesTheActiveProvider(bool cloud, bool realtime, string expected)
         => Assert.Equal(expected, MainWindow.ModelBadgeText(cloud, realtime));
+
+    [Fact]
+    public void ADoubleClickInsideARowActionIsNotARowDoubleClick()
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                var button = new Button();
+                var label = new TextBlock { Text = "Kopieren" };
+                button.Content = label;
+                Assert.True(MainWindow.IsInsideButton(label));
+                Assert.False(MainWindow.IsInsideButton(new Border()));
+            }
+            catch (Exception error) { failure = error; }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        Assert.True(thread.Join(TimeSpan.FromSeconds(10)), "The double-click guard test did not finish.");
+        if (failure is not null) throw new InvalidOperationException("Double-click guard verification failed", failure);
+    }
 
     [Fact]
     public void HeatmapLegendRunsFromFewerToMore()

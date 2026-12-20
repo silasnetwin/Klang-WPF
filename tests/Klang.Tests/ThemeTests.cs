@@ -75,6 +75,9 @@ public class ThemeTests
                 windowContent.UpdateLayout();
                 window.Navigate("Insights");
                 windowContent.Measure(new System.Windows.Size(760,660));windowContent.Arrange(new Rect(0,0,760,660));windowContent.UpdateLayout();
+                // The snapshot now loads asynchronously.
+                WaitUntil(() => Descendants(window).OfType<TextBlock>().Any(text => text.Text == "Insights starten mit deinem ersten Diktat"), TimeSpan.FromSeconds(10),
+                    () => { windowContent.Measure(new System.Windows.Size(760,660)); windowContent.Arrange(new Rect(0,0,760,660)); windowContent.UpdateLayout(); });
                 Assert.Contains(Descendants(window).OfType<TextBlock>(),text=>text.Text=="Insights starten mit deinem ersten Diktat");
                 var emptyInsightsCopy=Descendants(window).OfType<TextBlock>().FirstOrDefault(text=>text.Text.StartsWith("Aktivität und Zeitersparnis",StringComparison.Ordinal));
                 Assert.True(emptyInsightsCopy is {TextWrapping:TextWrapping.Wrap,ActualHeight:>20});
@@ -129,6 +132,7 @@ public class ThemeTests
                     {
                         window.Navigate(page); var content = (FrameworkElement)window.Content;
                         content.Measure(new System.Windows.Size(760, 660)); content.Arrange(new Rect(0, 0, 760, 660)); content.UpdateLayout();
+                        // Insights now loads its database snapshot off the UI thread.
                         Assert.True(content.ActualWidth > 0, $"{theme}/{page}: width={content.ActualWidth}, height={content.ActualHeight}, type={content.GetType().Name}");
                         Assert.InRange(content.ActualWidth, 720, 760);
                         Assert.Equal(windowBackground, ((SolidColorBrush)((System.Windows.Controls.Panel)content).Background).Color);
@@ -478,6 +482,17 @@ public class ThemeTests
     }
     private static Button? FindButton(DependencyObject root, string name) =>
         Descendants(root).OfType<Button>().FirstOrDefault(button => AutomationProperties.GetName(button) == name);
+    private static void WaitUntil(Func<bool> condition, TimeSpan timeout, Action? layout = null)
+    {
+        var deadline = DateTime.UtcNow + timeout;
+        while (!condition() && DateTime.UtcNow < deadline)
+        {
+            DrainDispatcher();
+            layout?.Invoke();
+            Thread.Sleep(10);
+        }
+        Assert.True(condition(), "Timed out waiting for the UI to settle.");
+    }
     private static void DrainDispatcher()
     {
         var frame=new System.Windows.Threading.DispatcherFrame();

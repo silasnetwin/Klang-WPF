@@ -32,6 +32,13 @@ public sealed class CredentialStoreTests
             store.Delete(ProviderCredential.Groq);
             Assert.False(store.Has(ProviderCredential.Groq));
             Assert.Null(store.Load(ProviderCredential.Groq));
+
+            // A damaged or foreign file must not look like a stored key.
+            var credentialFile = Path.Combine(directory, "credentials", "groq-api-key.bin");
+            Directory.CreateDirectory(Path.GetDirectoryName(credentialFile)!);
+            File.WriteAllBytes(credentialFile, Encoding.UTF8.GetBytes("not protected"));
+            Assert.False(store.Has(ProviderCredential.Groq));
+            Assert.Null(store.Load(ProviderCredential.Groq));
         }
         finally { try { if (Directory.Exists(directory)) Directory.Delete(directory, true); } catch (IOException) { } }
     }

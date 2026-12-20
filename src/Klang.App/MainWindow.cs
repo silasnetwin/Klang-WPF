@@ -1278,6 +1278,19 @@ public sealed partial class MainWindow : ThemedWindow
         return string.Join(" + ", parts);
     }
     internal static string GermanHotkeyText(Hotkey hotkey) => GermanHotkeyKeys(hotkey) + " drücken";
+
+    /// <summary>True when a mouse event came from a row action rather than the row itself.</summary>
+    internal static bool IsInsideButton(DependencyObject? node)
+    {
+        while (node is not null)
+        {
+            if (node is System.Windows.Controls.Primitives.ButtonBase) return true;
+            // Unconnected elements (tests, popups) have no visual parent; fall back to logical.
+            node = (node is Visual or System.Windows.Media.Media3D.Visual3D ? VisualTreeHelper.GetParent(node) : null)
+                ?? LogicalTreeHelper.GetParent(node);
+        }
+        return false;
+    }
     private string HomeStatusText()
     {
         var state = c.Machine.State;
@@ -2396,7 +2409,7 @@ public sealed partial class MainWindow : ThemedWindow
             UpdateActions();
         }
         list.SelectionChanged+=(_,_)=>UpdateActions();
-        list.MouseDoubleClick+=(_,_)=>{if(SelectedEntry() is not null)CopySelected();};
+        list.MouseDoubleClick+=(_,e)=>{if(IsInsideButton(e.OriginalSource as DependencyObject))return;if(SelectedEntry() is not null)CopySelected();};
         search.TextChanged+=(_,_)=>ScheduleRefresh();
         ScheduleRefresh();
         list.Unloaded+=(_,_)=>refreshTimer.Stop();

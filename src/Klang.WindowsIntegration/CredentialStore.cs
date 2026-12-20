@@ -20,12 +20,8 @@ public sealed class DpapiCredentialStore(string root) : ICredentialStore
         return Path.Combine(root, "credentials", safe + ".bin");
     }
 
-    public bool Has(string name)
-    {
-        try { var path = PathFor(name); return File.Exists(path) && new FileInfo(path).Length > 0; }
-        catch (IOException) { return false; }
-        catch (UnauthorizedAccessException) { return false; }
-    }
+    /// <summary>A damaged or foreign file is not a stored key, so this really decrypts.</summary>
+    public bool Has(string name) => Load(name) is { Length: > 0 };
 
     public string? Load(string name)
     {

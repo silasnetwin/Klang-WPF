@@ -380,33 +380,89 @@ public sealed partial class MainWindow
 
     private UIElement Insights()
     {
-        // A failed load must not leave the share button wired to the previous profile.
-        insightShareProfile=null;
-        InsightsSnapshot snapshot;
-        try { snapshot=c.History.Insights(); }
-        catch(Exception error)
+        var host=new ContentControl{HorizontalContentAlignment=HorizontalAlignment.Stretch};
+        System.Windows.Automation.AutomationProperties.SetName(host,"Insights content");
+        var generation=0;
+        async void Load()
         {
-            SafeLog.Write("Insights",error);
-            return InsightPageRoot(Ui.Stack(InsightHeader(),StudioPanel(
-                StudioText("Insights konnten nicht geladen werden.",18,insightsInk,FontWeights.SemiBold),
-                StudioText("Die gespeicherten Aggregatdaten sind gerade nicht lesbar. Öffne die Diagnose oder versuche es später erneut.",12.5,insightsLabelInk,null,18))));
+            var current=++generation;
+            // A failed load must not leave the share button wired to the previous profile.
+            insightShareProfile=null;
+            host.Content=InsightsLoading();
+            InsightsSnapshot snapshot;
+            IReadOnlyList<HistoryEntry> entries;
+            try
+            {
+                // SQLite reads and the profile math run off the UI thread; only the
+                // WPF tree is built through the dispatcher (a test STA thread has no
+                // SynchronizationContext to resume on).
+                (snapshot,entries)=await Task.Run(()=> (c.History.Insights(),(IReadOnlyList<HistoryEntry>)c.History.Search())).ConfigureAwait(false);
+            }
+            catch(Exception error)
+            {
+                SafeLog.Write("Insights",error);
+                await host.Dispatcher.InvokeAsync(()=> { if(current==generation)host.Content=InsightsError(); });
+                return;
+            }
+            if(current!=generation)return;
+            if(snapshot.Lifetime.Sum(x=>Math.Max(0,x.Dictations))==0)
+            {
+                await host.Dispatcher.InvokeAsync(()=> { if(current==generation)host.Content=InsightsEmpty(); });
+                return;
+            }
+            InsightsProfileData profile;
+            try { profile=await Task.Run(()=>InsightsProfileBuilder.Build(snapshot,c.Settings,entries,DateTime.Now)).ConfigureAwait(false); }
+            catch(Exception error)
+            {
+                SafeLog.Write("InsightsProfile",error);
+                await host.Dispatcher.InvokeAsync(()=> { if(current==generation)host.Content=InsightsError(); });
+                return;
+            }
+            if(current!=generation)return;
+            await host.Dispatcher.InvokeAsync(()=> { if(current==generation)host.Content=BuildInsights(snapshot,profile); });
         }
-        var count=snapshot.Lifetime.Sum(x=>Math.Max(0,x.Dictations));
-        insightShareProfile=null;
-        if(count==0)
-        {
-            var empty=Ui.Stack(
-                InsightHeader(),
-                StudioHero(
-                    StudioText("Insights starten mit deinem ersten Diktat",26,insightsInk,FontWeights.SemiBold,32),
-                    StudioText("Aktivität und Zeitersparnis werden aus gespeicherten Aggregatdaten berechnet. Keine Beispielwerte, keine Schätzungen ohne Messung.",12.5,insightsLabelInk,null,18)),
-                StudioPanel(
-                    StudioText("Deine Daten",16,insightsInk,FontWeights.SemiBold),
-                    StudioText("Insights brauchen keinen Textverlauf. Meetings und Datei-Transkriptionen sind ausgenommen; gespeicherte Transkripte bleiben in den Datenschutz-Einstellungen optional.",12,insightsLabelInk,null,17)));
-            return InsightPageRoot(empty);
-        }
+        // Start even before Loaded (tests and hidden windows have no loaded tree); the
+        // first Loaded is the same instance, later ones refresh the cached page.
+        Load();
+        var firstShow=true;
+        host.Loaded+=(_,_)=>{ if(firstShow){firstShow=false;return;} Load(); };
+        // A cached page that is put away must not overwrite newer content when it returns.
+        host.Unloaded+=(_,_)=>generation++;
+        return host;
+    }
 
-        var profile=InsightsProfileBuilder.Build(snapshot,c.Settings,c.History.Search(),DateTime.Now);
+    private UIElement InsightsLoading()
+    {
+        insightShareProfile=null;
+        var bar=new ProgressBar{IsIndeterminate=true,Height=3,Margin=new Thickness(0,10,0,0)};
+        return InsightPageRoot(Ui.Stack(InsightHeader(),StudioPanel(
+            StudioText("Insights werden geladen…",16,insightsInk,FontWeights.SemiBold),
+            bar)));
+    }
+
+    private UIElement InsightsError()
+    {
+        insightShareProfile=null;
+        return InsightPageRoot(Ui.Stack(InsightHeader(),StudioPanel(
+            StudioText("Insights konnten nicht geladen werden.",18,insightsInk,FontWeights.SemiBold),
+            StudioText("Die gespeicherten Aggregatdaten sind gerade nicht lesbar. Öffne die Diagnose oder versuche es später erneut.",12.5,insightsLabelInk,null,18))));
+    }
+
+    private UIElement InsightsEmpty()
+    {
+        var empty=Ui.Stack(
+            InsightHeader(),
+            StudioHero(
+                StudioText("Insights starten mit deinem ersten Diktat",26,insightsInk,FontWeights.SemiBold,32),
+                StudioText("Aktivität und Zeitersparnis werden aus gespeicherten Aggregatdaten berechnet. Keine Beispielwerte, keine Schätzungen ohne Messung.",12.5,insightsLabelInk,null,18)),
+            StudioPanel(
+                StudioText("Deine Daten",16,insightsInk,FontWeights.SemiBold),
+                StudioText("Insights brauchen keinen Textverlauf. Meetings und Datei-Transkriptionen sind ausgenommen; gespeicherte Transkripte bleiben in den Datenschutz-Einstellungen optional.",12,insightsLabelInk,null,17)));
+        return InsightPageRoot(empty);
+    }
+
+    private UIElement BuildInsights(InsightsSnapshot snapshot, InsightsProfileData profile)
+    {
         insightShareProfile=profile;
         if(!insightShareWired)
         {
