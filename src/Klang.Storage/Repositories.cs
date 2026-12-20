@@ -73,9 +73,37 @@ public sealed class SettingsStore
                 value.SpokenPunctuation=true;
                 value.SchemaVersion=8;
             }
-            value.Validate();return value;
+            try { value.Validate(); }
+            catch (InvalidDataException)
+            {
+                // A readable file with one bad value must not cost the user their lists.
+                value.Repair();
+                try
+                {
+                    value.Validate();
+                    RecoveryMessage = "Einige Einstellungen waren ungültig und wurden auf sichere Werte gesetzt. Persönliche Listen sind erhalten.";
+                }
+                catch (InvalidDataException)
+                {
+                    RecoveryMessage = "Einstellungen enthielten ungültige Werte. Persönliche Listen wurden übernommen.";
+                    return new AppSettings
+                    {
+                        Onboarded = value.Onboarded,
+                        CustomWords = value.CustomWords ?? [],
+                        ImportedNames = value.ImportedNames ?? [],
+                        VocabularyCorrections = value.VocabularyCorrections ?? [],
+                        VocabularyImports = value.VocabularyImports ?? [],
+                        Snippets = value.Snippets ?? [],
+                        VoiceSnippets = value.VoiceSnippets ?? [],
+                        Profiles = value.Profiles ?? [],
+                        ApplicationCategories = value.ApplicationCategories ?? new(StringComparer.OrdinalIgnoreCase),
+                        SeasonalTuning = value.SeasonalTuning ?? new()
+                    };
+                }
+            }
+            return value;
         }
-        catch (Exception e) when (e is JsonException or InvalidDataException or InvalidOperationException or FormatException)
+        catch (Exception e) when (e is JsonException or InvalidOperationException or FormatException)
         {
             try { File.Move(path, path + ".recovered-" + DateTime.UtcNow.Ticks); } catch (IOException) { } catch (UnauthorizedAccessException) { }
             RecoveryMessage = "Settings were damaged. Defaults have been restored and the old file has been preserved.";
@@ -89,11 +117,25 @@ public sealed class SettingsStore
         }
     }
     public string Serialize(AppSettings settings) => JsonSerializer.Serialize(settings, SerializerOptions);
+    // Debounced background writes and direct saves may overlap; one gate and one unique
+    // temp file per write make that impossible (the app is single-instance).
+    private static readonly object WriteGate = new();
     /// <summary>Writes an already serialized snapshot; safe to call from a background thread.</summary>
     public void SaveSerialized(string json)
     {
-        File.WriteAllText(path + ".new", json);
-        File.Move(path + ".new", path, true);
+        lock (WriteGate)
+        {
+            var temporary = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
+            try
+            {
+                File.WriteAllText(temporary, json);
+                File.Move(temporary, path, true);
+            }
+            finally
+            {
+                try { if (File.Exists(temporary)) File.Delete(temporary); } catch (IOException) { } catch (UnauthorizedAccessException) { }
+            }
+        }
     }
     public void Save(AppSettings settings)
     {
@@ -103,10 +145,13 @@ public sealed class SettingsStore
     /// <summary>Copies the current settings file aside before a destructive reset.</summary>
     public string Backup()
     {
-        if (!File.Exists(path)) return "";
-        var target = path + ".backup-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", System.Globalization.CultureInfo.InvariantCulture);
-        File.Copy(path, target, false);
-        return target;
+        lock (WriteGate)
+        {
+            if (!File.Exists(path)) return "";
+            var target = path + ".backup-" + DateTime.UtcNow.ToString("yyyyMMddHHmmssfff", System.Globalization.CultureInfo.InvariantCulture);
+            File.Copy(path, target, false);
+            return target;
+        }
     }
 }
 public sealed class HistoryRepository

@@ -69,6 +69,38 @@ public sealed class StorageTests : IDisposable
         Assert.Equal("Hallo Welt",renamed.Text);
     }
 
+    [Fact]
+    public async Task ConcurrentSettingsWritesNeverCorruptTheFile()
+    {
+        var first = new SettingsStore(directory);
+        var second = new SettingsStore(directory);
+        await Task.WhenAll(Enumerable.Range(0, 40).Select(index => Task.Run(() =>
+            (index % 2 == 0 ? first : second).Save(new AppSettings { Language = index % 2 == 0 ? "de" : "en" }))));
+        var loaded = new SettingsStore(directory).Load();
+        Assert.Contains(loaded.Language, new[] { "de", "en" });
+        Assert.Empty(Directory.GetFiles(directory, "*.tmp"));
+        Assert.Empty(Directory.GetFiles(directory, "*.new"));
+    }
+
+    [Fact]
+    public void InvalidValuesAreRepairedInsteadOfLosingPersonalLists()
+    {
+        Directory.CreateDirectory(directory);
+        File.WriteAllText(Path.Combine(directory, "settings.json"),
+            "{\"Language\":\"nope\",\"PlainHotkey\":{\"Modifiers\":0,\"Key\":5},\"PushToTalkHotkey\":{\"Modifiers\":0,\"Key\":5},\"EditHotkey\":{\"Modifiers\":0,\"Key\":5},\"CustomWords\":[\"Eigenname\"],\"Snippets\":[{\"Name\":\"n\",\"Trigger\":\"t\",\"Content\":\"c\"}],\"Onboarded\":true}");
+        var store = new SettingsStore(directory);
+        var settings = store.Load();
+        Assert.NotNull(store.RecoveryMessage);
+        // Nothing was quarantined: the readable file was repaired in place.
+        Assert.Empty(Directory.GetFiles(directory, "settings.json.recovered-*"));
+        Assert.Contains("Eigenname", settings.CustomWords);
+        Assert.Single(settings.Snippets);
+        Assert.True(settings.Onboarded);
+        Assert.Equal("de", settings.Language);
+        Assert.Equal(3, new[] { settings.PlainHotkey, settings.PushToTalkHotkey, settings.EditHotkey }.Distinct().Count());
+        settings.Validate();
+    }
+
     [Fact] public void ALockedSettingsFileFallsBackForTheSessionInsteadOfCrashing()
     {
         Directory.CreateDirectory(directory);

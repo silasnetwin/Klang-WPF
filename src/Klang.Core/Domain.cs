@@ -292,6 +292,39 @@ public sealed class AppSettings
             _ => "Preserve the user's intent and language."
         });
     }
+    /// <summary>
+    /// Restores only the fields that make <see cref="Validate"/> throw, keeping personal
+    /// lists and onboarding. Used when a settings file is readable but contains bad values.
+    /// </summary>
+    public void Repair()
+    {
+        static bool Valid(Hotkey? hotkey) => hotkey is not null && !((hotkey.Modifiers == 0 && hotkey.Key != 20) || hotkey.Key < 8 || hotkey.Key > 254);
+        static Hotkey Pick(Hotkey? current, Hotkey preferred, HashSet<Hotkey> used)
+        {
+            if (Valid(current) && used.Add(current!)) return current!;
+            foreach (var candidate in new[] { preferred, new Hotkey(6, 32), new Hotkey(3, 32), new Hotkey(6, 69), new Hotkey(7, 32), new Hotkey(1, 32), new Hotkey(4, 32) })
+                if (Valid(candidate) && used.Add(candidate)) return candidate;
+            return preferred;
+        }
+        if (Language is null || !Languages.All.ContainsKey(Language)) Language = "de";
+        if (Theme is not ("System" or "Light" or "Dark")) Theme = "Dark";
+        if (!Enum.IsDefined(Clipboard)) Clipboard = ClipboardMode.Preserve;
+        if (!Enum.IsDefined(ProcessingDevice)) ProcessingDevice = ProcessingDevice.Automatic;
+        if (!Enum.IsDefined(Quality)) Quality = SpeechQuality.Balanced;
+        if (!Enum.IsDefined(OutputCasing)) OutputCasing = OutputCasing.Normal;
+        HistoryRetentionDays = Math.Clamp(HistoryRetentionDays, 0, 3650);
+        if (!double.IsFinite(OverlayLeft)) OverlayLeft = -1;
+        if (!double.IsFinite(OverlayTop)) OverlayTop = -1;
+        CustomWords ??= new List<string> { "Klang", "SilasNet" };
+        VocabularyCorrections ??= [];
+        Snippets ??= [];
+        Profiles ??= [];
+        var used = new HashSet<Hotkey>();
+        PlainHotkey = Pick(PlainHotkey, new Hotkey(6, 32), used);
+        PushToTalkHotkey = Pick(PushToTalkHotkey, new Hotkey(3, 32), used);
+        EditHotkey = Pick(EditHotkey, new Hotkey(6, 69), used);
+    }
+
     public void Validate()
     {
         SeasonalTuning ??= new();
