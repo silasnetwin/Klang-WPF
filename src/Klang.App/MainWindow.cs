@@ -1336,7 +1336,7 @@ public sealed partial class MainWindow : ThemedWindow
         var shown = 0;
         if (lastText.Length > 0 && homeFeedFilter.Length == 0 && shown < maxRows)
         {
-            list.Children.Add(BuildHomeRow(lastText, "gerade eben", null, true, speakerSummary: c.LastSpeakerSummary, speakerDetail: c.LastSpeakerTranscript));
+            list.Children.Add(BuildHomeRow(lastText, "gerade eben", null, true, speakerSegments: c.LastSpeakerSegments.Count > 0 ? c.LastSpeakerSegments : null));
             seen.Add(lastText);
             any = true;
             shown++;
@@ -1371,7 +1371,7 @@ public sealed partial class MainWindow : ThemedWindow
         UpdateHomeFeedHeader();
     }
 
-    private Grid BuildHomeRow(string text, string meta, string? application, bool last, int? words = null, string? speakerSummary = null, string? speakerDetail = null)
+    private FrameworkElement BuildHomeRow(string text, string meta, string? application, bool last, int? words = null, IReadOnlyList<TranscriptSegment>? speakerSegments = null)
     {
         var row = new Grid { Margin = new Thickness(2, 7, 2, 7), Background = Brushes.Transparent };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(66) });
@@ -1410,11 +1410,37 @@ public sealed partial class MainWindow : ThemedWindow
         metaRow.Children.Add(appName);
         var wordCount = words ?? InsightsMetrics.WordCount(text);
         metaRow.Children.Add(new TextBlock { Text = "• " + HomeWordCount(wordCount), FontSize = 10.5, Foreground = HomeStudioTertiary, VerticalAlignment = VerticalAlignment.Center });
-        if (!string.IsNullOrWhiteSpace(speakerSummary))
+        Border? speakerDetailPanel = null;
+        if (speakerSegments is { Count: > 0 })
         {
-            var speaker = new TextBlock { Text = "• " + speakerSummary, FontSize = 10.5, Foreground = HomeStudioSecondary, VerticalAlignment = VerticalAlignment.Center, Margin = new Thickness(8, 0, 0, 0), ToolTip = speakerDetail };
-            AutomationProperties.SetName(speaker, speakerSummary);
-            metaRow.Children.Add(speaker);
+            var summary = SpeakerLabels.Summary(speakerSegments);
+            var badge = new Button
+            {
+                Content = "• " + summary + " ▾",
+                Background = Brushes.Transparent, BorderThickness = new Thickness(0), Padding = new Thickness(4, 0, 0, 0),
+                MinHeight = 0, FontSize = 10.5, Foreground = HomeStudioSecondary, Cursor = System.Windows.Input.Cursors.Hand,
+                VerticalAlignment = VerticalAlignment.Center, FocusVisualStyle = null, ToolTip = "Sprecher-Turns anzeigen"
+            };
+            AutomationProperties.SetName(badge, summary);
+            var turns = new StackPanel();
+            foreach (var turn in SpeakerLabels.Turns(speakerSegments))
+            {
+                var head = new TextBlock
+                {
+                    Text = (turn.Speaker.Length > 0 ? turn.Speaker : "Unbekannt") + "  " + turn.Start.ToString(@"mm\:ss") + "–" + turn.End.ToString(@"mm\:ss"),
+                    FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = HomeStudioSecondary, Margin = new Thickness(0, 4, 0, 1)
+                };
+                turns.Children.Add(head);
+                turns.Children.Add(new TextBlock { Text = turn.Text, FontSize = 11.5, Foreground = HomeStudioInk, TextWrapping = TextWrapping.Wrap, LineHeight = 16 });
+            }
+            speakerDetailPanel = new Border
+            {
+                Child = new ScrollViewer { Content = turns, MaxHeight = 160, VerticalScrollBarVisibility = ScrollBarVisibility.Auto, HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled },
+                Background = HomeStudioMutedBar, CornerRadius = new CornerRadius(6), Padding = new Thickness(10, 6, 10, 8),
+                Margin = new Thickness(66, 2, 8, 8), Visibility = Visibility.Collapsed
+            };
+            badge.Click += (_, _) => speakerDetailPanel.Visibility = speakerDetailPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
+            metaRow.Children.Add(badge);
         }
         body.Children.Add(metaRow);
         Grid.SetColumn(body, 1);
@@ -1453,7 +1479,10 @@ public sealed partial class MainWindow : ThemedWindow
         row.LostKeyboardFocus+=(_,_)=>{if(!row.IsKeyboardFocusWithin)Fade(0,false);};
         row.MouseEnter += (_, _) => Fade(1, true);
         row.MouseLeave += (_, _) => {if(!row.IsKeyboardFocusWithin)Fade(0,false);};
-        return row;
+        var outer = new StackPanel();
+        outer.Children.Add(row);
+        if (speakerDetailPanel is not null) outer.Children.Add(speakerDetailPanel);
+        return outer;
     }
     private static Border BuildAppBadge(string? application, bool last)
     {

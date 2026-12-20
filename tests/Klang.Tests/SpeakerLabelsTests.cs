@@ -39,6 +39,23 @@ public sealed class SpeakerLabelsTests
     }
 
     [Fact]
+    public void TurnsMergeTheSameSpeakerAndKeepTheTimeRange()
+    {
+        var turns = SpeakerLabels.Turns(
+        [
+            Segment(0, 1.5, "Hallo", "Speaker 1"),
+            Segment(1.5, 3, "zusammen.", "Speaker 1"),
+            Segment(3, 4.2, "Guten Tag.", "Speaker 2")
+        ]);
+        Assert.Equal(2, turns.Count);
+        Assert.Equal("Sprecher 1", turns[0].Speaker);
+        Assert.Equal(TimeSpan.Zero, turns[0].Start);
+        Assert.Equal(TimeSpan.FromSeconds(3), turns[0].End);
+        Assert.Equal("Hallo zusammen.", turns[0].Text);
+        Assert.Equal("Sprecher 2", turns[1].Speaker);
+    }
+
+    [Fact]
     public void UnknownSpeakerStaysReadable()
     {
         Assert.Equal("Unbekannt", SpeakerLabels.Display("Unknown speaker"));

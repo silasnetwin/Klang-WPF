@@ -116,9 +116,11 @@ Die rechte Spalte fasst übliche Cloud-Diktierdienste zusammen; einzelne Anbiete
 | `parakeet-tdt-0.6b-v3` | Spracherkennung |
 | `qwen3-asr-1.7b` | Spracherkennung im Qwen-Sidecar |
 | `qwen3-4b`, `qwen2.5-1.5b` | Schreib- und Veredelungsmodelle |
-| `wespeaker` | Sprechererkennung für Meetings |
+| `wespeaker` | Sprechererkennung (Meetings, optional Diktat und Datei-Exporte) |
 
 Die App führt eine breite Sprachliste; Deutsch (`de`) ist die Standardsprache und `small` das Standard-Sprachmodell. Modelle sind nicht Teil des Repositories: Sie werden in der App geladen, bleiben auf dem Gerät und unterliegen eigenen Lizenzen.
+
+Eine vollständige Aufschlüsselung pro Engine, inklusive Dialekten, Presets und Sprecherfunktion: [Sprachen & Modelle](docs/sprachen-und-modelle.md).
 
 ## Tech-Stack & Architektur
 

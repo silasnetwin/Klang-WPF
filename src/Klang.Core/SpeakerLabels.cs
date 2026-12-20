@@ -17,6 +17,26 @@ public static class SpeakerLabels
         return value.StartsWith("Speaker ", StringComparison.OrdinalIgnoreCase) ? "Sprecher " + value[8..] : value;
     }
 
+    /// <summary>A displayable speaker turn with its time range.</summary>
+    public sealed record SpeakerTurn(string Speaker, TimeSpan Start, TimeSpan End, string Text);
+
+    /// <summary>Merges consecutive segments of the same speaker into turns for a detail view.</summary>
+    public static IReadOnlyList<SpeakerTurn> Turns(IReadOnlyList<TranscriptSegment> segments)
+    {
+        var turns = new List<SpeakerTurn>();
+        foreach (var segment in segments)
+        {
+            var text = (segment.Text ?? "").Trim();
+            if (text.Length == 0) continue;
+            var speaker = Display(segment.Speaker);
+            if (turns.Count > 0 && string.Equals(turns[^1].Speaker, speaker, StringComparison.Ordinal))
+                turns[^1] = turns[^1] with { End = segment.End, Text = turns[^1].Text + " " + text };
+            else
+                turns.Add(new(speaker, segment.Start, segment.End, text));
+        }
+        return turns;
+    }
+
     /// <summary>One paragraph per speaker turn, merging consecutive segments of the same speaker.</summary>
     public static string Text(IReadOnlyList<TranscriptSegment> segments)
     {

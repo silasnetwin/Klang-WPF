@@ -242,10 +242,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private float pendingLevel;
     private int levelDispatchQueued;
     private bool audioReceived;
-    private string speakerSummary="", speakerTranscript="";
-    /// <summary>Speaker count of the last dictation, shown on Home. Never part of the inserted text.</summary>
-    public string LastSpeakerSummary=>speakerSummary;
-    public string LastSpeakerTranscript=>speakerTranscript;
+    private IReadOnlyList<TranscriptSegment> speakerSegments=[];
+    /// <summary>Speaker-labelled turns of the last dictation, shown on Home. Never part of the inserted text.</summary>
+    public IReadOnlyList<TranscriptSegment> LastSpeakerSegments=>speakerSegments;
     private string livePreview="";
     public string LivePreview { get => livePreview; private set { livePreview=value; Changed(); } }
     private CancellationTokenSource? previewCts;
@@ -749,8 +748,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     {
         if (operation is null || recording is null) return;
         // A new dictation owns the speaker badge; a failed or plain run leaves it empty.
-        speakerSummary="";speakerTranscript="";
-        Changed(nameof(LastSpeakerSummary));Changed(nameof(LastSpeakerTranscript));
+        speakerSegments=[];
+        Changed(nameof(LastSpeakerSegments));
         var token = operation.Token;
         string? checkOriginal=null,checkFinal=null;bool checkConfirmed=false;
         try
@@ -885,9 +884,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                     {
                         using var speakers=new Klang.Meetings.SpeakerDiarization();
                         var labeled=await speakers.LabelAsync(prepared,outcome.Result.Segments,Models.PathFor(speakerModel),token);
-                        speakerSummary=SpeakerLabels.Summary(labeled);
-                        speakerTranscript=SpeakerLabels.Text(labeled);
-                        Changed(nameof(LastSpeakerSummary));Changed(nameof(LastSpeakerTranscript));
+                        speakerSegments=labeled;
+                        Changed(nameof(LastSpeakerSegments));
                     }
                 }
                 catch(Exception error) when(error is not OperationCanceledException){SafeLog.Write("SpeakerLabels",error);}
