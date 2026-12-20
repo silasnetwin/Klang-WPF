@@ -113,8 +113,9 @@ public sealed partial class AppController
         // list formatting finish in well under a millisecond.
         var instant = action?.Id switch
         {
-            "bullets" => ListFormatter.Bullets(text),
-            "tasks" => ListFormatter.Tasks(text),
+            // The model extracts real key points; without one the formatter still works.
+            "bullets" when !WritingModelAvailable => ListFormatter.Bullets(text),
+            "tasks" when !WritingModelAvailable => ListFormatter.Tasks(text),
             // Only shorten deterministically when there is something safe to remove.
             "shorten" => ShortenDeterministically(text),
             _ => null
@@ -139,8 +140,11 @@ public sealed partial class AppController
             ? OutputPipeline.EditingInstruction(Settings, "", new(text, SpokenAction.ChatGptPrompt))
             : action?.Instruction ?? instruction;
         MarkModelUse();
-        return await EnhanceAsync(text, command + " Resolve explicit spoken self-corrections (ach nee, ich meine, nein warte, oder besser, bzw.) by keeping only the corrected statement and dropping hesitation sounds (äh, ähm). Return only the revised text.", token);
+        return await EnhanceAsync(text, command + " " + RewriteActions.SelfCorrectionContract + " " + RewriteActions.OutputContract, token);
     }
+
+    /// <summary>A local, CLI or Ollama-backed model can do the semantic actions.</summary>
+    private bool WritingModelAvailable => Settings.CliEnhancementEnabled || Models.Catalog.Any(model => model.Engine == "llama.cpp" && Models.IsInstalled(model));
 
     private static string? ShortenDeterministically(string text)
     {

@@ -31,6 +31,13 @@ public sealed class ListFormatterTests
     }
 
     [Fact]
+    public void TheStudioMarkersAreExact()
+    {
+        Assert.Equal("• Anna schickt die Folien.\n• Bis Freitag.", ListFormatter.Bullets("Anna schickt die Folien. Bis Freitag."));
+        Assert.Equal("☐ Anna schickt die Folien\n☐ Bis Freitag", ListFormatter.Tasks("Anna schickt die Folien. Bis Freitag."));
+    }
+
+    [Fact]
     public void BlankInputStaysBlank()
     {
         Assert.Equal("", ListFormatter.Bullets(""));

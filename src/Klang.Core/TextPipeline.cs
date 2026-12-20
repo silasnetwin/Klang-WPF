@@ -381,15 +381,27 @@ public sealed record RewriteAction(string Id, string Label, string Instruction)
 public static class RewriteActions
 {
     public static IReadOnlyList<RewriteAction> All { get; } = [
-        new("grammar","Fix spelling & grammar","Correct spelling, sentence capitalization, punctuation and grammar. Preserve wording when already correct."),
-        new("improve","Improve writing","Improve clarity and flow without changing the message."),
-        new("professional","Professional","Use a professional tone."),new("serious","More serious","Use a serious, matter-of-fact tone."),
-        new("friendly","Friendlier","Use a warm, friendly tone."),new("casual","Casual","Use natural, casual everyday language."),
-        new("funny","More playful","Use a lightly humorous tone without inventing facts or adding jokes that change the point."),new("romantic","More romantic","Use an affectionate, romantic tone while preserving the stated relationship and intent."),
-        new("shorten","Shorten","Make it concise, retaining all essential facts, names, dates and requests."),new("expand","Expand","Explain the same points more fully. Do not invent examples, facts or commitments."),
-        new("simple","Simpler","Use simple, easy-to-understand language."),new("direct","More direct","Be clear and direct, retaining politeness."),new("polite","More polite","Use courteous language without changing requests or commitments."),
-        new("bullets","Bullet list","Format the same information as a bullet list."),new("tasks","To-do list","Format stated tasks as a to-do list. Do not invent tasks."),
+        new("grammar","Fix spelling & grammar","Correct only capitalization, spelling and punctuation. Never change word choice, tone or order; keep the same language."),
+        new("improve","Improve writing","Smooth the wording lightly and politely without changing the meaning, facts or formality. Keep the original language."),
+        new("professional","Professional","Use a serious, businesslike tone with clean paragraphs: greeting, body and thanks. Do not invent facts, dates or commitments."),
+        new("serious","More serious","Use a serious, matter-of-fact tone."),
+        new("friendly","Friendlier","Use a warm, friendly tone."),
+        new("casual","Casual","Use a relaxed, direct, colloquial tone. Keep it short and natural."),
+        new("funny","More playful","Use a lightly humorous tone without inventing facts or adding jokes that change the point."),
+        new("romantic","More romantic","Use an affectionate, romantic tone while preserving the stated relationship and intent."),
+        new("shorten","Shorten","Keep only the essentials: drop filler words and unnecessary courtesy, but preserve every request, name, number and date."),
+        new("expand","Expand","Elaborate politely into a short e-mail: greeting, a fuller body and a thanks paragraph. Do not invent facts, examples or commitments."),
+        new("simple","Simpler","Use simple, easy-to-understand language."),
+        new("direct","More direct","Be clear and direct, retaining politeness."),
+        new("polite","More polite","Use courteous language without changing requests or commitments."),
+        new("bullets","Bullet list","Extract the core statements as short bullet points, one per line, each starting with \"• \". No intro, no closing."),
+        new("tasks","To-do list","Turn the content into actionable to-dos, one per line, each starting with \"☐ \". No intro, no closing, no invented tasks."),
         new("prompt","ChatGPT prompt","Turn the stated goal into a clear ChatGPT prompt. Include only supplied facts and constraints. Do not answer the prompt."),
-        new("translate","Translate","Translate into the selected target language."),new("custom","Custom instruction","")
+        new("translate","Translate","Translate naturally and idiomatically into the selected target language. Preserve tone, names, numbers and intent."),
+        new("custom","Custom instruction","")
     ];
+    /// <summary>Appended to every popover request: one clean text, no wrapper.</summary>
+    public const string OutputContract = "Return only the finished text: no introduction, no quotation marks, no explanation, no language label.";
+    /// <summary>Appended to every popover request: the later statement wins, hesitations go.</summary>
+    public const string SelfCorrectionContract = "Resolve explicit spoken self-corrections (ach nee, ich meine, nein warte, oder besser, bzw.) by keeping only the corrected statement and dropping hesitation sounds (äh, ähm).";
 }
