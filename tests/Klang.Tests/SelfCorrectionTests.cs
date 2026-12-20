@@ -94,6 +94,9 @@ public class SelfCorrectionTests
     [InlineData("Es sind 5 Prozent, nein 6 Prozent.","Es sind 6 Prozent.")]
     [InlineData("Das dauert 5 Minuten, nein 6 Stunden.","Das dauert 6 Stunden.")]
     [InlineData("Ich habe 5, nein 6 Stück.","Ich habe 6 Stück.")]
+    // A correction may repeat only the unit: the number is taken from the superseded value.
+    [InlineData("Hallo, ich bin 10 Kilometer, ich meine Meter lang.","Hallo, ich bin 10 Meter lang.")]
+    [InlineData("Ich habe 10 Minuten, nein Stunden.","Ich habe 10 Stunden.")]
     [InlineData("Ich komme am Montag, korrigiere am Dienstag.","Ich komme am Dienstag.")]
     [InlineData("Wir treffen uns um 10 Uhr, nochmal um 11 Uhr.","Wir treffen uns um 11 Uhr.")]
     [InlineData("Ich brauche 5 Stück, besser gesagt 6 Stück.","Ich brauche 6 Stück.")]
@@ -118,6 +121,7 @@ public class SelfCorrectionTests
     [InlineData("Ich komme um 10, nein ich habe keine Zeit.")]
     [InlineData("Ich habe 5 Euro, nein 6 Bananen.")]
     [InlineData("Es sind 5 Prozent, nein 6 Meter.")]
+    [InlineData("Ich brauche 5 Euro, nein Meter.")]
     public void AmbiguousOrNegatedStatementsStayUnchanged(string source)
         => Assert.Equal(source,SpeechCleanup.Correct(source));
 

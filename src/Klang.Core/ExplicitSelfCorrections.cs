@@ -39,7 +39,10 @@ internal static class ExplicitSelfCorrections
     private static readonly Regex Times=Rx(@"\b(?<prefix>um\s+|at\s+)(?<old>"+Clock+@")(?:\s*(?<oldunit>Uhr|am|pm))?"+Marker+@"(?:(?:um|at)\s+)?(?<new>"+Clock+@")(?![\d:])(?:\s*(?<newunit>Uhr|am|pm))?");
     private static readonly Regex Dates=Rx(@"\b(?<prefix>am\s+|on\s+)(?<old>"+Date+@")"+Marker+@"(?:(?:am|on)\s+)?(?<new>"+Date+@")\b");
     // No verb prefix: "Ich habe 5 Euro, nein 6 Euro bezahlt" is as valid as "Ich brauche …".
-    private static readonly Regex Quantities=Rx(@"\b(?<old>"+Number+@")(?:\s*(?<oldunit>"+Unit+@"))?"+Marker+@"(?<new>"+Number+@")\s*(?<newunit>"+Unit+@")\b");
+    // The correction may repeat only the unit ("10 Kilometer, ich meine Meter") or the
+    // whole value ("5 Euro, nein 6 Euro"). A bare number is not inherited into a unit:
+    // "5 Euro, nein 6 Bananen" must not become "6 Euro".
+    private static readonly Regex Quantities=Rx(@"\b(?<old>"+Number+@")(?:\s*(?<oldunit>"+Unit+@"))?"+Marker+@"(?:(?<new>"+Number+@")\s*(?<newunit>"+Unit+@")|(?<newunitonly>"+Unit+@"))\b");
     private static readonly Regex People=Rx(@"\b(?<prefix>(?:mein\s+Name\s+ist|ich\s+heiße|my\s+name\s+is)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?<new>"+Entity+@")"+End);
     private static readonly Regex Places=Rx(@"\b(?<prefix>(?:nach|in|to)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?:(?:nach|in|to)\s+)?(?<new>"+Entity+@")"+End);
     private static readonly Regex Technology=Rx(@"\b(?<prefix>(?:nutze|benutze|verwende|use|using)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?<new>"+Entity+@")"+End);
@@ -77,9 +80,13 @@ internal static class ExplicitSelfCorrections
         result=Weekdays.Replace(result,m=>Guarded(result, m,Replace(m,m.Groups["new"].Value)));
         result=Times.Replace(result,m=>ValidClock(m.Groups["old"].Value,m.Groups["oldunit"].Value)&&ValidClock(m.Groups["new"].Value,EffectiveUnit(m))?Guarded(result, m,Replace(m,m.Groups["new"].Value+Suffix(m))):m.Value);
         result=Dates.Replace(result,m=>ValidDate(m.Groups["old"].Value)&&ValidDate(m.Groups["new"].Value)?Guarded(result, m,Replace(m,m.Groups["new"].Value)):m.Value);
-        result=Quantities.Replace(result,m=>CompatibleUnit(m.Groups["oldunit"],m.Groups["newunit"])
-            ?Guarded(result, m,m.Groups["new"].Value+" "+m.Groups["newunit"].Value)
-            :m.Value);
+                result=Quantities.Replace(result,m=>
+        {
+            var newUnit=m.Groups["newunit"].Success?m.Groups["newunit"]:m.Groups["newunitonly"];
+            if(!CompatibleUnit(m.Groups["oldunit"],newUnit))return m.Value;
+            var number=m.Groups["new"].Success?m.Groups["new"].Value:m.Groups["old"].Value;
+            return Guarded(result, m, number+" "+newUnit.Value);
+        });
         foreach(var rule in new[]{People,Places,Technology})
             result=rule.Replace(result,m=>ValidEntity(m.Groups["old"].Value,rule==Technology)&&ValidEntity(m.Groups["new"].Value,rule==Technology)?Guarded(result, m,Replace(m,m.Groups["new"].Value)):m.Value);
         return result;
