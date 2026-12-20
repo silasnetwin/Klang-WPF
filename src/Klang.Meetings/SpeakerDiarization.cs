@@ -5,18 +5,38 @@ public sealed class SpeakerDiarization : ISpeakerDiarizationService, IDisposable
 {
     private SpeakerEmbeddingExtractor? extractor;
     private readonly List<float[]> centroids=[];
+    /// <remarks>
+    /// Reads only the requested segment from disk instead of the whole recording, so a
+    /// long meeting keeps a flat memory profile. Requires the mono 16-bit/float WAV the
+    /// capture and transcription paths already produce.
+    /// </remarks>
     public Task<IReadOnlyList<TranscriptSegment>> LabelAsync(string wave,IReadOnlyList<TranscriptSegment> segments,string model,CancellationToken token)=>Task.Run<IReadOnlyList<TranscriptSegment>>(()=>
     {
-        extractor ??= new SpeakerEmbeddingExtractor(new SpeakerEmbeddingExtractorConfig { Model=model,NumThreads=2,Debug=0,Provider="cpu" });
         using var reader=new NAudio.Wave.AudioFileReader(wave);
-        var samples=new float[reader.Length/4];var length=reader.Read(samples,0,samples.Length);samples=samples[..length];var sampleRate=reader.WaveFormat.SampleRate;var output=new List<TranscriptSegment>();
+        if(reader.WaveFormat.Channels!=1)throw new InvalidDataException("Speaker diarization requires mono audio.");
+        if(reader.WaveFormat.Encoding!=NAudio.Wave.WaveFormatEncoding.IeeeFloat)throw new InvalidDataException("Speaker diarization requires 32-bit float audio.");
+        extractor ??= new SpeakerEmbeddingExtractor(new SpeakerEmbeddingExtractorConfig { Model=model,NumThreads=2,Debug=0,Provider="cpu" });
+        var sampleRate=reader.WaveFormat.SampleRate;
+        var block=new float[8192];
+        var output=new List<TranscriptSegment>();
         foreach(var segment in segments)
         {
             token.ThrowIfCancellationRequested();
-            int start=Math.Clamp((int)(segment.Start.TotalSeconds*sampleRate),0,samples.Length);
-            int end=Math.Clamp((int)(segment.End.TotalSeconds*sampleRate),start,samples.Length);
-            if(end-start<sampleRate){output.Add(segment with {Speaker="Unknown speaker"});continue;}
-            using var stream=extractor.CreateStream();stream.AcceptWaveform(sampleRate,samples[start..end]);stream.InputFinished();
+            var start=Math.Clamp(segment.Start.TotalSeconds,0,reader.TotalTime.TotalSeconds);
+            var end=Math.Clamp(segment.End.TotalSeconds,start,reader.TotalTime.TotalSeconds);
+            if(end-start<1){output.Add(segment with {Speaker="Unknown speaker"});continue;}
+            reader.CurrentTime=TimeSpan.FromSeconds(start);
+            using var stream=extractor.CreateStream();
+            var remaining=(long)((end-start)*sampleRate);
+            while(remaining>0)
+            {
+                token.ThrowIfCancellationRequested();
+                var read=reader.Read(block,0,(int)Math.Min(block.Length,remaining));
+                if(read<=0)break;
+                stream.AcceptWaveform(sampleRate,block[..read]);
+                remaining-=read;
+            }
+            stream.InputFinished();
             if(!extractor.IsReady(stream)){output.Add(segment with {Speaker="Unknown speaker"});continue;}
             var embedding=extractor.Compute(stream);Normalize(embedding);
             var scores=centroids.Select(x=>x.Zip(embedding,(a,b)=>a*b).Sum()).ToArray();

@@ -55,27 +55,29 @@ public sealed class MeetingCapture : IMeetingCapture
     {
         clock.Stop();
         foreach(var track in tracks)await track.StopAsync();
+        // The writers must finish before the reader sees the channel complete.
+        foreach(var track in tracks)await track.DrainAsync();
         chunks.Writer.TryComplete();
     }
     public void Dispose(){clock.Stop();foreach(var track in tracks)track.Dispose();tracks.Clear();chunks.Writer.TryComplete();while(chunks.Reader.TryRead(out var chunk)){try{File.Delete(chunk.Path);}catch(IOException){}}}
     private sealed class Track : IDisposable
     {
         private readonly WasapiCapture capture;
-        private readonly string source, directory;
-        private readonly ChannelWriter<AudioChunk> output;
+        private readonly MeetingChunkWriter writer;
         private TaskCompletionSource stopped=new(TaskCreationOptions.RunContinuationsAsynchronously);
         private readonly MemoryStream buffer=new();
         private TimeSpan offset;
         private readonly Func<TimeSpan> clock;
-        private volatile bool running,disposed;
+        private volatile bool running, disposed;
         public bool IsRunning=>running;
         private readonly int chunkSize;
         private readonly Action<string> error;
-        private void ErrorOverflow()=>error("Transcription cannot keep up. Recording is stopping to avoid an unbounded audio backlog.");
         private bool stopping;
         public Track(WasapiCapture capture,string source,string directory,ChannelWriter<AudioChunk> output,Action<float> level,Action<string> error,Func<TimeSpan> clock)
         {
-            this.error=error;this.clock=clock;this.capture=capture;this.source=source;this.directory=directory;this.output=output;chunkSize=capture.WaveFormat.AverageBytesPerSecond*5;
+            this.error=error;this.clock=clock;this.capture=capture;chunkSize=capture.WaveFormat.AverageBytesPerSecond*5;
+            // Disk writes happen on this worker: the WASAPI callback only copies bytes.
+            writer=new MeetingChunkWriter(directory,source,capture.WaveFormat,output,error);
             capture.DataAvailable+=(_,e)=>
             {
                 lock(buffer)
@@ -84,23 +86,32 @@ public sealed class MeetingCapture : IMeetingCapture
                     if(buffer.Length==0)offset=TimeSpan.FromSeconds(Math.Max(0,clock().TotalSeconds-e.BytesRecorded/(double)capture.WaveFormat.AverageBytesPerSecond));
                     buffer.Write(e.Buffer,0,e.BytesRecorded);
                     if(capture.WaveFormat.BitsPerSample==32&&e.BytesRecorded>=4)level(Math.Clamp(Math.Abs(BitConverter.ToSingle(e.Buffer,0)),0,1));
-                    if(buffer.Length>=chunkSize){try{Flush();}catch(IOException){buffer.SetLength(0);error("Meeting storage is unavailable. Recording must stop.");}}
+                    if(buffer.Length>=chunkSize)Flush();
                 }
             };
-            capture.RecordingStopped+=(_,e)=>{lock(buffer){if(!disposed){try{Flush();}catch(IOException){error("Meeting storage is unavailable.");}}}if(e.Exception is not null&&!stopping)error("An audio device disconnected. Stop the meeting to finish processing the captured audio.");running=false;stopped.TrySetResult();};
+            capture.RecordingStopped+=(_,e)=>{lock(buffer){if(!disposed)Flush();}if(e.Exception is not null&&!stopping)error("An audio device disconnected. Stop the meeting to finish processing the captured audio.");running=false;stopped.TrySetResult();};
         }
         private void Flush()
         {
             if(buffer.Length==0)return;
-            var path=Path.Combine(directory,Guid.NewGuid()+".wav");
-            using(var writer=new WaveFileWriter(path,capture.WaveFormat)){buffer.Position=0;buffer.CopyTo(writer);}
-            if(!output.TryWrite(new(path,offset,source))){File.Delete(path);ErrorOverflow();}buffer.SetLength(0);
+            var data=buffer.ToArray();
+            var at=offset;
+            buffer.SetLength(0);
+            if(!writer.TryEnqueue(data,at))error("Audio cannot be written fast enough. Recording is stopping.");
         }
         public void Start(){if(running)throw new InvalidOperationException("Track is already recording.");stopping=false;stopped=new(TaskCreationOptions.RunContinuationsAsynchronously);running=true;try{capture.StartRecording();}catch{running=false;throw;}}
         public async Task StopAsync(){if(!running)return;stopping=true;capture.StopRecording();await stopped.Task.WaitAsync(TimeSpan.FromSeconds(8));}
-        public void Dispose(){lock(buffer){disposed=true;}capture.Dispose();buffer.Dispose();}
+        /// <summary>Waits until every queued chunk is on disk. Called once, at the final stop.</summary>
+        public async Task DrainAsync()
+        {
+            writer.Complete();
+            try { await writer.Completion.WaitAsync(TimeSpan.FromSeconds(8)); }
+            catch (TimeoutException) { error("Writing the meeting audio did not finish in time."); }
+        }
+        public void Dispose(){lock(buffer){disposed=true;}capture.Dispose();buffer.Dispose();writer.Complete();}
     }
 }
+
 public interface ISpeakerDiarizationService
 {
     Task<IReadOnlyList<TranscriptSegment>> LabelAsync(string wave,IReadOnlyList<TranscriptSegment> segments,string model,CancellationToken token);
