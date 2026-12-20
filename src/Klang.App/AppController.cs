@@ -758,6 +758,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                 throw new InvalidOperationException("Windows could not inspect this field safely. Focus an editable field and try again.");
             if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Delivery",("stage","capture_target"),("target",TextInsertionService.DescribeTarget(target)));
             if(Settings.SelectionActions&&destinationProfile.Strategy!=InsertionStrategy.Compatibility&&insertion.SelectionFor(target) is {} selected){overlay?.Dismiss();Readiness=new(ReadinessStage.Ready);ShowSelection(selected);return;}
+            // The pill follows the monitor of the field the user is talking into.
+            overlay?.AnchorTo(target.Window);
             if (AvailableSpeechModels().Count == 0 && !IsCloudActive) throw new InvalidOperationException("Prepare a speech model in Dictation settings before recording.");
             operation = new(); recording = TemporaryWave();
             var token=operation.Token;var path=recording;

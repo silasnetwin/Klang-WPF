@@ -457,6 +457,22 @@ public sealed class OverlayLayoutTests
     });
 
     [Fact]
+    public void ThePillFollowsTheTargetWindowUntilItDismisses() => RunWithController(controller =>
+    {
+        var overlay = new RecordingOverlay(controller);
+        controller.AttachOverlay(overlay);
+        try
+        {
+            overlay.AnchorTo((nint)4242);
+            Assert.Equal((nint)4242, overlay.AnchorWindow);
+            // Idle returns to the main monitor (a saved custom drag still wins).
+            overlay.Dismiss();
+            Assert.Equal(nint.Zero, overlay.AnchorWindow);
+        }
+        finally { overlay.Close(); }
+    });
+
+    [Fact]
     public void ProcessingPillNamesItsStageWithoutFakeProgress() => RunWithController(controller =>
     {
         var overlay = new RecordingOverlay(controller);

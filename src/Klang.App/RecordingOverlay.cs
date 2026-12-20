@@ -106,6 +106,9 @@ public sealed class RecordingOverlay : ThemedWindow
     private bool paused;
     private bool closed;
     private string? errorDetails;
+    /// <summary>Target window whose monitor the pill follows while dictating; 0 = idle.</summary>
+    private nint anchorWindow;
+    internal nint AnchorWindow => anchorWindow;
     private OperationState state;
     private PillVisualState pillState;
     internal string StatusCaption=>caption.Text;
@@ -336,6 +339,14 @@ public sealed class RecordingOverlay : ThemedWindow
         demoMode=false;
         waveform.EndDemo();
     }
+    /// <summary>Follow the monitor of the target window while a dictation is running.</summary>
+    internal void AnchorTo(nint window)
+    {
+        if (anchorWindow == window) return;
+        anchorWindow = window;
+        PositionOverlay();
+    }
+
     /// <summary>Drops a legacy dragged pixel position and returns the pill to its configured snap zone.</summary>
     internal void ResetPosition()
     {
@@ -377,6 +388,8 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     public void Dismiss()
     {
+        // Idle belongs on the main monitor again (a saved custom drag still wins).
+        anchorWindow = nint.Zero;
         ExitDemo();
         simulation=false;paused=false;
         dismiss.Stop();notice=false;errorDetails=null;state=OperationState.Idle;pillState=PillVisualState.Idle;timer.Stop();waveform.ShowIdle();StopOpacityAnimation();StopPulse();
@@ -641,13 +654,16 @@ public sealed class RecordingOverlay : ThemedWindow
             // Last line of defence: a state change that missed its size update must never
             // leave the pill (live card, notice) larger than the transparent window.
             EnsurePillFits();
-            // Legacy custom pixels win only while the pill was never dropped into a snap zone.
-            if(controller.Settings.OverlayPositionCustom)
+            // Legacy custom pixels win only while idle: an active dictation follows its target.
+            if(controller.Settings.OverlayPositionCustom && anchorWindow == nint.Zero)
             {
                 WindowIntegration.PositionFloatingOverlay(handle,Width,Height,controller.Settings.OverlayPixelLeft,controller.Settings.OverlayPixelTop);
                 return;
             }
-            var area=System.Windows.Forms.Screen.FromHandle(handle).WorkingArea;
+            // Active dictation: the monitor of the window being dictated into. Idle: the
+            // primary monitor, so the pill never starts on a random side screen.
+            var screen = anchorWindow != nint.Zero ? System.Windows.Forms.Screen.FromHandle(anchorWindow) : System.Windows.Forms.Screen.PrimaryScreen;
+            var area=(screen ?? System.Windows.Forms.Screen.FromHandle(handle)).WorkingArea;
             var scale=SnapTargetsOverlay.MonitorScale(area);
             var origin=OverlaySnapGeometry.TargetOrigin(controller.Settings.OverlaySnapPosition,SnapTargetsOverlay.ToDip(area,scale),new Size(Width,Height),SeasonalIconActive);
             WindowIntegration.MoveFloatingOverlay(handle,(int)Math.Round(origin.X*scale),(int)Math.Round(origin.Y*scale),
