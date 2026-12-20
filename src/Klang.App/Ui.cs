@@ -11,8 +11,8 @@ internal static class Ui
         internal const double SpaceLg = 16;
         internal const double SpaceXl = 24;
         internal const double SpaceXxl = 32;
-        internal const double RadiusControl = 4;
-        internal const double RadiusCard = 8;
+        internal const double RadiusControl = 8;
+        internal const double RadiusCard = 10;
         internal const double FontPageTitle = 30;
         internal const double FontSectionTitle = 16;
         internal const double FontBody = 13;

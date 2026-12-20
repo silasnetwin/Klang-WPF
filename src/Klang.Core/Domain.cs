@@ -189,7 +189,7 @@ public sealed class AppSettings
     public int HistoryRetentionDays { get; set; } = 30;
     public List<VocabularyCorrection> VocabularyCorrections {get;set;} = [];
     public string EffectiveSpeechModel => UseCustomSpeechModel ? SpeechModel : SpeechProfiles.ModelFor(Quality);
-    public string Theme { get; set; } = "Light";
+    public string Theme { get; set; } = "Dark";
     public ProcessingDevice ProcessingDevice { get; set; } = ProcessingDevice.Automatic;
     /// <summary>Whisper recognition threads. Zero selects a safe automatic value.</summary>
     public int CpuThreads { get; set; }

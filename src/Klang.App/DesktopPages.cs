@@ -75,23 +75,48 @@ public sealed partial class MainWindow
             ("Verlauf","History",Ui.HistorySvgIcon),
             ("Insights","Insights",Ui.BarChartSvgIcon)
         }) main.Children.Add(NavButton(label,key,path));
-        // Settings is pinned to the bottom, visually detached from the four main destinations.
+        // Footer: a compact engine status above Settings, pinned to the bottom.
         var settings=NavButton("Einstellungen","Settings",Ui.SettingsSvgIcon);
-        settings.Margin=new Thickness(10,0,10,14);
+        settings.Margin=new Thickness(8,0,8,10);
+        var statusDot=new System.Windows.Shapes.Ellipse{Width=7,Height=7,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,4,8,0)};
+        sidebarStatusDot=statusDot;
+        var modelText=new TextBlock{Text="",FontSize=10.5,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=118};
+        modelText.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
+        sidebarModelText=modelText;
+        var backendText=new TextBlock{Text="",FontSize=9.5,Margin=new Thickness(0,1,0,0)};
+        backendText.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+        sidebarBackendText=backendText;
+        var textPanel=new StackPanel();
+        textPanel.Children.Add(modelText);
+        textPanel.Children.Add(backendText);
+        sidebarStatusTextPanel=textPanel;
+        var statusContent=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        statusContent.Children.Add(statusDot);
+        statusContent.Children.Add(textPanel);
+        sidebarStatusContent=statusContent;
+        var statusBadge=new Border{Child=statusContent,CornerRadius=new CornerRadius(8),BorderThickness=new Thickness(1),Padding=new Thickness(9,6,9,6),Margin=new Thickness(8,0,8,6)};
+        statusBadge.SetResourceReference(Border.BackgroundProperty,"Surface");
+        statusBadge.SetResourceReference(Border.BorderBrushProperty,"Line");
+        sidebarStatusBadge=statusBadge;
+        var footer=new StackPanel();
+        footer.Children.Add(statusBadge);
+        footer.Children.Add(settings);
         var panel=new DockPanel();
         DockPanel.SetDock(brand,Dock.Top);panel.Children.Add(brand);
-        DockPanel.SetDock(settings,Dock.Bottom);panel.Children.Add(settings);
+        DockPanel.SetDock(footer,Dock.Bottom);panel.Children.Add(footer);
         panel.Children.Add(main);
         var rail=new Border
         {
-            Width=160,
+            Width=176,
             Child=panel,
             BorderThickness=new Thickness(0,0,1,0),
             Padding=new Thickness(0)
         };
         mainNavigationRail=rail;
         // Same tone as the window with a hairline: a black slab beside the content reads heavy.
-        rail.SetResourceReference(Border.BackgroundProperty,"WindowBackground");rail.SetResourceReference(Border.BorderBrushProperty,"Line");return rail;
+        rail.SetResourceReference(Border.BackgroundProperty,"WindowBackground");rail.SetResourceReference(Border.BorderBrushProperty,"Line");
+        RefreshSidebarStatus();
+        return rail;
     }
 
     private sealed record SettingsPageDef(string Key,string Label,string Description,bool HeaderSave,string SearchTerms);

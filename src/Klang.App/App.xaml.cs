@@ -234,7 +234,7 @@ public partial class App : Application
                     window.Width=960;window.Height=740;window.UpdateLayout();
                     await Task.Delay(180);
                     WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"full-"+destination+"-"+theme+".png"));
-                    if(destination is "Advanced" or "Dictation" or "Insights")
+                    if(destination is "Advanced" or "Dictation" or "Insights" or "Models")
                     {
                         var scroller=Controls<ScrollViewer>(window).OrderByDescending(x=>x.ScrollableHeight).FirstOrDefault();
                         if(scroller is not null){scroller.ScrollToBottom();await Task.Delay(120);WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"full-"+destination+"-"+theme+"-bottom.png"));}

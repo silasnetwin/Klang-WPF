@@ -26,7 +26,11 @@ public sealed partial class MainWindow
     private MenuItem? copyTranscriptMenu,openTranscriptMenu;
     private static readonly string[] SupportedFileExtensions=[".wav",".mp3",".m4a",".aac",".flac",".ogg",".mp4",".mov",".mkv",".webm"];
 
-    private sealed record FileResult(string Transcript,string OutputPath);
+    private sealed record FileResult(TranscriptionResult Result,string SourcePath,string OutputPath,string Folder)
+    {
+        public string Transcript=>Result.Text;
+    }
+    private Button? renameSpeakersButton,exportTxtButton,exportSrtButton,exportVttButton,exportPdfButton;
 
     private UIElement Files()
     {
@@ -38,7 +42,7 @@ public sealed partial class MainWindow
         queueEmptyState=Studio.Text("Noch keine Dateien in der Warteschlange. Dateien oder Ordner auswählen oder hierher ziehen.",13,"TextSecondary",lineHeight:18);
         queueEmptyState.Margin=new Thickness(0,12,0,12);
         fileQueueList=CreateFileQueueList();
-        var exportChoice=Ui.Choice(new[]{"TXT","SRT","VTT"},exportFormat,x=>exportFormat=x);
+        var exportChoice=Ui.Choice(new[]{"TXT","SRT","VTT","PDF"},exportFormat,x=>exportFormat=x);
         exportChoice.Width=double.NaN;
         var outputSummary=Ui.Text("",12,true);
         void UpdateOutputSummary()=>outputSummary.Text=string.IsNullOrWhiteSpace(c.Settings.FileOutputFolder)
@@ -74,24 +78,32 @@ public sealed partial class MainWindow
         var dropTitle=Studio.Title("Audio oder Video hier ablegen");dropTitle.FontSize=20;
         var dropHint=Studio.Text("Auch Ordner werden nach unterstützten Dateien durchsucht. Die Verarbeitung bleibt auf diesem PC.",12.5,"TextSecondary",lineHeight:18);
         dropHint.TextAlignment=TextAlignment.Center;dropHint.MaxWidth=460;
-        var formats=Studio.Meta(string.Join("  ·  ",SupportedFileExtensions.Select(extension=>extension.TrimStart('.').ToUpperInvariant())));
-        formats.TextAlignment=TextAlignment.Center;formats.Margin=new Thickness(0,12,0,0);
+        var formatChips=new WrapPanel{HorizontalAlignment=HorizontalAlignment.Center,Margin=new Thickness(0,12,0,0),ToolTip="Unterstützt: "+string.Join(", ",SupportedFileExtensions)};
+        foreach(var name in new[]{"WAV","MP3","M4A","MP4","Ordner"})formatChips.Children.Add(Studio.Tag(name,name=="Ordner"));
         var chooseFiles=Ui.AsyncButton("Dateien wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio und Video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true);
         var chooseFolder=Ui.AsyncButton("Ordner wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);});
         var subfolders=new CheckBox{Content="Unterordner durchsuchen",IsChecked=fileQueueIncludeSubfolders,Margin=new Thickness(0,8,0,0)};
         subfolders.Checked+=(_,_)=>fileQueueIncludeSubfolders=true;
         subfolders.Unchecked+=(_,_)=>fileQueueIncludeSubfolders=false;
         var dropStack=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        dropStack.Children.Add(dropGlyph);dropStack.Children.Add(dropTitle);dropStack.Children.Add(dropHint);dropStack.Children.Add(Ui.Row(chooseFiles,chooseFolder));dropStack.Children.Add(subfolders);dropStack.Children.Add(formats);
+        dropStack.Children.Add(dropGlyph);dropStack.Children.Add(dropTitle);dropStack.Children.Add(dropHint);dropStack.Children.Add(Ui.Row(chooseFiles,chooseFolder));dropStack.Children.Add(subfolders);dropStack.Children.Add(formatChips);
         var dashed=new System.Windows.Shapes.Rectangle{RadiusX=12,RadiusY=12,StrokeThickness=1,StrokeDashArray=new DoubleCollection{4,3},IsHitTestVisible=false};
         dashed.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"BorderStrong");
+        var dragGlow=new System.Windows.Media.Effects.DropShadowEffect{Color=Color.FromRgb(0x38,0xBD,0xF8),BlurRadius=22,ShadowDepth=0,Opacity=0};
+        dashed.Effect=dragGlow;
+        void SetDrag(bool active)
+        {
+            dashed.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,active?"Accent":"BorderStrong");
+            if(active)dragGlow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.OpacityProperty,new System.Windows.Media.Animation.DoubleAnimation(0,.75,TimeSpan.FromMilliseconds(120)));
+            else{dragGlow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.OpacityProperty,null);dragGlow.Opacity=0;}
+        }
         var dropInner=new Grid();dropInner.Children.Add(dashed);dropInner.Children.Add(new Border{Child=dropStack,Padding=new Thickness(24,24,24,20)});
-        var dropZone=new Border{Child=dropInner,CornerRadius=new CornerRadius(Ui.Tokens.RadiusCard),BorderThickness=new Thickness(0),Margin=new Thickness(0,0,0,12),AllowDrop=true};
+        var dropZone=new Border{Child=dropInner,CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(0),Margin=new Thickness(0,0,0,12),AllowDrop=true};
         dropZone.SetResourceReference(Border.BackgroundProperty,"Card");
-        dropZone.DragEnter+=(_,e)=>{dashed.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"Accent");e.Effects=System.Windows.DragDropEffects.Copy;e.Handled=true;};
+        dropZone.DragEnter+=(_,e)=>{SetDrag(true);e.Effects=System.Windows.DragDropEffects.Copy;e.Handled=true;};
         dropZone.DragOver+=(_,e)=>{e.Effects=System.Windows.DragDropEffects.Copy;e.Handled=true;};
-        dropZone.DragLeave+=(_,_)=>dashed.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"BorderStrong");
-        dropZone.Drop+=async(_,e)=>{dashed.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"BorderStrong");if(e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] paths)await ProcessFilesAsync(paths);e.Handled=true;};
+        dropZone.DragLeave+=(_,_)=>SetDrag(false);
+        dropZone.Drop+=async(_,e)=>{SetDrag(false);if(e.Data.GetData(System.Windows.DataFormats.FileDrop) is string[] paths)await ProcessFilesAsync(paths);e.Handled=true;};
 
         var outputCard=Studio.Card(
             Studio.Label("Ausgabe"),
@@ -117,13 +129,25 @@ public sealed partial class MainWindow
         }
         top.SizeChanged+=(_,_)=>ApplyFilesColumns();top.Loaded+=(_,_)=>ApplyFilesColumns();ApplyFilesColumns();
 
+        renameSpeakersButton=Ui.Button("Sprecher umbenennen",RenameSelectedSpeakers);
+        exportTxtButton=Ui.Button("TXT",()=>_=ExportSelectedAsync("TXT"));
+        exportSrtButton=Ui.Button("SRT",()=>_=ExportSelectedAsync("SRT"));
+        exportVttButton=Ui.Button("VTT",()=>_=ExportSelectedAsync("VTT"));
+        exportPdfButton=Ui.Button("PDF",()=>_=ExportSelectedAsync("PDF"));
+        var resultActions=new WrapPanel{Margin=new Thickness(0,8,0,0)};
+        foreach(var button in new[]{renameSpeakersButton,exportTxtButton,exportSrtButton,exportVttButton,exportPdfButton})
+        {
+            button.IsEnabled=false;
+            button.Margin=new Thickness(0,0,6,4);
+            resultActions.Children.Add(button);
+        }
         var queueTitle=Studio.Title("Warteschlange");
         var queueHeader=new Grid();
         queueHeader.ColumnDefinitions.Add(new ColumnDefinition());
         queueHeader.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
         queueHeader.Children.Add(queueTitle);
         Grid.SetColumn(queueProgress,1);queueProgress.VerticalAlignment=VerticalAlignment.Center;queueHeader.Children.Add(queueProgress);
-        var queueCard=Studio.Card(queueHeader,queueProgressBar,queueEmptyState,fileQueueList,Ui.Row(pauseQueueButton,resumeQueueButton,cancelQueueButton));
+        var queueCard=Studio.Card(queueHeader,queueProgressBar,queueEmptyState,fileQueueList,Ui.Row(pauseQueueButton,resumeQueueButton,cancelQueueButton),Studio.Meta("Ausgewählte Datei:"),resultActions);
         queueCard.Margin=new Thickness(0);
 
         var content=Ui.Stack(top,queueCard);
@@ -138,8 +162,10 @@ public sealed partial class MainWindow
         text.SetBinding(FrameworkElement.ToolTipProperty,new System.Windows.Data.Binding("."));
         text.SetValue(TextBlock.TextWrappingProperty,TextWrapping.Wrap);
         text.SetValue(TextBlock.TextTrimmingProperty,TextTrimming.CharacterEllipsis);
+        text.SetValue(TextBlock.FontSizeProperty,12d);
+        text.SetValue(FrameworkElement.MarginProperty,new Thickness(6,4,6,4));
         var template=new DataTemplate{VisualTree=text};
-        var list=new ListBox{ItemsSource=fileRows,MinHeight=170,MaxHeight=350,ItemTemplate=template};
+        var list=new ListBox{ItemsSource=fileRows,MinHeight=170,MaxHeight=350,ItemTemplate=template,ItemContainerStyle=(Style)FindResource("PlainListBoxItem")};
         copyTranscriptMenu=new MenuItem{Header="Transkript kopieren",Icon=Ui.Icon(Ui.CopySvgIcon,14),IsEnabled=false};
         openTranscriptMenu=new MenuItem{Header="Transkriptdatei öffnen",Icon=Ui.Icon(Ui.FilesSvgIcon,14),IsEnabled=false};
         copyTranscriptMenu.Click+=(_,_)=>CopySelectedFileTranscript();
@@ -168,8 +194,13 @@ public sealed partial class MainWindow
     private void UpdateFileResultActions()
     {
         var result=SelectedFileResult();
-        if(copyTranscriptMenu is not null)copyTranscriptMenu.IsEnabled=result is not null;
-        if(openTranscriptMenu is not null)openTranscriptMenu.IsEnabled=result is not null&&File.Exists(result.OutputPath);
+        var has=result is not null;
+        if(copyTranscriptMenu is not null)copyTranscriptMenu.IsEnabled=has;
+        if(openTranscriptMenu is not null)openTranscriptMenu.IsEnabled=has&&File.Exists(result!.OutputPath);
+        foreach(var button in new[]{exportTxtButton,exportSrtButton,exportVttButton,exportPdfButton})
+            if(button is not null)button.IsEnabled=has;
+        if(renameSpeakersButton is not null)
+            renameSpeakersButton.IsEnabled=has&&result!.Result.Segments.Any(segment=>!string.IsNullOrWhiteSpace(segment.Speaker));
     }
 
     private void CopySelectedFileTranscript()
@@ -199,6 +230,68 @@ public sealed partial class MainWindow
         catch(Exception error)when(error is IOException or UnauthorizedAccessException or Win32Exception or InvalidOperationException or ArgumentException)
         {
             c.Notify("Could not open transcript: "+error.Message);
+        }
+    }
+
+    /// <summary>Re-exports the selected completed file in another format.</summary>
+    private async Task ExportSelectedAsync(string format)
+    {
+        var selected=SelectedFileResult();
+        if(selected is null)return;
+        try
+        {
+            Directory.CreateDirectory(selected.Folder);
+            string output;
+            if(format=="PDF")
+                output=await WritePdfAsync(selected.Folder,Path.GetFileName(selected.SourcePath),selected.Result.Text,CancellationToken.None);
+            else
+            {
+                var segments=selected.Result.Segments.Any(segment=>!string.IsNullOrWhiteSpace(segment.Speaker))
+                    ?SpeakerLabels.Prefix(selected.Result.Segments)
+                    :selected.Result.Segments;
+                var content=format=="TXT"?selected.Result.Text:TextProcessing.Subtitle(segments,format=="VTT");
+                output=await WriteExportAsync(selected.Folder,Path.GetFileName(selected.SourcePath),format,content,CancellationToken.None);
+            }
+            c.Inform("Exportiert: "+output);
+        }
+        catch(Exception error){c.Notify("Export fehlgeschlagen: "+error.Message);}
+    }
+
+    /// <summary>Renames the speakers of the selected result; a new export writes the names.</summary>
+    private void RenameSelectedSpeakers()
+    {
+        var selected=SelectedFileResult();
+        if(selected is null)return;
+        var speakers=SpeakerLabels.Speakers(selected.Result.Segments);
+        if(speakers.Count==0)return;
+        var owner=Application.Current?.MainWindow;
+        var dialog=new SpeakerNamesWindow(owner,speakers){Owner=owner};
+        if(dialog.ShowDialog()!=true||dialog.Result is not {Count:>0} mapping)return;
+        var labeled=SpeakerLabels.Rename(selected.Result.Segments,mapping);
+        fileResults[selected.SourcePath]=selected with{Result=selected.Result with{Segments=labeled,Text=SpeakerLabels.Text(labeled)}};
+        UpdateFileResultActions();
+        c.Inform("Sprechernamen aktualisiert. Erneut exportieren, um sie zu schreiben.");
+    }
+
+    private static async Task<string> WritePdfAsync(string folder,string sourceName,string text,CancellationToken token)
+    {
+        var draft=Path.Combine(folder,"."+Guid.NewGuid().ToString("N")+".tmp.pdf");
+        try
+        {
+            await Task.Run(()=>TranscriptExport.Pdf(Path.GetFileNameWithoutExtension(sourceName),text,draft),token);
+            var output=UniqueExportPath(folder,sourceName,".pdf");
+            File.Move(draft,output);
+            return output;
+        }
+        finally { if(File.Exists(draft))File.Delete(draft); }
+    }
+    private static string UniqueExportPath(string folder,string sourceName,string extension)
+    {
+        for(var suffix=0;;suffix++)
+        {
+            var name=suffix==0?sourceName+extension:$"{sourceName} ({suffix}){extension}";
+            var path=Path.Combine(folder,name);
+            if(!File.Exists(path))return path;
         }
     }
 
@@ -341,7 +434,7 @@ public sealed partial class MainWindow
                                 if(dialog.ShowDialog()==true&&dialog.Result is {Count:>0} mapping)
                                     labeled=SpeakerLabels.Rename(labeled,mapping);
                             }
-                            result=result with{Segments=SpeakerLabels.Prefix(labeled),Text=SpeakerLabels.Text(labeled)};
+                            result=result with{Segments=labeled,Text=SpeakerLabels.Text(labeled)};
                         }
                         catch(Exception error) when(error is not OperationCanceledException){SafeLog.Write("FileSpeakerLabels",error);}
                     }
@@ -350,10 +443,13 @@ public sealed partial class MainWindow
                         ?Path.Combine(Path.GetDirectoryName(file)!,"Klang Transcripts")
                         :c.Settings.FileOutputFolder;
                     Directory.CreateDirectory(folder);
-                    var content=format=="TXT"?result.Text:TextProcessing.Subtitle(result.Segments,format=="VTT");
-                    var output=await WriteExportAsync(folder,Path.GetFileName(file),format,content,token);
+                    var subtitleSegments=result.Segments.Any(segment=>!string.IsNullOrWhiteSpace(segment.Speaker))?SpeakerLabels.Prefix(result.Segments):result.Segments;
+                    var content=format=="TXT"||format=="PDF"?result.Text:TextProcessing.Subtitle(subtitleSegments,format=="VTT");
+                    var output=format=="PDF"
+                        ?await WritePdfAsync(folder,Path.GetFileName(file),result.Text,token)
+                        :await WriteExportAsync(folder,Path.GetFileName(file),format,content,token);
                     c.History.Add(new(0,DateTimeOffset.UtcNow,result.Text,"",AudioFiles.Duration(wave).TotalSeconds,result.Language,"File transcription",c.LastSpeechModel),c.Settings.StoreHistory,c.Settings.HistoryRetentionDays);
-                    fileResults[file]=new(result.Text,output);
+                    fileResults[file]=new(result,file,output,folder);
                     c.SetResult(result.Text);completed++;fileRows[i]=$"Completed ({completed}/{files.Count}) · "+output;
                     UpdateFileResultActions();
                 }

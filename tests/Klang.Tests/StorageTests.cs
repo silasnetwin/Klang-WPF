@@ -71,7 +71,7 @@ public sealed class StorageTests : IDisposable
             VocabularyCorrections=[new VocabularyCorrection("a","b")],Onboarded=true
         };
         settings.ResetPreferences();
-        Assert.Equal("Light",settings.Theme);
+        Assert.Equal("Dark",settings.Theme);
         Assert.Equal(TranscriptionProviderKind.Local,settings.SpeechProvider);
         Assert.Equal("whisper-large-v3-turbo",settings.GroqModel);
         Assert.Equal("de",settings.Language);

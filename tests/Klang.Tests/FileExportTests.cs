@@ -1,4 +1,5 @@
 using Klang.App;
+using Klang.Meetings;
 using Xunit;
 
 namespace Klang.Tests;
@@ -24,5 +25,19 @@ public sealed class FileExportTests
             Assert.Equal(2,Directory.GetFiles(folder).Length);
         }
         finally { Directory.Delete(folder,true); }
+    }
+
+    [Fact]
+    public void PdfExportWritesARealPdf()
+    {
+        var path=Path.Combine(Path.GetTempPath(),"Klang-export-"+Guid.NewGuid().ToString("N")+".pdf");
+        try
+        {
+            TranscriptExport.Pdf("Test", "Hallo Welt.\nZweite Zeile mit Umlauten: äöü.", path);
+            Assert.True(File.Exists(path));
+            var header=System.Text.Encoding.ASCII.GetString(File.ReadAllBytes(path), 0, 4);
+            Assert.Equal("%PDF", header);
+        }
+        finally { if(File.Exists(path))File.Delete(path); }
     }
 }

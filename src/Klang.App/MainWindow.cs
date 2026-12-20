@@ -43,6 +43,12 @@ public sealed partial class MainWindow : ThemedWindow
     private Grid? appLayout;
     private Grid? contentGrid;
     private Border? navigationBrand;
+    private Border? sidebarStatusBadge;
+    private StackPanel? sidebarStatusContent;
+    private StackPanel? sidebarStatusTextPanel;
+    private TextBlock? sidebarModelText;
+    private TextBlock? sidebarBackendText;
+    private System.Windows.Shapes.Ellipse? sidebarStatusDot;
     private bool compactNavigation;
     private bool? sidebarCollapsedOverride;
     private Grid? pageHeader;
@@ -241,7 +247,7 @@ public sealed partial class MainWindow : ThemedWindow
     private void ScheduleFooterUpdate()
     {
         if(footerUpdate is {Status:DispatcherOperationStatus.Pending})return;
-        footerUpdate=Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{footerUpdate=null;UpdateFooter();UpdateWaveformState();}));
+        footerUpdate=Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{footerUpdate=null;RefreshSidebarStatus();UpdateFooter();UpdateWaveformState();}));
     }
     private void ControllerChanged(object? sender,PropertyChangedEventArgs e)=>ScheduleFooterUpdate();
     private void MachineChanged(OperationState state)=>ScheduleFooterUpdate();
@@ -459,6 +465,20 @@ public sealed partial class MainWindow : ThemedWindow
     internal void ClearNavigationOverride()=>sidebarCollapsedOverride=null;
     internal double NavigationRailWidth=>mainNavigationRail?.Width??0;
 
+    /// <summary>Compact engine status in the sidebar footer: model, backend and a state dot.</summary>
+    private void RefreshSidebarStatus()
+    {
+        if (sidebarModelText is null || sidebarBackendText is null) return;
+        var cloud = c.IsCloudActive;
+        sidebarModelText.Text = cloud ? "Groq · " + c.CloudModelName : c.SpeechModelName;
+        sidebarBackendText.Text = cloud ? "Cloud" : c.UsesGpu ? "GPU aktiv" : "CPU";
+        if (sidebarStatusDot is not null)
+            sidebarStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,
+                c.Paused ? "Warning" : cloud ? "Accent" : c.UsesGpu ? "Success" : "TextTertiary");
+        if (sidebarStatusBadge is not null)
+            sidebarStatusBadge.ToolTip = sidebarModelText.Text + " · " + sidebarBackendText.Text;
+    }
+
     /// <summary>Paint the selected destination; hover never replaces this state.</summary>
     private void RefreshNavigationSelection()
     {
@@ -509,6 +529,20 @@ public sealed partial class MainWindow : ThemedWindow
             button.Padding=compact?new Thickness(0):new Thickness(16,4,12,4);
             if(button.Content is StackPanel stack)stack.HorizontalAlignment=compact?HorizontalAlignment.Center:HorizontalAlignment.Left;
             button.ToolTip=button.Tag is TextBlock text?text.Text:null;
+        }
+        if(sidebarStatusBadge is not null)
+        {
+            sidebarStatusBadge.Width=compact?30:double.NaN;
+            sidebarStatusBadge.Height=compact?30:double.NaN;
+            sidebarStatusBadge.Padding=compact?new Thickness(0):new Thickness(9,6,9,6);
+            sidebarStatusBadge.HorizontalAlignment=compact?HorizontalAlignment.Center:HorizontalAlignment.Stretch;
+        }
+        if(sidebarStatusTextPanel is not null)sidebarStatusTextPanel.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+        if(sidebarStatusContent is not null)sidebarStatusContent.HorizontalAlignment=compact?HorizontalAlignment.Center:HorizontalAlignment.Left;
+        if(sidebarStatusDot is not null)
+        {
+            sidebarStatusDot.Margin=compact?new Thickness(0):new Thickness(0,4,8,0);
+            sidebarStatusDot.VerticalAlignment=compact?VerticalAlignment.Center:VerticalAlignment.Top;
         }
         if(contentGrid is not null)contentGrid.Margin=compact?Ui.Tokens.CompactPagePadding:Ui.Tokens.PagePadding;
         heading.FontSize=compact?22:Ui.Tokens.FontPageTitle;
@@ -657,16 +691,16 @@ public sealed partial class MainWindow : ThemedWindow
         // it keeps its own palette instead of flipping with the app theme.
         // New brush instances instead of mutating: a brush that WPF already used in a
         // sealed/cached visual can be frozen, and setting its Color would throw.
-        homeStudioBackground=HomeFrom("#161619");
-        homeStudioCard=HomeFrom("#1E1E22");
+        homeStudioBackground=HomeFrom("#141417");
+        homeStudioCard=HomeFrom("#1C1C20");
         homeStudioInk=HomeFrom("#F4F4F5");
         homeStudioSecondary=HomeFrom("#A1A1AA");
         homeStudioTertiary=HomeFrom("#71717A");
         homeStudioAccent=HomeFrom("#38BDF8");
         homeStudioAccentInk=HomeFrom("#7DD3FC");
         homeStudioAccentSoft=HomeFrom("#1F38BDF8");
-        homeStudioHairline=HomeFrom("#2E2E35");
-        homeStudioMutedBar=HomeFrom("#26262C");
+        homeStudioHairline=HomeFrom("#2B2B33");
+        homeStudioMutedBar=HomeFrom("#24242A");
         homeStudioWarm=HomeFrom("#FBBF24");
         homeStudioSuccess=HomeFrom("#4ADE80");
         homeMicBrush=CreateHomeMicBrush();
@@ -827,7 +861,7 @@ public sealed partial class MainWindow : ThemedWindow
         var hero = new Border
         {
             Background = HomeFrom("#1C1C20"),
-            BorderBrush = HomeFrom("#2C2C34"),
+            BorderBrush = HomeFrom("#2B2B33"),
             BorderThickness = new Thickness(1),
             CornerRadius = new CornerRadius(16),
             Padding = new Thickness(22, 20, 22, 20),

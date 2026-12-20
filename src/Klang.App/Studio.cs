@@ -36,4 +36,22 @@ internal static class Studio
 
     /// <summary>A quiet bordered card, the same surface as the Insights panels.</summary>
     internal static Border Card(params UIElement[] children) => Ui.Card(children);
+
+    /// <summary>A small rounded metadata chip (format, hardware, category).</summary>
+    internal static Border Tag(string text, bool accent = false)
+    {
+        var label = new TextBlock { Text = text, FontSize = 9.5, FontWeight = FontWeights.SemiBold };
+        label.SetResourceReference(TextBlock.ForegroundProperty, accent ? "Accent" : "TextSecondary");
+        var chip = new Border
+        {
+            Child = label,
+            CornerRadius = new CornerRadius(999),
+            Padding = new Thickness(8, 2, 8, 2),
+            Margin = new Thickness(0, 0, 4, 4),
+            BorderThickness = new Thickness(1)
+        };
+        chip.SetResourceReference(Border.BackgroundProperty, accent ? "AccentSoft" : "SurfaceElevated");
+        chip.SetResourceReference(Border.BorderBrushProperty, accent ? "Accent" : "Border");
+        return chip;
+    }
 }

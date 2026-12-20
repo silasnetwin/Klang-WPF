@@ -62,12 +62,12 @@ public sealed partial class MainWindow
                 if(ready) { modelStatus.Text=await c.Models.VerifyAsync(model,CancellationToken.None)?"SHA-256 verifiziert":"Prüfung fehlgeschlagen. Bitte löschen und neu herunterladen."; return; }
                 // The ModelManager gate serializes downloads: several cards may be
                 // started and are processed one after another, each with its own pause.
-                cardDownload=new();pauseButton.IsEnabled=true;progress.Visibility=Visibility.Visible;
+                cardDownload=new();pauseButton.IsEnabled=true;progress.IsIndeterminate=true;progress.Visibility=Visibility.Visible;
                 modelStatus.Text="Wartet auf freien Download-Slot…";
-                try { await c.Models.DownloadAsync(model,new Progress<DownloadProgress>(p=> {progress.Value=p.Percent;modelStatus.Text=$"{p.Stage} · {p.Received/1048576:N0} / {p.Total/1048576:N0} MB";}),cardDownload.Token); ready=true; modelStatus.Text="Bereit (offline)";downloadButton!.Content="Integrität prüfen";deleteButton.IsEnabled=true;if(useButton is not null&&c.EffectiveSpeechModel!=model.Id)useButton.IsEnabled=true; }
+                try { await c.Models.DownloadAsync(model,new Progress<DownloadProgress>(p=> {progress.IsIndeterminate=false;progress.Value=p.Percent;modelStatus.Text=$"{p.Stage} · {p.Received/1048576:N0} / {p.Total/1048576:N0} MB";}),cardDownload.Token); ready=true; modelStatus.Text="Bereit (offline)";downloadButton!.Content="Integrität prüfen";deleteButton.IsEnabled=true;if(useButton is not null&&c.EffectiveSpeechModel!=model.Id)useButton.IsEnabled=true; }
                 catch(OperationCanceledException){modelStatus.Text="Pausiert – „Download / fortsetzen“ startet neu.";}
                 catch(Exception error){modelStatus.Text="Download fehlgeschlagen: "+error.Message;}
-                finally{pauseButton.IsEnabled=false;progress.Visibility=Visibility.Collapsed;cardDownload.Dispose();cardDownload=null;}
+                finally{pauseButton.IsEnabled=false;progress.IsIndeterminate=false;progress.Visibility=Visibility.Collapsed;cardDownload.Dispose();cardDownload=null;}
             },!ready);
             // At compact width the model identity and its actions cannot share one row.
             var actions=Ui.Row(); actions.VerticalAlignment=VerticalAlignment.Center; actions.HorizontalAlignment=HorizontalAlignment.Left; actions.Margin=new Thickness(0,8,0,0);
@@ -81,8 +81,19 @@ public sealed partial class MainWindow
                 "llama.cpp"=>"Lokales Schreibmodell für Korrektur, Umschreiben und Übersetzung.",
                 _=>null
             };
-            var recommended=model.Engine=="llama.cpp"?model.Id=="qwen3-4b":model.Id==c.EffectiveSpeechModel;
-            var infoItems=new List<UIElement>{Ui.Text(model.Name+(recommended?"  · empfohlen":""),17),Ui.Text($"{model.Engine}  ·  {model.Bytes/1048576:N0} MB  ·  {model.License}\n{model.Hardware}",12,true)};
+            var recommended=model.Engine=="llama.cpp"?model.Id=="qwen2.5-1.5b":model.Id==c.EffectiveSpeechModel;
+            var badges=new List<string>();
+            if(model.Engine=="llama.cpp")badges.Add("Schreibmodell");
+            if(model.Engine=="NeMo-Speech.cpp")badges.Add("Speed-Favorit");
+            if(model.Engine=="Qwen3-ASR")badges.Add("Genauigkeit");
+            if(model.Engine=="Sherpa-ONNX")badges.Add("Live-Vorschau");
+            if(model.Id=="large-v3-turbo"){badges.Add("Speed-Favorit");badges.Add("Schweizerdeutsch");}
+            else if(model.Engine=="Whisper"&&model.Id is "large-v3" or "medium")badges.Add("Genauigkeit");
+            var badgesRow=new WrapPanel{Margin=new Thickness(0,4,0,2)};
+            foreach(var badge in badges)badgesRow.Children.Add(Studio.Tag(badge,badge is "Speed-Favorit" or "Schreibmodell" or "Schweizerdeutsch"));
+            badgesRow.Children.Add(Studio.Tag(model.Engine is "Whisper" or "llama.cpp"?"GPU/CPU":"CPU"));
+            badgesRow.Children.Add(Studio.Tag(model.Bytes>=1073741824?$"{model.Bytes/1073741824d:0.#} GB":$"{model.Bytes/1048576d:0} MB"));
+            var infoItems=new List<UIElement>{Ui.Text(model.Name+(recommended?"  · empfohlen":""),17),badgesRow,Ui.Text($"{model.Engine}  ·  {model.License}\n{model.Hardware}",12,true)};
             if(description is not null)infoItems.Add(Ui.Text(description,12,true));
             infoItems.Add(modelStatus);
             var info=Ui.Stack(infoItems.ToArray());
