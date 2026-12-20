@@ -7,19 +7,30 @@ namespace Klang.WindowsIntegration;
 /// Runs UI Automation calls on a dedicated single threaded apartment that owns a message
 /// pump. Automation reaches into other processes and can block for a long time when one of
 /// them is busy, so the user interface never performs the call itself and never waits for it
-/// without a limit. A probe that runs past its budget is abandoned and replaced.
+/// without a limit. A probe that runs past its budget is abandoned: a fresh worker with its
+/// own queue takes over, and the old thread exits as soon as its blocked call returns.
 /// </summary>
 public sealed class AutomationProbe : IDisposable
 {
-    private readonly BlockingCollection<Action> queue = new(new ConcurrentQueue<Action>(),1);
+    private sealed class Worker(BlockingCollection<Action> queue)
+    {
+        public BlockingCollection<Action> Queue { get; } = queue;
+        public Thread? Thread { get; set; }
+        public volatile bool Abandoned;
+    }
+
     private readonly object gate = new();
-    private Thread? worker;
+    private readonly ConcurrentDictionary<Worker, byte> workers = new();
+    private Worker? worker;
     private volatile bool disposed;
 
     [DllImport("user32.dll")] private static extern bool PeekMessage(out MESSAGE message, nint window, uint filterMin, uint filterMax, uint flags);
     [DllImport("user32.dll")] private static extern bool TranslateMessage(ref MESSAGE message);
     [DllImport("user32.dll")] private static extern nint DispatchMessage(ref MESSAGE message);
     [StructLayout(LayoutKind.Sequential)] private struct MESSAGE { public nint window; public uint id; public nint wParam, lParam; public uint time; public int x, y; }
+
+    /// <summary>For tests: abandoned threads leave this list when their blocked call returns.</summary>
+    internal int WorkerCount => workers.Count;
 
     /// <summary>
     /// Runs <paramref name="work"/> with a hard time limit. Returns null when the call did
@@ -28,65 +39,73 @@ public sealed class AutomationProbe : IDisposable
     public T? TryRun<T>(Func<T> work, TimeSpan timeout) where T : class
     {
         if (disposed) return null;
-        EnsureWorker();
+        var current = EnsureWorker();
+        if (current is null) return null;
         var completion = new TaskCompletionSource<T?>(TaskCreationOptions.RunContinuationsAsynchronously);
         try
         {
-            if(!queue.TryAdd(() =>
+            if(!current.Queue.TryAdd(() =>
             {
                 try { completion.TrySetResult(work()); }
                 catch (Exception) { completion.TrySetResult(null); }
-            }))return null;
+            })) return null;
         }
         catch (ObjectDisposedException) { return null; }
         catch (InvalidOperationException) { return null; }
         if (!completion.Task.Wait(timeout))
         {
-            // The worker is stuck inside another process. It cannot be recovered, so it is
-            // left behind and a fresh one takes over the next request.
-            Abandon();
+            // The worker is stuck inside another process and cannot be killed. Mark it
+            // abandoned so it exits after the call returns, and give the next request a
+            // fresh queue instead of letting two threads consume the same one.
+            lock (gate)
+            {
+                if (ReferenceEquals(worker, current))
+                {
+                    current.Abandoned = true;
+                    worker = null;
+                }
+            }
             return null;
         }
         return completion.Task.GetAwaiter().GetResult();
     }
 
-    private void EnsureWorker()
+    private Worker? EnsureWorker()
     {
         lock (gate)
         {
-            if (disposed) return;
-            if (worker is { IsAlive: true }) return;
-            var thread = new Thread(Pump) { IsBackground = true, Name = "Klang automation" };
+            if (disposed) return null;
+            if (worker is { Abandoned: false } current && current.Thread is { IsAlive: true }) return current;
+            var queue = new BlockingCollection<Action>(new ConcurrentQueue<Action>(), 1);
+            var created = new Worker(queue);
+            var thread = new Thread(() => Pump(created)) { IsBackground = true, Name = "Klang automation" };
             thread.SetApartmentState(ApartmentState.STA);
+            workers[created] = 0;
             thread.Start();
-            worker = thread;
+            created.Thread = thread;
+            worker = created;
+            return created;
         }
     }
 
-    private void Abandon()
-    {
-        lock (gate)
-        {
-            worker = null;
-        }
-    }
-
-    private void Pump()
+    private void Pump(Worker owner)
     {
         try
         {
-            while (!disposed)
+            while (!disposed && !owner.Abandoned)
             {
                 Action work;
-                try { work = queue.Take(); }
+                try { work = owner.Queue.Take(); }
                 catch (ObjectDisposedException) { return; }
                 catch (InvalidOperationException) { return; }
+                if (disposed || owner.Abandoned) return;
                 try { work(); }
                 catch (Exception) { /* a failed probe must never take the worker down */ }
                 Drain();
             }
         }
         catch (Exception) { }
+        finally { workers.TryRemove(owner, out _); }
     }
 
     private static void Drain()
@@ -105,6 +124,10 @@ public sealed class AutomationProbe : IDisposable
     public void Dispose()
     {
         disposed = true;
-        try { queue.CompleteAdding(); } catch (ObjectDisposedException) { }
+        lock (gate)
+        {
+            try { worker?.Queue.CompleteAdding(); } catch (ObjectDisposedException) { }
+            worker = null;
+        }
     }
 }

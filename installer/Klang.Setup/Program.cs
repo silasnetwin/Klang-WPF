@@ -85,7 +85,9 @@ internal static class Program
             var waitIndex=Array.IndexOf(args,"--wait-pid");
             if(waitIndex>=0&&waitIndex+1<args.Length&&int.TryParse(args[waitIndex+1],out var pid))
             {
-                try { using var process=Process.GetProcessById(pid); process.WaitForExit(30000); } catch(ArgumentException) { }
+                // Two minutes: a large model unload or a pending settings flush must finish
+                // before the installer swaps the application directory.
+                try { using var process=Process.GetProcessById(pid); process.WaitForExit(120000); } catch(ArgumentException) { }
             }
             Install(new Progress<double>(_=>{}));
             // The unattended update path must also keep Windows' uninstall entry in sync;
