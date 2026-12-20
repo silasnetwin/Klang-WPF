@@ -997,40 +997,46 @@ public sealed partial class MainWindow : ThemedWindow
                 && (model.Engine is "Whisper" or "NeMo-Speech.cpp" or "Qwen3-ASR")
                 && (model.Engine != "Qwen3-ASR" || Klang.Transcription.QwenEngine.RuntimeAvailable))
             .ToList();
-        ComboBox modelSelector;
-        if (c.IsCloudActive)
-        {
-            modelSelector = HomeComboBox(new[] { c.CloudModelName }, c.CloudModelName);
-            AutomationProperties.SetName(modelSelector, "Groq-Modell");
-        }
-        else if (speechModels.Count > 0)
-        {
-            modelSelector = HomeComboBox(speechModels, speechModels.FirstOrDefault(model => model.Id == c.EffectiveSpeechModel) ?? speechModels[0]);
-            AutomationProperties.SetName(modelSelector, "KI-Modell");
-            modelSelector.SelectionChanged += (_, _) =>
-            {
-                if (modelSelector.SelectedItem is not ModelDefinition model) return;
-                c.Settings.SpeechModel = model.Id;
-                c.Settings.UseCustomSpeechModel = true;
-                // A concrete choice replaces the hardware profile, like the Dictation page.
-                c.Settings.AutoQuality = false;
-                c.SaveDesktopPreferences();
-            };
-        }
+        // One list that can switch both ways: the cloud model (when a key exists),
+        // every installed local model, or the quality profile when nothing is installed.
+        var choices = new List<HomeModelChoice>();
+        if (c.HasGroqKey) choices.Add(new("Groq · " + c.CloudModelName, true, null, null));
+        if (speechModels.Count > 0)
+            foreach (var model in speechModels) choices.Add(new(model.Name, false, model, null));
         else
+            foreach (var quality in Enum.GetValues<SpeechQuality>()) choices.Add(new("Profil: " + quality, false, null, quality));
+        var selectedChoice = c.IsCloudActive
+            ? choices.First(choice => choice.Cloud)
+            : choices.FirstOrDefault(choice => choice.Model?.Id == c.EffectiveSpeechModel)
+              ?? choices.FirstOrDefault(choice => choice.Quality == c.Settings.Quality)
+              ?? choices[0];
+        var modelSelector = HomeComboBox(choices, selectedChoice);
+        modelSelector.ItemTemplate = HomeComboTextTemplate(nameof(HomeModelChoice.Label));
+        AutomationProperties.SetName(modelSelector, "KI-Modell");
+        modelSelector.SelectionChanged += (_, _) =>
         {
-            // Nothing downloaded yet: the quality profile is the only meaningful choice.
-            modelSelector = HomeComboBox(Enum.GetValues<SpeechQuality>(), c.Settings.Quality);
-            AutomationProperties.SetName(modelSelector, "KI-Modell");
-            modelSelector.SelectionChanged += (_, _) =>
+            if (updatingHomeControls || modelSelector.SelectedItem is not HomeModelChoice choice) return;
+            if (choice.Cloud) c.Settings.SpeechProvider = TranscriptionProviderKind.Groq;
+            else
             {
-                if (modelSelector.SelectedItem is not SpeechQuality quality) return;
-                c.Settings.Quality = quality;
-                c.Settings.UseCustomSpeechModel = false;
-                c.Settings.AutoQuality = false;
-                c.SaveDesktopPreferences();
-            };
-        }
+                c.Settings.SpeechProvider = TranscriptionProviderKind.Local;
+                if (choice.Model is { } model)
+                {
+                    c.Settings.SpeechModel = model.Id;
+                    c.Settings.UseCustomSpeechModel = true;
+                    // A concrete choice replaces the hardware profile, like the Dictation page.
+                    c.Settings.AutoQuality = false;
+                }
+                else if (choice.Quality is { } quality)
+                {
+                    c.Settings.Quality = quality;
+                    c.Settings.UseCustomSpeechModel = false;
+                    c.Settings.AutoQuality = false;
+                }
+            }
+            c.SaveDesktopPreferences();
+            UpdateHomeSelectors();
+        };
         homeModelSelector = modelSelector;
         homeLiveModelAvailable = c.LiveSpeechModelInstalled;
         var badgeText = new TextBlock { Text = "Lokal", FontSize = 9, FontWeight = FontWeights.SemiBold, Foreground = HomeStudioAccentInk };
@@ -1092,13 +1098,21 @@ public sealed partial class MainWindow : ThemedWindow
         homeAutoInsertSwitch = autoInsert;
 
         var row = new WrapPanel();
-        StackPanel Field(string label, FrameworkElement control, FrameworkElement? badge = null)
+        var manageModels = new Button
+        {
+            Content = "Modelle", FontSize = 10, Foreground = HomeStudioAccent, Background = Brushes.Transparent,
+            BorderThickness = new Thickness(0), Padding = new Thickness(0), MinHeight = 0, FocusVisualStyle = null,
+            Cursor = System.Windows.Input.Cursors.Hand, Margin = new Thickness(8, 0, 0, 0), VerticalAlignment = VerticalAlignment.Center
+        };
+        manageModels.Click += (_, _) => Navigate("Models");
+        StackPanel Field(string label, FrameworkElement control, FrameworkElement? badge = null, FrameworkElement? trailing = null)
         {
             var stack = new StackPanel { Margin = new Thickness(0, 0, 12, 8), MinWidth = 150 };
             var head = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 4) };
             var caption = new TextBlock { Text = label, FontSize = 10.5, FontWeight = FontWeights.SemiBold, Foreground = HomeStudioSecondary };
             head.Children.Add(caption);
             if (badge is not null) { badge.Margin = new Thickness(6, 0, 0, 0); head.Children.Add(badge); }
+            if (trailing is not null) head.Children.Add(trailing);
             stack.Children.Add(head);
             control.Width = 150;
             control.HorizontalAlignment = HorizontalAlignment.Left;
@@ -1106,7 +1120,7 @@ public sealed partial class MainWindow : ThemedWindow
             return stack;
         }
         row.Children.Add(Field("Mikrofon", micSelector));
-        row.Children.Add(Field("Modell", modelSelector, modelBadge));
+        row.Children.Add(Field("Modell", modelSelector, modelBadge, manageModels));
         row.Children.Add(Field("Sprache", languageSelector));
         autoInsert.Margin = new Thickness(0, 16, 12, 8);
         autoInsert.Foreground = HomeStudioInk;
@@ -1293,16 +1307,14 @@ public sealed partial class MainWindow : ThemedWindow
         {
             if (selector is null) continue;
             var language = ReferenceEquals(selector, homeLanguageSelector);
-            var model = ReferenceEquals(selector, homeModelSelector);
-            selector.IsEnabled = !busy && !(model && cloud) && (!language || c.SpeechSupportsLanguageSelection);
+            selector.IsEnabled = !busy && (!language || c.SpeechSupportsLanguageSelection);
             selector.ToolTip = busy ? "Während einer laufenden Verarbeitung nicht änderbar."
-                : model && cloud ? "Groq ist aktiv. Das Cloud-Modell wählst du unter Einstellungen → Modellauswahl → Cloud-Modelle."
                 : language && !c.SpeechSupportsLanguageSelection ? "Die aktive Engine erkennt die Sprache automatisch."
                 : null;
         }
         if (homeModelBadgeText is not null)
         {
-            var selected = homeModelSelector?.SelectedItem as ModelDefinition ?? c.EffectiveSpeechModelDefinition;
+            var selected = (homeModelSelector?.SelectedItem as HomeModelChoice)?.Model ?? c.EffectiveSpeechModelDefinition;
             var realtime = !cloud && ShowsRealtimeBadge(selected, homeLiveModelAvailable, c.Settings.ShowLiveTextInPill);
             homeModelBadgeText.Text = ModelBadgeText(cloud, realtime);
             homeModelBadgeText.ToolTip = cloud ? "Cloud-Transkription über Groq · " + c.CloudModelName
@@ -1872,6 +1884,8 @@ public sealed partial class MainWindow : ThemedWindow
                 Ui.Text("Datenschutz: Bei aktiver externer CLI wird der Text an das jeweilige Tool übergeben und dort verarbeitet. Prüfe dessen Datenschutz- und Speichereinstellungen. Klang selbst speichert dabei nichts zusätzlich.",13,true)));
     }
     private sealed record LanguageChoice(string Code,string Name) { public override string ToString()=>Name; }
+    /// <summary>One entry of the Home model picker: cloud, a local model, or a quality profile.</summary>
+    private sealed record HomeModelChoice(string Label,bool Cloud,ModelDefinition? Model,SpeechQuality? Quality) { public override string ToString()=>Label; }
     private UIElement AudioPage()
     {
         var devices = new List<DeviceChoice> { new(null,"Windows default microphone") }; devices.AddRange(c.Audio.Microphones().Select(x=>new DeviceChoice(x.Id,x.Name)));
