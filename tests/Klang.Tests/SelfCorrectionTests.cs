@@ -82,6 +82,23 @@ public class SelfCorrectionTests
         Assert.Equal(input,OutputPipeline.Prepare(input,new AppSettings{RemoveFillers=false,AutomaticPunctuation=false}));
     }
 
+    // Phase 1 baseline: mid-sentence corrections are the gap. These are expected to be
+    // red until the slot model replaces the end-anchored per-type rules.
+    [Theory]
+    [InlineData("Hallo Morgen Um 10 Nein, Um 11 Uhr habe ich einen Zahnarzttermin.","Hallo Morgen Um 11 Uhr habe ich einen Zahnarzttermin.")]
+    [InlineData("Ich komme um 10, nein um 11 Uhr, zum Zahnarzt.","Ich komme um 11 Uhr, zum Zahnarzt.")]
+    [InlineData("We meet at 10, no, at 11 am in the office.","We meet at 11 am in the office.")]
+    [InlineData("Ich brauche 5 Stück, nein 6 Stück für die Feier.","Ich brauche 6 Stück für die Feier.")]
+    [InlineData("Ich komme am 12. Mai, nein am 13. Mai um 10 Uhr.","Ich komme am 13. Mai um 10 Uhr.")]
+    public void MidSentenceCorrectionsReplaceTheSupersededSlot(string source,string expected)
+        => Assert.Equal(expected,SpeechCleanup.Correct(source));
+
+    [Theory]
+    [InlineData("Um 10 Uhr, nein danke.")]
+    [InlineData("Ich komme um 10, nein ich habe keine Zeit.")]
+    public void AmbiguousOrNegatedStatementsStayUnchanged(string source)
+        => Assert.Equal(source,SpeechCleanup.Correct(source));
+
     [Theory]
     [InlineData("Hallo,ich komme am Montag.,nein,am Dienstag.","Hallo, ich komme am Dienstag.")]
     [InlineData("We meet at 10:30, actually at 11:45.","We meet at 11:45.")]

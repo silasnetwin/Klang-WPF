@@ -23,17 +23,20 @@ internal static class ExplicitSelfCorrections
     private const string DayPhrase=@"(?:heute|morgen|gestern|vorgestern|übermorgen)(?:\s+"+DayPart+@")?";
     private const string EnglishMonth=@"(?:January|February|March|April|May|June|July|August|September|October|November|December)";
     private const string Date=@"(?:\d{1,2}\.\s*"+Month+@"(?:\s+\d{4})?|\d{1,2}\.\d{1,2}(?:\.\d{4})?|"+EnglishMonth+@"\s+\d{1,2}(?:,?\s+\d{4})?)";
-    private const string Entity=@"(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\.NET)(?:\s+(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\d{1,2})){0,2}?";
+    // Entity slots stay sentence-final for now; times, dates and quantities may continue.
     private const string End=@"(?=\s*[.!?]*\s*$)";
-    private const string TimeEnd=@"(?=\s*(?:[.!?]*\s*$|(?:treffen|kommen|beginnen|starten|enden|meet|arrive|start|finish)\b))";
+    private const string Entity=@"(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\.NET)(?:\s+(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\d{1,2})){0,2}?";
+
     private static Regex Rx(string expression)=>new(expression,Options,Deadline);
     private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|nee|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch)\b");
     private static readonly Regex UnsafeContext=Rx(@"\b(?:Beispiel|Wort|Ausdruck|phrase|example|sagte|sagt|said|says|fragte|asked|zitiere|quote|nicht|kein|keine|not|never|don['’]t)\b");
     private static readonly Regex TimeOfDay=Rx(@"\b(?<old>"+DayPhrase+@")"+Marker+@"(?<new>"+DayPhrase+@")");
     private static readonly Regex Weekdays=Rx(@"\b(?<prefix>am\s+|on\s+)(?<old>"+Day+@")"+Sep+@"(?:"+Mark+@"|neinen)"+Sep+@"(?:(?:am|on)\s+)?(?<new>"+Day+@")(?=\s*(?:[.!?]*\s*$|(?:um|at)\s+))");
-    private static readonly Regex Times=Rx(@"\b(?<prefix>um\s+|at\s+)(?<old>"+Clock+@")(?:\s*(?<oldunit>Uhr|am|pm))?"+Marker+@"(?:(?:um|at)\s+)?(?<new>"+Clock+@")(?:\s*(?<newunit>Uhr|am|pm))?"+TimeEnd);
-    private static readonly Regex Dates=Rx(@"\b(?<prefix>am\s+|on\s+)(?<old>"+Date+@")"+Marker+@"(?:(?:am|on)\s+)?(?<new>"+Date+@")"+TimeEnd);
-    private static readonly Regex Quantities=Rx(@"\b(?<prefix>(?:ich\s+)?(?:brauche|benötige|bestelle|need|order)\s+)(?<old>"+Number+@")(?:\s+(?<oldunit>"+Unit+@"))?"+Marker+@"(?<new>"+Number+@")\s+(?<newunit>"+Unit+@")\b"+End);
+    // No end anchor: the correction may sit in the middle of a longer sentence.
+    // The type checks and the marker remain the guard against false positives.
+    private static readonly Regex Times=Rx(@"\b(?<prefix>um\s+|at\s+)(?<old>"+Clock+@")(?:\s*(?<oldunit>Uhr|am|pm))?"+Marker+@"(?:(?:um|at)\s+)?(?<new>"+Clock+@")(?![\d:])(?:\s*(?<newunit>Uhr|am|pm))?");
+    private static readonly Regex Dates=Rx(@"\b(?<prefix>am\s+|on\s+)(?<old>"+Date+@")"+Marker+@"(?:(?:am|on)\s+)?(?<new>"+Date+@")\b");
+    private static readonly Regex Quantities=Rx(@"\b(?<prefix>(?:ich\s+)?(?:brauche|benötige|bestelle|need|order)\s+)(?<old>"+Number+@")(?:\s+(?<oldunit>"+Unit+@"))?"+Marker+@"(?<new>"+Number+@")\s+(?<newunit>"+Unit+@")\b");
     private static readonly Regex People=Rx(@"\b(?<prefix>(?:mein\s+Name\s+ist|ich\s+heiße|my\s+name\s+is)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?<new>"+Entity+@")"+End);
     private static readonly Regex Places=Rx(@"\b(?<prefix>(?:nach|in|to)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?:(?:nach|in|to)\s+)?(?<new>"+Entity+@")"+End);
     private static readonly Regex Technology=Rx(@"\b(?<prefix>(?:nutze|benutze|verwende|use|using)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?<new>"+Entity+@")"+End);
