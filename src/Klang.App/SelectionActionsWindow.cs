@@ -2,6 +2,7 @@ using System.Text.RegularExpressions;
 using System.Windows.Automation;
 using System.Windows.Data;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media.Animation;
 using System.Windows.Media.Effects;
 using Klang.WindowsIntegration;
@@ -113,6 +114,8 @@ public sealed class SelectionActionsWindow : ThemedWindow
     private bool busy;
     private bool recording;
     private bool closing;
+    /// <summary>Set at Closing: no Show/Hide/Close/Visibility may run after it.</summary>
+    private bool isClosing;
     private bool delivering;
     private readonly bool detached;
 
@@ -123,8 +126,8 @@ public sealed class SelectionActionsWindow : ThemedWindow
         this.detached = detached;
 
         Title = "Klang · Text bearbeiten";
-        Width = CardWidth + ShadowMargin * 2;
-        SizeToContent = SizeToContent.Height;
+        // The content (card + shadow margin) defines the window; no second chrome layer.
+        SizeToContent = SizeToContent.WidthAndHeight;
         WindowStyle = WindowStyle.None;
         ResizeMode = ResizeMode.NoResize;
         AllowsTransparency = true;
@@ -225,11 +228,12 @@ public sealed class SelectionActionsWindow : ThemedWindow
             Effect = new DropShadowEffect
             {
                 Color = Colors.Black,
-                BlurRadius = 24,
-                ShadowDepth = 2,
+                BlurRadius = 22,
+                ShadowDepth = 1,
                 Direction = 270,
-                Opacity = 0.38,
-                RenderingBias = RenderingBias.Performance
+                Opacity = 0.32,
+                // Quality follows the rounded card; Performance can leave a boxy halo.
+                RenderingBias = RenderingBias.Quality
             }
         };
 
@@ -237,15 +241,33 @@ public sealed class SelectionActionsWindow : ThemedWindow
         host.Children.Add(card);
         Content = host;
 
-        Loaded += (_, _) => { UpdateLayout(); Position(); describe.Focus(); };
+        Loaded += (_, _) => { if (isClosing) return; UpdateLayout(); Position(); describe.Focus(); };
+        SourceInitialized += (_, _) => { try { WindowIntegration.RemoveOverlayFrame(new WindowInteropHelper(this).Handle); } catch (InvalidOperationException) { } };
         PreviewKeyDown += OnPreviewKeyDown;
         // Click outside (or any focus loss) closes immediately. A running voice capture is the
-        // only exception: the user is still holding/using the microphone button.
-        Deactivated += (_, _) => { if (!recording && !delivering) Close(); };
+        // only exception: the user is still holding/using the microphone button. The close is
+        // deferred and guarded so a Deactivated fired by our own Close/Hide cannot re-enter.
+        Deactivated += (_, _) =>
+        {
+            if (isClosing) return;
+            Dispatcher.BeginInvoke(new Action(() =>
+            {
+                if (!isClosing && !recording && !delivering) RequestClose();
+            }), System.Windows.Threading.DispatcherPriority.Background);
+        };
+        Closing += (_, _) => { isClosing = true; closing = true; };
         Closed += OnClosed;
     }
 
     public void ToggleVoice() => _ = ToggleRecordingAsync();
+
+    /// <summary>One guarded close for every path; reentrant Close/Hide/Visibility is the crash.</summary>
+    private void RequestClose()
+    {
+        if (isClosing) return;
+        isClosing = true;
+        Close();
+    }
 
     private static SolidColorBrush Frozen(Color color)
     {
@@ -493,7 +515,7 @@ public sealed class SelectionActionsWindow : ThemedWindow
             e.Handled = true;
             lifetime.Cancel();
             operation?.Cancel();
-            Close();
+            RequestClose();
             return;
         }
         if (e.Key == Key.C && (Keyboard.Modifiers & ModifierKeys.Control) == ModifierKeys.Control)
@@ -607,17 +629,20 @@ public sealed class SelectionActionsWindow : ThemedWindow
         try
         {
             var result = await controller.TransformDetachedTextAsync(selected.Text, action, instruction, language, source.Token);
+            if (isClosing) return;
             if (detached)
             {
                 controller.Clipboard.SetText(result);
                 controller.Inform("Bearbeiteter Text kopiert");
-                Close();
+                RequestClose();
                 return;
             }
-            // Hide first so the original target can take focus before the paste.
             delivering = true;
-            Hide();
-            try { await controller.DeliverSelectionResultAsync(selected, result, source.Token); }
+            // Close the popover before handing focus back. The delivery uses its own
+            // lifetime: Close() cancels the window operation, but the text must still land
+            // in the target window, never in the editor field that is being torn down.
+            RequestClose();
+            try { await controller.DeliverSelectionResultAsync(selected, result, CancellationToken.None); }
             catch (Exception deliveryError) when (deliveryError is not OperationCanceledException)
             {
                 // A protected or read-only field cannot accept synthetic input; keep the text usable.
@@ -626,7 +651,6 @@ public sealed class SelectionActionsWindow : ThemedWindow
                 System.Diagnostics.Debug.WriteLine(deliveryError);
             }
             finally { delivering = false; }
-            Close();
         }
         catch (OperationCanceledException)
         {
