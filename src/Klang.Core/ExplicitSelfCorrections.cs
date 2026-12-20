@@ -9,9 +9,9 @@ internal static class ExplicitSelfCorrections
     private const RegexOptions Options=RegexOptions.IgnoreCase|RegexOptions.CultureInvariant;
     private static readonly TimeSpan Deadline=TimeSpan.FromMilliseconds(25);
     private const string Sep=@"[\s,;:.!–—-]+";
-    private const string Mean=@"(?:ich\s+mein(?:e|te)?|i\s+mean|i\s+meant)";
-    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry|quatsch|falsch|nee)[\s,;]+(?:doch[\s,;]+)?"+Mean+@"|"+Mean+@"|ach\s+ne(?:in|e)|(?:äh|ähm|eh)[\s,;]+nein|nee[\s,;]+doch|nein[\s,;]+doch|nein|nee|no|sorry|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise)";
-    private const string Strong=@"(?:(?:nein|no|sorry|quatsch|falsch)[\s,;]+"+Mean+@"|"+Mean+@"|ach\s+nein|(?:äh|ähm|eh)[\s,;]+nein|nein[\s,;]+doch|nein|no|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise)";
+    private const string Mean=@"(?:ich\s+mein(?:e|te)?(?:\s+eigentlich)?|i\s+mean|i\s+meant)";
+    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry|quatsch|falsch|nee)[\s,;]+(?:doch[\s,;]+)?"+Mean+@"|"+Mean+@"|ach\s+ne(?:in|e)|(?:äh|ähm|eh)[\s,;]+nein|nee[\s,;]+doch|nein[\s,;]+doch|nein|nee|no|sorry|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction)";
+    private const string Strong=@"(?:(?:nein|no|sorry|quatsch|falsch|korrigiere|nochmal)[\s,;]+"+Mean+@"|"+Mean+@"|ach\s+nein|(?:äh|ähm|eh)[\s,;]+nein|nein[\s,;]+doch|nein|no|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|genauer\s+gesagt|besser\s+gesagt|nochmal|scratch\s+that|correction)";
     private const string Marker=Sep+Mark+Sep;
     private const string StrongMarker=Sep+Strong+Sep;
     private const string Day=@"(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
@@ -28,7 +28,7 @@ internal static class ExplicitSelfCorrections
     private const string Entity=@"(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\.NET)(?:\s+(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\d{1,2})){0,2}?";
 
     private static Regex Rx(string expression)=>new(expression,Options,Deadline);
-    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|nee|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch)\b");
+    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|nee|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction)\b");
     private static readonly Regex UnsafeContext=Rx(@"\b(?:Beispiel|Wort|Ausdruck|phrase|example|sagte|sagt|said|says|fragte|asked|zitiere|quote|nicht|kein|keine|not|never|don['’]t)\b");
     private static readonly Regex TimeOfDay=Rx(@"\b(?<old>"+DayPhrase+@")"+Marker+@"(?<new>"+DayPhrase+@")");
     private static readonly Regex Weekdays=Rx(@"\b(?<prefix>am\s+|on\s+)(?<old>"+Day+@")"+Sep+@"(?:"+Mark+@"|neinen)"+Sep+@"(?:(?:am|on)\s+)?(?<new>"+Day+@")(?=\s*(?:[.!?]*\s*$|(?:um|at)\s+))");
@@ -50,19 +50,18 @@ internal static class ExplicitSelfCorrections
         if(string.IsNullOrWhiteSpace(text)||text.Length>64*1024||text.IndexOfAny(['"','„','“','`','=','{','}','/','\\','@'])>=0)return text;
         try
         {
-            if(UnsafeContext.IsMatch(text))return text;
             var result=text;
             if(Candidate.IsMatch(text))
             {
-                result=TimeOfDay.Replace(result,m=>m.Groups["new"].Value);
-                result=Weekdays.Replace(result,m=>Replace(m,m.Groups["new"].Value));
-                result=Times.Replace(result,m=>ValidClock(m.Groups["old"].Value,m.Groups["oldunit"].Value)&&ValidClock(m.Groups["new"].Value,EffectiveUnit(m))?Replace(m,m.Groups["new"].Value+Suffix(m)):m.Value);
-                result=Dates.Replace(result,m=>ValidDate(m.Groups["old"].Value)&&ValidDate(m.Groups["new"].Value)?Replace(m,m.Groups["new"].Value):m.Value);
+                result=TimeOfDay.Replace(result,m=>Guarded(result, m,m.Groups["new"].Value));
+                result=Weekdays.Replace(result,m=>Guarded(result, m,Replace(m,m.Groups["new"].Value)));
+                result=Times.Replace(result,m=>ValidClock(m.Groups["old"].Value,m.Groups["oldunit"].Value)&&ValidClock(m.Groups["new"].Value,EffectiveUnit(m))?Guarded(result, m,Replace(m,m.Groups["new"].Value+Suffix(m))):m.Value);
+                result=Dates.Replace(result,m=>ValidDate(m.Groups["old"].Value)&&ValidDate(m.Groups["new"].Value)?Guarded(result, m,Replace(m,m.Groups["new"].Value)):m.Value);
                 result=Quantities.Replace(result,m=>CompatibleUnit(m.Groups["oldunit"],m.Groups["newunit"])
-                    ?m.Groups["new"].Value+" "+m.Groups["newunit"].Value
+                    ?Guarded(result, m,m.Groups["new"].Value+" "+m.Groups["newunit"].Value)
                     :m.Value);
                 foreach(var rule in new[]{People,Places,Technology})
-                    result=rule.Replace(result,m=>ValidEntity(m.Groups["old"].Value,rule==Technology)&&ValidEntity(m.Groups["new"].Value,rule==Technology)?Replace(m,m.Groups["new"].Value):m.Value);
+                    result=rule.Replace(result,m=>ValidEntity(m.Groups["old"].Value,rule==Technology)&&ValidEntity(m.Groups["new"].Value,rule==Technology)?Guarded(result, m,Replace(m,m.Groups["new"].Value)):m.Value);
             }
             // Punctuation-only whitespace repair: do not split numbers, identifiers, URLs or full stops.
             return CommaSpacing.Replace(result,", ");
@@ -70,6 +69,18 @@ internal static class ExplicitSelfCorrections
         catch(RegexMatchTimeoutException){return text;}
     }
     private static string Replace(Match match,string replacement)=>match.Groups["prefix"].Value+replacement;
+    /// <summary>
+    /// Only the neighbourhood of the correction decides whether it is quoted, reported or
+    /// discussed. The old global check blocked every correction in a text that mentioned
+    /// "nicht" or "said" once.
+    /// </summary>
+    private static string Guarded(string source, Match match,string replacement)
+    {
+        var start=Math.Max(0,match.Index-60);
+        var end=Math.Min(source.Length,match.Index+match.Length+40);
+        var window=source.Substring(start,end-start);
+        return UnsafeContext.IsMatch(window)?match.Value:replacement;
+    }
     private static string EffectiveUnit(Match match)=>match.Groups["newunit"].Success?match.Groups["newunit"].Value:match.Groups["oldunit"].Value;
     private static string Suffix(Match match)
     {

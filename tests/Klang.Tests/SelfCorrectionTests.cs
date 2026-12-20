@@ -94,6 +94,15 @@ public class SelfCorrectionTests
     [InlineData("Es sind 5 Prozent, nein 6 Prozent.","Es sind 6 Prozent.")]
     [InlineData("Das dauert 5 Minuten, nein 6 Stunden.","Das dauert 6 Stunden.")]
     [InlineData("Ich habe 5, nein 6 Stück.","Ich habe 6 Stück.")]
+    [InlineData("Ich komme am Montag, korrigiere am Dienstag.","Ich komme am Dienstag.")]
+    [InlineData("Wir treffen uns um 10 Uhr, nochmal um 11 Uhr.","Wir treffen uns um 11 Uhr.")]
+    [InlineData("Ich brauche 5 Stück, besser gesagt 6 Stück.","Ich brauche 6 Stück.")]
+    [InlineData("Ich fahre nach Berlin, genauer gesagt Hamburg.","Ich fahre nach Hamburg.")]
+    [InlineData("We meet at 10, scratch that, at 11.","We meet at 11.")]
+    [InlineData("Mein Name ist Simon, ich meinte eigentlich Mara.","Mein Name ist Mara.")]
+    [InlineData("Ich komme am Montag, eher am Dienstag.","Ich komme am Dienstag.")]
+    // A distant "nicht" no longer blocks a clear local correction.
+    [InlineData("Ich sage das nicht, um dich zu ärgern, sondern weil ich es wirklich ernst meine und alles weitere später kommt: Ich komme um 10, nein um 11 Uhr.","Ich sage das nicht, um dich zu ärgern, sondern weil ich es wirklich ernst meine und alles weitere später kommt: Ich komme um 11 Uhr.")]
     public void MidSentenceCorrectionsReplaceTheSupersededSlot(string source,string expected)
         => Assert.Equal(expected,SpeechCleanup.Correct(source));
 
