@@ -51,20 +51,23 @@ public sealed partial class MainWindow
             var runtimeReady=model.Engine!="Qwen3-ASR"||Klang.Transcription.QwenEngine.RuntimeAvailable;
             var modelStatus=Ui.Text(!runtimeReady?"Runtime nicht enthalten":ready?"Bereit (offline)":"Nicht heruntergeladen",13,true);
             var progress=new ProgressBar { Maximum=100,Visibility=Visibility.Collapsed };
-            var pauseButton=Ui.Button("Pause",()=>download?.Cancel()); pauseButton.IsEnabled=false;
-            var deleteButton=Ui.DangerButton("Löschen",()=> {if(c.Busy)throw new InvalidOperationException("Finish the current operation before deleting a model.");if(Confirm("Delete "+model.Name+" from this computer?")){c.Models.Delete(model);Navigate("Models");}}); deleteButton.IsEnabled=ready;
+            CancellationTokenSource? cardDownload=null;
+            var pauseButton=Ui.Button("Pause",()=>cardDownload?.Cancel()); pauseButton.IsEnabled=false;
+            var deleteButton=Ui.DangerButton("Löschen",()=> {if(c.Busy)throw new InvalidOperationException("Bitte erst die laufende Verarbeitung beenden.");if(Confirm("„"+model.Name+"“ von diesem PC löschen?")){c.Models.Delete(model);Navigate("Models");}}); deleteButton.IsEnabled=ready;
             Button? useButton=null;
-            if(model.Engine is "Whisper" or "NeMo-Speech.cpp" or "Qwen3-ASR") { useButton=Ui.Button(c.EffectiveSpeechModel==model.Id?"Ausgewählt":"Dieses Modell nutzen",()=> {if(!c.Models.IsInstalled(model))throw new InvalidOperationException("Download this model first.");if(!runtimeReady)throw new InvalidOperationException("The Qwen runtime is not packaged in this build. Reinstall Klang.");c.Settings.SpeechModel=model.Id;c.Settings.UseCustomSpeechModel=true;c.SaveSettings();Navigate("Models");});useButton.IsEnabled=ready&&runtimeReady&&c.EffectiveSpeechModel!=model.Id; }
+            if(model.Engine is "Whisper" or "NeMo-Speech.cpp" or "Qwen3-ASR") { useButton=Ui.Button(c.EffectiveSpeechModel==model.Id?"Ausgewählt":"Dieses Modell nutzen",()=> {if(!c.Models.IsInstalled(model))throw new InvalidOperationException("Bitte das Modell zuerst herunterladen.");if(!runtimeReady)throw new InvalidOperationException("Die Qwen-Runtime ist in diesem Build nicht enthalten. Bitte Klang neu installieren.");c.Settings.SpeechModel=model.Id;c.Settings.UseCustomSpeechModel=true;c.SaveSettings();Navigate("Models");});useButton.IsEnabled=ready&&runtimeReady&&c.EffectiveSpeechModel!=model.Id; }
             Button? downloadButton=null;
             downloadButton=Ui.AsyncButton(ready?"Integrität prüfen":"Download / fortsetzen",async()=>
             {
                 if(ready) { modelStatus.Text=await c.Models.VerifyAsync(model,CancellationToken.None)?"SHA-256 verifiziert":"Prüfung fehlgeschlagen. Bitte löschen und neu herunterladen."; return; }
-                if(download is not null)throw new InvalidOperationException("Pause the current download first.");
-                download=new();pauseButton.IsEnabled=true;progress.Visibility=Visibility.Visible;
-                try { await c.Models.DownloadAsync(model,new Progress<DownloadProgress>(p=> {progress.Value=p.Percent;modelStatus.Text=$"{p.Stage} · {p.Received/1048576:N0} / {p.Total/1048576:N0} MB";}),download.Token); ready=true; modelStatus.Text="Bereit (offline)";downloadButton!.Content="Integrität prüfen";deleteButton.IsEnabled=true;if(useButton is not null&&c.EffectiveSpeechModel!=model.Id)useButton.IsEnabled=true; }
+                // The ModelManager gate serializes downloads: several cards may be
+                // started and are processed one after another, each with its own pause.
+                cardDownload=new();pauseButton.IsEnabled=true;progress.Visibility=Visibility.Visible;
+                modelStatus.Text="Wartet auf freien Download-Slot…";
+                try { await c.Models.DownloadAsync(model,new Progress<DownloadProgress>(p=> {progress.Value=p.Percent;modelStatus.Text=$"{p.Stage} · {p.Received/1048576:N0} / {p.Total/1048576:N0} MB";}),cardDownload.Token); ready=true; modelStatus.Text="Bereit (offline)";downloadButton!.Content="Integrität prüfen";deleteButton.IsEnabled=true;if(useButton is not null&&c.EffectiveSpeechModel!=model.Id)useButton.IsEnabled=true; }
                 catch(OperationCanceledException){modelStatus.Text="Pausiert – „Download / fortsetzen“ startet neu.";}
                 catch(Exception error){modelStatus.Text="Download fehlgeschlagen: "+error.Message;}
-                finally{pauseButton.IsEnabled=false;progress.Visibility=Visibility.Collapsed;download.Dispose();download=null;}
+                finally{pauseButton.IsEnabled=false;progress.Visibility=Visibility.Collapsed;cardDownload.Dispose();cardDownload=null;}
             },!ready);
             // At compact width the model identity and its actions cannot share one row.
             var actions=Ui.Row(); actions.VerticalAlignment=VerticalAlignment.Center; actions.HorizontalAlignment=HorizontalAlignment.Left; actions.Margin=new Thickness(0,8,0,0);

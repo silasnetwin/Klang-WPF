@@ -50,7 +50,6 @@ public sealed partial class MainWindow : ThemedWindow
     private string currentPage = "Overview";
     private bool settingsDirty;
     internal string CurrentPage=>currentPage;
-    private CancellationTokenSource? download;
     private TextBlock? homeStatusTitle;
     private TextBlock? homeShortcutHint;
     private StackPanel? homeShortcutChips;

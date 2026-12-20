@@ -20,6 +20,41 @@ public sealed class ModelTests : IDisposable
     }
     [Fact] public async Task IgnoredRangeRestartsSafely(){using var manager=new ModelManager(directory,new Handler(_=>new(HttpStatusCode.OK){Content=new ByteArrayContent(Data)}));File.WriteAllBytes(manager.PathFor(Model)+".partial",Data[..1024]);await manager.DownloadAsync(Model,null,default);Assert.Equal(Data,File.ReadAllBytes(manager.PathFor(Model)));}
     [Fact] public async Task CancellationKeepsPartialFile(){using var manager=new ModelManager(directory);File.WriteAllBytes(manager.PathFor(Model)+".partial",Data[..128]);using var cancel=new CancellationTokenSource();cancel.Cancel();await Assert.ThrowsAnyAsync<OperationCanceledException>(()=>manager.DownloadAsync(Model,null,cancel.Token));Assert.Equal(128,new FileInfo(manager.PathFor(Model)+".partial").Length);}
+    [Fact] public async Task ConcurrentDownloadsAreQueuedByTheModelGate()
+    {
+        var active = 0; var peak = 0; var calls = 0;
+        var firstEntered = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        using var manager = new ModelManager(directory, new SlowHandler(async () =>
+        {
+            var call = Interlocked.Increment(ref calls);
+            lock (gate) { active++; peak = Math.Max(peak, active); }
+            if (call == 1) { firstEntered.SetResult(); await release.Task; }
+            lock (gate) active--;
+            return new HttpResponseMessage(HttpStatusCode.OK) { Content = new ByteArrayContent(Data) };
+        }));
+        var second = Model with { Id = "unit-2", Name = "Unit 2" };
+        var firstTask = manager.DownloadAsync(Model, null, default);
+        await firstEntered.Task;
+        var secondTask = manager.DownloadAsync(second, null, default);
+        await Task.Delay(100);
+        release.SetResult();
+        await Task.WhenAll(firstTask, secondTask);
+        Assert.Equal(1, peak);
+        Assert.True(manager.IsInstalled(Model));
+        Assert.True(manager.IsInstalled(second));
+    }
+    private readonly object gate = new();
+    private sealed class SlowHandler(Func<Task<HttpResponseMessage>> send) : HttpMessageHandler
+    {
+        protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken token)
+        {
+            var response = await send();
+            response.RequestMessage = request;
+            return response;
+        }
+    }
+
     [Fact] public async Task ChangedInstalledModelIsVerifiedAgain()
     {
         using var manager=new ModelManager(directory,new Handler(_=>new(HttpStatusCode.OK){Content=new ByteArrayContent(Data)}));

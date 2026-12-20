@@ -171,7 +171,7 @@ public sealed class ModelManager : IModelManager, IDisposable
     }
     public void Delete(ModelDefinition model)
     {
-        if (!gate.Wait(0)) throw new InvalidOperationException("Pause the download before deleting a model.");
+        if (!gate.Wait(0)) throw new InvalidOperationException("Bitte erst den laufenden Download pausieren oder abwarten.");
         try
         {
             if (LegacyPathFor(model) is not null)
