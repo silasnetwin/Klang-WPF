@@ -61,6 +61,14 @@ public sealed class SmartEnhancementTests
     }
 
     [Fact]
+    public void FillerFrameRemovalRestoresTheMainClauseAndGreetingBreak()
+    {
+        const string input = "Hallo Frau Weber, ich wollte nur kurz sagen, dass wir das Meeting morgen um zehn, ach nee, um elf Uhr machen müssen.";
+        const string expected = "Hallo Frau Weber,\n\nwir müssen das Meeting morgen um 11 Uhr machen.";
+        Assert.Equal(expected, OutputPipeline.Prepare(input, new AppSettings { RemoveFillers = false }));
+    }
+
+    [Fact]
     public void ChatMessageResolvesTheCorrectionAndStaysCompact()
     {
         const string input = "Hey Anna, äh, ich schicke dir die Folien morgen früh, ach nee, heute Nachmittag. Danke fürs Warten!";

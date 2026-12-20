@@ -56,6 +56,22 @@ public class TextPipelineTests
     [InlineData("Morgen um 11 Uhr.", "Mañana a las 11.", true)]
     [InlineData("Ich bin Mara und bin 16.", "I am Mara and I am 17.", false)]
     public void TransformationGuardsRejectChangedDetails(string source, string result, bool expected) => Assert.Equal(expected, OutputPipeline.PreservesProtectedDetails(source, result));
+
+    [Fact]
+    public void TranslationPromptTranslatesCourtesyTitles()
+    {
+        var instruction = OutputPipeline.EditingInstruction(new AppSettings(), "", new SpokenRequest("Frau Weber, treffen wir uns?", SpokenAction.Translate, "English"));
+        Assert.Contains("Ms. Weber", instruction);
+        Assert.Contains("Mr. Müller", instruction);
+    }
+
+    [Fact]
+    public void CustomNamesAreProtectedForTranslation()
+    {
+        var protectedText = ProtectedTranslation.Create("Hallo Silas, wir treffen uns morgen.", "English", ["Silas"]);
+        Assert.Contains("Silas", protectedText.Tokens.Values);
+        Assert.Equal("Hallo Silas, we meet tomorrow.", protectedText.Restore("Hallo KLANGLITERALX, we meet tomorrow."));
+    }
     [Theory]
     [InlineData("Hallo, ich bin Mara. Ich möchte diesen Text in Englisch haben.", SpokenAction.Translate, "English", "Hallo, ich bin Mara")]
     [InlineData("Ich bin 16 und gehe in die 11. Klasse, übersetze das auf Französisch.", SpokenAction.Translate, "French", "Ich bin 16 und gehe in die 11. Klasse")]

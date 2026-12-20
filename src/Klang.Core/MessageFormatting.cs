@@ -17,6 +17,8 @@ public static class MessageFormatting
     private static readonly Regex Whitespace = new(@"\s+", RegexOptions.CultureInvariant, Timeout);
     private static readonly Regex GreetingStart = new(@"^(?<head>liebe[rn]?|sehr\s+geehrte[rn]?|hallo|hi|hey|servus|guten\s+(?:tag|morgen))\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
     private static readonly Regex FormalGreeting = new(@"^(?:liebe[rn]?|sehr\s+geehrte[rn]?)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
+    // "Hallo Frau Weber" is a business salutation even though it starts with Hallo.
+    private static readonly Regex GreetingWithTitle = new(@"\b(?:Frau|Herr|Damen|Herren)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
     private static readonly Regex SignOff = new(@"(?<sign>mit\s+freundlichen\s+gr(?:ü|ue)(?:ß|ss)en|freundliche\s+gr(?:ü|ue)(?:ß|ss)e|viele\s+gr(?:ü|ue)(?:ß|ss)e|beste\s+gr(?:ü|ue)(?:ß|ss)e|herzliche\s+gr(?:ü|ue)(?:ß|ss)e|liebe\s+gr(?:ü|ue)(?:ß|ss)e|kind\s+regards|best\s+regards|warm\s+regards|regards|vg|mfg)\s*[,\-–]?\s*(?<name>(?:[\p{L}][\p{L}\.\-']*\s*){0,4})[.!]?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
     private static readonly Regex SentenceStart = new(@"(^|[.!?]\s+)([\p{Ll}])", RegexOptions.CultureInvariant, Timeout);
     private static readonly Regex DayPart = new(@"\b(heute|morgen|gestern|vorgestern|übermorgen)\s+(vormittag|mittag|nachmittag|abend|nacht)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
@@ -53,7 +55,7 @@ public static class MessageFormatting
     {
         if (string.IsNullOrWhiteSpace(text)) return false;
         var value = text.Trim();
-        return SignOff.IsMatch(value) || FormalGreeting.IsMatch(value);
+        return SignOff.IsMatch(value) || FormalGreeting.IsMatch(value) || (GreetingStart.IsMatch(value) && GreetingWithTitle.IsMatch(value));
     }
 
     public static string Format(string text, WritingSurface surface = WritingSurface.Neutral)
@@ -92,7 +94,7 @@ public static class MessageFormatting
 
             // A messenger keeps single line breaks even when a sign-off was dictated.
             var email = surface == WritingSurface.Email
-                || (surface != WritingSurface.Chat && ((greeting is not null && FormalGreeting.IsMatch(greeting)) || signOff is not null));
+                || (surface != WritingSurface.Chat && ((greeting is not null && (FormalGreeting.IsMatch(greeting) || GreetingWithTitle.IsMatch(greeting))) || signOff is not null));
             var body = email ? Sentence(rest) : Chat(rest);
             if (email && greeting is not null) body = LowercaseGreetingStart(body);
             var greetingText = greeting is null ? "" : TitleCase(greeting);
