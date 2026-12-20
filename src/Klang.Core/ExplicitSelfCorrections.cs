@@ -51,22 +51,33 @@ internal static class ExplicitSelfCorrections
         try
         {
             var result=text;
-            if(Candidate.IsMatch(text))
+            // A chain ("10, nein 11, ach nein 12") supersedes one value per pass.
+            // Three passes cover the realistic chains; the loop stops as soon as nothing changes.
+            for(var pass=0;pass<3;pass++)
             {
-                result=TimeOfDay.Replace(result,m=>Guarded(result, m,m.Groups["new"].Value));
-                result=Weekdays.Replace(result,m=>Guarded(result, m,Replace(m,m.Groups["new"].Value)));
-                result=Times.Replace(result,m=>ValidClock(m.Groups["old"].Value,m.Groups["oldunit"].Value)&&ValidClock(m.Groups["new"].Value,EffectiveUnit(m))?Guarded(result, m,Replace(m,m.Groups["new"].Value+Suffix(m))):m.Value);
-                result=Dates.Replace(result,m=>ValidDate(m.Groups["old"].Value)&&ValidDate(m.Groups["new"].Value)?Guarded(result, m,Replace(m,m.Groups["new"].Value)):m.Value);
-                result=Quantities.Replace(result,m=>CompatibleUnit(m.Groups["oldunit"],m.Groups["newunit"])
-                    ?Guarded(result, m,m.Groups["new"].Value+" "+m.Groups["newunit"].Value)
-                    :m.Value);
-                foreach(var rule in new[]{People,Places,Technology})
-                    result=rule.Replace(result,m=>ValidEntity(m.Groups["old"].Value,rule==Technology)&&ValidEntity(m.Groups["new"].Value,rule==Technology)?Guarded(result, m,Replace(m,m.Groups["new"].Value)):m.Value);
+                var before=result;
+                result=ApplyOnce(result);
+                if(string.Equals(result,before,StringComparison.Ordinal))break;
             }
             // Punctuation-only whitespace repair: do not split numbers, identifiers, URLs or full stops.
             return CommaSpacing.Replace(result,", ");
         }
         catch(RegexMatchTimeoutException){return text;}
+    }
+    private static string ApplyOnce(string text)
+    {
+        if(!Candidate.IsMatch(text))return text;
+        var result=text;
+        result=TimeOfDay.Replace(result,m=>Guarded(result, m,m.Groups["new"].Value));
+        result=Weekdays.Replace(result,m=>Guarded(result, m,Replace(m,m.Groups["new"].Value)));
+        result=Times.Replace(result,m=>ValidClock(m.Groups["old"].Value,m.Groups["oldunit"].Value)&&ValidClock(m.Groups["new"].Value,EffectiveUnit(m))?Guarded(result, m,Replace(m,m.Groups["new"].Value+Suffix(m))):m.Value);
+        result=Dates.Replace(result,m=>ValidDate(m.Groups["old"].Value)&&ValidDate(m.Groups["new"].Value)?Guarded(result, m,Replace(m,m.Groups["new"].Value)):m.Value);
+        result=Quantities.Replace(result,m=>CompatibleUnit(m.Groups["oldunit"],m.Groups["newunit"])
+            ?Guarded(result, m,m.Groups["new"].Value+" "+m.Groups["newunit"].Value)
+            :m.Value);
+        foreach(var rule in new[]{People,Places,Technology})
+            result=rule.Replace(result,m=>ValidEntity(m.Groups["old"].Value,rule==Technology)&&ValidEntity(m.Groups["new"].Value,rule==Technology)?Guarded(result, m,Replace(m,m.Groups["new"].Value)):m.Value);
+        return result;
     }
     private static string Replace(Match match,string replacement)=>match.Groups["prefix"].Value+replacement;
     /// <summary>

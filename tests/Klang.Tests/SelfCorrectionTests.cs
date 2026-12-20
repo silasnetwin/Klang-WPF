@@ -103,6 +103,11 @@ public class SelfCorrectionTests
     [InlineData("Ich komme am Montag, eher am Dienstag.","Ich komme am Dienstag.")]
     // A distant "nicht" no longer blocks a clear local correction.
     [InlineData("Ich sage das nicht, um dich zu ärgern, sondern weil ich es wirklich ernst meine und alles weitere später kommt: Ich komme um 10, nein um 11 Uhr.","Ich sage das nicht, um dich zu ärgern, sondern weil ich es wirklich ernst meine und alles weitere später kommt: Ich komme um 11 Uhr.")]
+    // Chains supersede one value per pass; mixed slots resolve in the same pass.
+    [InlineData("Wir treffen uns um 10, nein um 11, ach nein um 12 Uhr.","Wir treffen uns um 12 Uhr.")]
+    [InlineData("Ich brauche 5 Stück, nein 6 Stück, ach nein 7 Stück.","Ich brauche 7 Stück.")]
+    [InlineData("Morgen um 10, nein 11, und am Montag, nein Dienstag.","Morgen um 11, und am Dienstag.")]
+    [InlineData("Ich komme am 12. Mai, nein am 13. Mai, ach nein am 14. Mai.","Ich komme am 14. Mai.")]
     public void MidSentenceCorrectionsReplaceTheSupersededSlot(string source,string expected)
         => Assert.Equal(expected,SpeechCleanup.Correct(source));
 
@@ -128,6 +133,24 @@ public class SelfCorrectionTests
     {
         Assert.Equal(expected,SpeechCleanup.Correct(source));Assert.Equal(expected,SpeechCleanup.Correct(expected));
     }
+    [Fact] public void CorrectionsAreIdempotent()
+    {
+        const string source = "Hallo Morgen Um 10 Nein, Um 11 Uhr habe ich einen Zahnarzttermin.";
+        var once = SpeechCleanup.Correct(source);
+        Assert.Equal(once, SpeechCleanup.Correct(once));
+    }
+
+    [Fact] public void ManyCorrectionsStayBounded()
+    {
+        const string block = "Wir treffen uns um 10, nein um 11 Uhr und ich brauche 5 Stück, nein 6 Stück. ";
+        var text = string.Concat(Enumerable.Repeat(block, 300));
+        var watch = System.Diagnostics.Stopwatch.StartNew();
+        var result = SpeechCleanup.Correct(text);
+        watch.Stop();
+        Assert.NotEmpty(result);
+        Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"Self-correction took {watch.Elapsed}.");
+    }
+
     [Fact] public void ExcessivelyLongInputIsNotPartiallyRewritten()
     {
         var text=string.Join(" ",Enumerable.Repeat("Ich komme am Montag, nein Dienstag.",2500));
