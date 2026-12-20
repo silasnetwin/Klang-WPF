@@ -104,6 +104,7 @@ public sealed class SelectionActionsWindow : ThemedWindow
     private readonly Border fieldBorder;
     private readonly Button micButton;
     private readonly Button translateButton;
+    private readonly Button modelLink;
     private readonly Grid progress;
     private readonly TranslateTransform shimmer = new(-ShimmerWidth, 0);
     private readonly Ellipse recordDot;
@@ -202,6 +203,13 @@ public sealed class SelectionActionsWindow : ThemedWindow
             Visibility = Visibility.Collapsed
         };
 
+        modelLink = HudButton(
+            new TextBlock { Text = "Schreibmodell unter Modelle laden →", FontSize = 12, Foreground = AccentBrush, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap },
+            "Schreibmodell unter Modelle laden", new CornerRadius(6), new Thickness(4, 0, 4, 0), 28, HorizontalAlignment.Left);
+        modelLink.Visibility = Visibility.Collapsed;
+        modelLink.Margin = new Thickness(0, 4, 0, 0);
+        modelLink.Click += (_, _) => { RequestClose(); controller.OpenWorkspace("Models"); };
+
         progress = CreateProgress();
         translateButton = CreateTranslateButton();
 
@@ -213,6 +221,7 @@ public sealed class SelectionActionsWindow : ThemedWindow
         body.Children.Add(new Border { Height = 1, Background = LineBrush, Margin = new Thickness(0, 10, 0, 6) });
         body.Children.Add(translateButton);
         body.Children.Add(status);
+        body.Children.Add(modelLink);
 
         // Exactly one visible border: no second chrome layer and no square native frame.
         var card = new Border
@@ -675,7 +684,8 @@ public sealed class SelectionActionsWindow : ThemedWindow
             if (!closing)
             {
                 status.ToolTip = error.Message;
-                SetStatus(GermanStatus(error.Message), StatusKind.Error);
+                if (IsMissingWritingModel(error.Message)) ShowModelLink();
+                else SetStatus(GermanStatus(error.Message), StatusKind.Error);
             }
         }
         finally
@@ -809,10 +819,24 @@ public sealed class SelectionActionsWindow : ThemedWindow
 
     private void SetStatus(string? message, StatusKind kind = StatusKind.Info)
     {
+        modelLink.Visibility = Visibility.Collapsed;
         status.Text = message ?? "";
         status.Foreground = kind == StatusKind.Error ? ErrorBrush : MutedBrush;
         status.Visibility = string.IsNullOrEmpty(message) ? Visibility.Collapsed : Visibility.Visible;
     }
+
+    /// <summary>The one error with a real next step: open Models instead of a dead end.</summary>
+    private void ShowModelLink()
+    {
+        status.Text = "Kein Schreibmodell aktiv.";
+        status.Foreground = MutedBrush;
+        status.Visibility = Visibility.Visible;
+        modelLink.Visibility = Visibility.Visible;
+    }
+
+    private static bool IsMissingWritingModel(string message) =>
+        message.Contains("Kein Schreibmodell", StringComparison.OrdinalIgnoreCase)
+        || message.Contains("writing model", StringComparison.OrdinalIgnoreCase);
 
     private void OnClosed(object? sender, EventArgs e)
     {

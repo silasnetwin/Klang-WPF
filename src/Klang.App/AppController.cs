@@ -608,7 +608,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         if (Settings.CliEnhancementEnabled) return;
         try
         {
-            var model = Models.Catalog.FirstOrDefault(m => m.Engine == "llama.cpp" && Models.IsInstalled(m));
+            var model = ResolveWritingModel();
             if (model is null) return;
             await Models.EnsureVerifiedAsync(model, CancellationToken.None);
             await Enhancement.WarmAsync(Models.PathFor(model), CancellationToken.None);
@@ -934,8 +934,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         }
         else
         {
-            var model = Models.Catalog.FirstOrDefault(m => m.Engine == "llama.cpp"&&Models.IsInstalled(m))??Models.Catalog.First(m=>m.Engine=="llama.cpp");
-            if (!Models.IsInstalled(model)) throw new InvalidOperationException("Kein Schreibmodell aktiv – bitte unter Modelle laden.");
+            var model = ResolveWritingModel() ?? throw new InvalidOperationException("Kein Schreibmodell aktiv – bitte unter Modelle laden.");
             await Models.EnsureVerifiedAsync(model,token);
             result=await Enhancement.EnhanceAsync(text, fullInstruction, Models.PathFor(model), Settings.KeepEnhancementLoaded, token);
         }
@@ -944,6 +943,18 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                 ?"The CLI changed a protected name, number or time. Your original text was kept."
                 :"The writing model changed a protected name, number or time. Your original text was kept.");
         return formatOutput?OutputPipeline.Format(result,Settings.OutputCasing):result;
+    }
+    /// <summary>
+    /// The writing model to use: the first verified one, else the first downloaded file
+    /// (a legacy folder may lack the verified marker; EnsureVerifiedAsync hashes it).
+    /// </summary>
+    private ModelDefinition? ResolveWritingModel() =>
+        FirstWritingModel(Models.Catalog, Models.IsInstalled, model => File.Exists(Models.PathFor(model)));
+
+    internal static ModelDefinition? FirstWritingModel(IEnumerable<ModelDefinition> catalog, Func<ModelDefinition,bool> installed, Func<ModelDefinition,bool> present)
+    {
+        var writing = catalog.Where(model => model.Engine == "llama.cpp").ToArray();
+        return writing.FirstOrDefault(installed) ?? writing.FirstOrDefault(present);
     }
     private async Task<bool> InsertAsync(InsertionTarget destination, string text, CancellationToken token,Action<string>? phase=null)
     {
