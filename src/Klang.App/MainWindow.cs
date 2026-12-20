@@ -15,6 +15,10 @@ public sealed partial class MainWindow : ThemedWindow
     {
         public string DisplayText=>Entry.Text;
         public string MetaText=>$"{Entry.Timestamp.LocalDateTime.ToString("dd.MM.yyyy HH:mm",HomeCulture)} · {HomeAppName(Entry.Application)}";
+        /// <summary>Friendly date heading used by the history grouping.</summary>
+        public string GroupLabel=>GroupDate==DateOnly.FromDateTime(DateTime.Today)?"Heute"
+            :GroupDate==DateOnly.FromDateTime(DateTime.Today.AddDays(-1))?"Gestern"
+            :GroupDate.ToString("dddd, d. MMMM yyyy",HomeCulture);
     }
 
     /// <summary>Minimal command for template-created buttons that act on their bound row.</summary>
@@ -1994,19 +1998,27 @@ public sealed partial class MainWindow : ThemedWindow
     {
         TextBox Capture(string label,Hotkey value,Action<Hotkey> set)
         {
-            var box=Ui.Input(GermanHotkeyKeys(value)); box.IsReadOnly=true; box.ToolTip="Feld fokussieren und die neue Tastenkombination drücken"; System.Windows.Automation.AutomationProperties.SetName(box,label);
-            box.PreviewKeyDown+=(_,e)=> { e.Handled=true; var key=e.Key==Key.System?e.SystemKey:e.Key; if(key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin) return; uint mods=0; var m=Keyboard.Modifiers; if(m.HasFlag(ModifierKeys.Control))mods|=2; if(m.HasFlag(ModifierKeys.Shift))mods|=4; if(m.HasFlag(ModifierKeys.Alt))mods|=1; if(m.HasFlag(ModifierKeys.Windows))mods|=8; var h=new Hotkey(mods,(uint)KeyInterop.VirtualKeyFromKey(key)); set(h); box.Text=GermanHotkeyKeys(h); }; return box;
+            // Keycap display: centred, semibold and quiet, but still the focusable capture field.
+            var box=Ui.Input(GermanHotkeyKeys(value));
+            box.IsReadOnly=true;
+            box.TextAlignment=TextAlignment.Center;
+            box.FontWeight=FontWeights.SemiBold;
+            box.MinWidth=200;
+            box.SetResourceReference(Control.BackgroundProperty,"SurfaceElevated");
+            box.SetResourceReference(Control.BorderBrushProperty,"BorderStrong");
+            box.SetResourceReference(Control.ForegroundProperty,"TextPrimary");
+            box.ToolTip="Feld fokussieren und die neue Tastenkombination drücken";
+            System.Windows.Automation.AutomationProperties.SetName(box,label);
+            box.PreviewKeyDown+=(_,e)=> { e.Handled=true; var key=e.Key==Key.System?e.SystemKey:e.Key; if(key is Key.LeftCtrl or Key.RightCtrl or Key.LeftShift or Key.RightShift or Key.LeftAlt or Key.RightAlt or Key.LWin or Key.RWin) return; uint mods=0; var m=Keyboard.Modifiers; if(m.HasFlag(ModifierKeys.Control))mods|=2; if(m.HasFlag(ModifierKeys.Shift))mods|=4; if(m.HasFlag(ModifierKeys.Alt))mods|=1; if(m.HasFlag(ModifierKeys.Windows))mods|=8; var h=new Hotkey(mods,(uint)KeyInterop.VirtualKeyFromKey(key)); set(h); box.Text=GermanHotkeyKeys(h); };
+            return box;
         }
         var holdChoices=Enumerable.Range(0,21).Select(index=>new HoldChoice(index==0?"Aus":$"{index/10d:0.0} s",index*100)).ToArray();
         var hold=Ui.Choice(holdChoices,holdChoices.FirstOrDefault(x=>x.Value==c.Settings.MinHoldMs)??holdChoices[0],x=>c.Settings.MinHoldMs=x.Value);
-        return Ui.Stack(
-            Ui.SettingsGroup("Diktat-Tasten",
-                Ui.Text("Umschalten startet und stoppt mit einem Druck; Push-to-Talk nur solange gehalten. Konflikte werden beim Speichern geprüft.",13,true),
-                Ui.Text("Diktat umschalten"),Capture("Diktat umschalten",c.Settings.PlainHotkey,x=>c.Settings.PlainHotkey=x),
-                Ui.Text("Push-to-Talk"),Capture("Push-to-Talk",c.Settings.PushToTalkHotkey,x=>c.Settings.PushToTalkHotkey=x),
-                Ui.Text("Auswahl bearbeiten"),Capture("Auswahl bearbeiten",c.Settings.EditHotkey,x=>c.Settings.EditHotkey=x)),
-            Ui.SettingsGroup("Push-to-Talk",
-                Ui.CompactSettingRow("Mindestdauer","Kürzere versehentliche Tastendrücke werden verworfen.",hold)));
+        return Ui.Stack(Ui.SettingsGroup("Tastenkürzel",
+            Ui.CompactSettingRow("Diktat umschalten","Feld fokussieren und neue Kombination drücken.",Capture("Diktat umschalten",c.Settings.PlainHotkey,x=>c.Settings.PlainHotkey=x)),
+            Ui.CompactSettingRow("Push-to-Talk","Nur solange die Tasten gehalten werden.",Capture("Push-to-Talk",c.Settings.PushToTalkHotkey,x=>c.Settings.PushToTalkHotkey=x)),
+            Ui.CompactSettingRow("Auswahl bearbeiten","Markierten Text im Popover bearbeiten.",Capture("Auswahl bearbeiten",c.Settings.EditHotkey,x=>c.Settings.EditHotkey=x)),
+            Ui.CompactSettingRow("Push-to-Talk Mindestdauer","Kürzere versehentliche Tastendrücke werden verworfen.",hold)));
     }
     private sealed record ClipboardChoice(string Label,ClipboardMode Value) { public override string ToString()=>Label; }
     private UIElement InsertionPage()
@@ -2192,20 +2204,52 @@ public sealed partial class MainWindow : ThemedWindow
     }
     private UIElement History()
     {
-        var search=Ui.Input(); search.Margin=new Thickness(0,0,10,0); search.Height=36;
+        var search=Ui.Input(); search.Height=30; search.Margin=new Thickness(0); search.Padding=new Thickness(0,0,12,0);
+        search.BorderThickness=new Thickness(0); search.Background=Brushes.Transparent; search.VerticalContentAlignment=VerticalAlignment.Center;
         System.Windows.Automation.AutomationProperties.SetName(search,"Diktate durchsuchen");
-        var searchHint=new TextBlock{Text="Diktate durchsuchen…",FontSize=12,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(12,0,0,0),IsHitTestVisible=false};
+        var searchHint=new TextBlock{Text="Diktate durchsuchen…",FontSize=12,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left,IsHitTestVisible=false};
         searchHint.SetResourceReference(TextBlock.ForegroundProperty,"TextTertiary");
         search.TextChanged+=(_,_)=>searchHint.Visibility=search.Text.Length==0?Visibility.Visible:Visibility.Collapsed;
-        var searchHost=new Grid();searchHost.Children.Add(search);searchHost.Children.Add(searchHint);
-        var list=new ListBox { MinHeight=0 }; var range=Ui.Choice(new[]{"Gesamte Zeit","Heute","Letzte Woche","Letzter Monat"},"Gesamte Zeit",_=>{}); range.Height=36;
-        // The list keeps its own scroll host so the page height stays bounded and the
-        // virtualizing panel recycles row containers instead of materialising every card.
-        ScrollViewer.SetVerticalScrollBarVisibility(list,ScrollBarVisibility.Auto);
+        var searchIcon=new System.Windows.Shapes.Path
+        {
+            Data=Geometry.Parse("M6.5,1 A5.5,5.5 0 1 1 6.4,1 M10.5,10.5 L14,14"),
+            StrokeThickness=1.4,Width=14,Height=14,Stretch=Stretch.Uniform,
+            VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,10,0)
+        };
+        searchIcon.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"TextTertiary");
+        var searchHost=new Grid();
+        searchHost.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        searchHost.ColumnDefinitions.Add(new ColumnDefinition());
+        Grid.SetColumn(searchIcon,0);searchHost.Children.Add(searchIcon);
+        Grid.SetColumn(search,1);searchHost.Children.Add(search);
+        Grid.SetColumn(searchHint,1);searchHost.Children.Add(searchHint);
+        var searchPill=new Border{Child=searchHost,CornerRadius=new CornerRadius(999),BorderThickness=new Thickness(1),Height=36};
+        searchPill.SetResourceReference(Border.BackgroundProperty,"SurfaceElevated");
+        searchPill.SetResourceReference(Border.BorderBrushProperty,"Border");
+        var list=new ListBox { MinHeight=0 };
         var refreshGeneration=0;
         var refreshTimer=new System.Windows.Threading.DispatcherTimer{Interval=TimeSpan.FromMilliseconds(180)};
         Task? pendingSearch=null;
         void ScheduleRefresh(){refreshTimer.Stop();refreshTimer.Start();}
+        var historyRange=0;
+        var rangeChips=new WrapPanel{Margin=new Thickness(0,8,0,0)};
+        var rangeButtons=new List<System.Windows.Controls.Primitives.ToggleButton>();
+        void SetRange(int value)
+        {
+            historyRange=value;
+            for(var index=0;index<rangeButtons.Count;index++)rangeButtons[index].IsChecked=index==value;
+            ScheduleRefresh();
+        }
+        foreach(var (label,index) in new[]{("Alle",0),("Heute",1),("7 Tage",2),("30 Tage",3)})
+        {
+            var chip=new System.Windows.Controls.Primitives.ToggleButton{Content=label,IsChecked=index==0,Style=(Style)FindResource("SegmentedTabButton"),Height=26,MinHeight=0,Padding=new Thickness(12,0,12,0),Margin=new Thickness(0,0,6,0),FocusVisualStyle=null};
+            var rangeIndex=index;
+            chip.Click+=(_,_)=>SetRange(rangeIndex);
+            rangeButtons.Add(chip);rangeChips.Children.Add(chip);
+        }
+        // The list keeps its own scroll host so the page height stays bounded and the
+        // virtualizing panel recycles row containers instead of materialising every card.
+        ScrollViewer.SetVerticalScrollBarVisibility(list,ScrollBarVisibility.Auto);
         var empty=Studio.Text("",14,"TextPrimary",FontWeights.SemiBold,18);empty.TextAlignment=TextAlignment.Center;empty.MaxWidth=460;empty.Margin=new Thickness(0,2,0,8);
         var emptyAction=Ui.Button("Datenschutz öffnen",()=>Navigate("Privacy"));emptyAction.Visibility=Visibility.Collapsed;emptyAction.Margin=new Thickness(0,10,0,0);
         var emptyGlyph=new System.Windows.Shapes.Path
@@ -2221,6 +2265,7 @@ public sealed partial class MainWindow : ThemedWindow
         emptyCard.SetResourceReference(Border.BackgroundProperty,"Card");emptyCard.SetResourceReference(Border.BorderBrushProperty,"Border");
         var copy=Ui.Button("Kopieren",CopySelected);
         var reuse=Ui.Button("Wiederverwenden",ReuseSelected);
+        var export=Ui.Button("Exportieren…",static()=>{});
         var delete=Ui.DangerButton("Löschen",static()=>{});
         var clear=Ui.DangerButton("Verlauf löschen",static()=>{});
         var copyMenu=new MenuItem{Header="Transkript kopieren",Icon=Ui.Icon(Ui.CopySvgIcon,14)};
@@ -2322,6 +2367,15 @@ public sealed partial class MainWindow : ThemedWindow
         // No horizontal scrolling: entries must wrap inside the card instead of running off-screen.
         ScrollViewer.SetHorizontalScrollBarVisibility(list, ScrollBarVisibility.Disabled);
         list.Background = Brushes.Transparent;
+        var groupStyle = new GroupStyle();
+        var groupHeader = new FrameworkElementFactory(typeof(TextBlock));
+        groupHeader.SetBinding(TextBlock.TextProperty, new Binding("Name"));
+        groupHeader.SetValue(TextBlock.FontSizeProperty, 11d);
+        groupHeader.SetValue(TextBlock.FontWeightProperty, FontWeights.SemiBold);
+        groupHeader.SetValue(FrameworkElement.MarginProperty, new Thickness(6, 10, 0, 4));
+        groupHeader.SetResourceReference(TextBlock.ForegroundProperty, "TextSecondary");
+        groupStyle.HeaderTemplate = new DataTemplate { VisualTree = groupHeader };
+        list.GroupStyle.Add(groupStyle);
         HistoryEntry? SelectedEntry()=>list.SelectedItem is HistoryDisplayRow row?row.Entry:null;
         void CopySelected(){if(SelectedEntry() is{} entry)c.Clipboard.SetText(entry.Text);}
         void ReuseSelected(){if(SelectedEntry() is{} entry){c.SetResult(entry.Text);Navigate("Overview");}}
@@ -2347,10 +2401,26 @@ public sealed partial class MainWindow : ThemedWindow
         {
             var has=SelectedEntry() is not null;
             copy.IsEnabled=reuse.IsEnabled=delete.IsEnabled=has;
+            export.IsEnabled=list.Items.Count>0;
             copyMenu.IsEnabled=reuseMenu.IsEnabled=detailsMenu.IsEnabled=deleteMenu.IsEnabled=has;
             clear.IsEnabled=list.Items.Count>0;
         }
+        void ExportHistory()
+        {
+            if(list.ItemsSource is not ICollectionView view)return;
+            var rows=view.Cast<HistoryDisplayRow>().Select(row=>row.Entry).ToArray();
+            if(rows.Length==0){c.Notify("Keine Einträge zum Exportieren.");return;}
+            var dialog=new Microsoft.Win32.SaveFileDialog{Filter="Textdatei|*.txt",FileName="Klang-Verlauf.txt"};
+            if(dialog.ShowDialog()!=true)return;
+            try
+            {
+                File.WriteAllText(dialog.FileName,string.Join("\n\n",rows.Select(entry=>$"{entry.Timestamp.LocalDateTime:g} · {entry.Application} · {entry.Language}\n{entry.Text}")));
+                c.Inform("Verlauf exportiert: "+dialog.FileName);
+            }
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException){c.Notify("Export fehlgeschlagen: "+error.Message);}
+        }
         delete.Click+=(_,_)=>DeleteSelected();
+        export.Click+=(_,_)=>ExportHistory();
         clear.Click+=async(_,_)=>{if(!Confirm("Permanently delete all transcription history? Lifetime statistics will remain."))return;try{await SettleSearchAsync();await Task.Run(()=>c.History.ClearHistory());RefreshAsync();}catch(Exception error){c.Notify("Verlauf konnte nicht gelöscht werden: "+error.Message);}};
         list.ContextMenuOpening+=(_,_)=>UpdateActions();
         EventHandler refreshTimerTick=(sender,args)=>{refreshTimer.Stop();RefreshAsync();};
@@ -2359,7 +2429,7 @@ public sealed partial class MainWindow : ThemedWindow
         // stays at 60 fps even with a large history.
         async void RefreshAsync()
         {
-            var start=range.SelectedIndex switch {1=>(DateTimeOffset?)DateTimeOffset.Now.Date,2=>DateTimeOffset.Now.AddDays(-7),3=>DateTimeOffset.Now.AddMonths(-1),_=>null};
+            var start=historyRange switch {1=>(DateTimeOffset?)DateTimeOffset.Now.Date,2=>DateTimeOffset.Now.AddDays(-7),3=>DateTimeOffset.Now.AddMonths(-1),_=>null};
             var query=search.Text;
             var generation=++refreshGeneration;
             IReadOnlyList<HistoryEntry> entries;
@@ -2380,6 +2450,8 @@ public sealed partial class MainWindow : ThemedWindow
             if(generation!=refreshGeneration)return;
             var rows=entries.Select(entry=>new HistoryDisplayRow(entry,DateOnly.FromDateTime(entry.Timestamp.LocalDateTime))).ToList();
             var view=CollectionViewSource.GetDefaultView(rows);
+            view.GroupDescriptions.Clear();
+            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(HistoryDisplayRow.GroupLabel)));
             list.ItemsSource=view;
             empty.Text=entries.Count>0?"":!string.IsNullOrWhiteSpace(query)?"Keine Diktate passen zu dieser Suche.":c.Settings.StoreHistory?"Noch keine Diktate. Beende ein Diktat – es erscheint dann hier.":"Verlauf ist aus. Aktiviere ihn unter Datenschutz, um künftige Diktate zu speichern.";
             empty.Visibility=entries.Count==0?Visibility.Visible:Visibility.Collapsed;
@@ -2388,7 +2460,10 @@ public sealed partial class MainWindow : ThemedWindow
             list.Visibility=entries.Count==0?Visibility.Collapsed:Visibility.Visible;
             UpdateActions();
         }
-        list.SelectionChanged+=(_,_)=>UpdateActions(); search.TextChanged+=(_,_)=>ScheduleRefresh(); range.SelectionChanged+=(_,_)=>ScheduleRefresh();ScheduleRefresh();
+        list.SelectionChanged+=(_,_)=>UpdateActions();
+        list.MouseDoubleClick+=(_,_)=>{if(SelectedEntry() is not null)CopySelected();};
+        search.TextChanged+=(_,_)=>ScheduleRefresh();
+        ScheduleRefresh();
         list.Unloaded+=(_,_)=>refreshTimer.Stop();
         // Keep the scrolling cards and the actions in separate rows: the list can never
         // slide behind the buttons, no matter how many entries are in the history.
@@ -2409,7 +2484,7 @@ public sealed partial class MainWindow : ThemedWindow
             {
                 Children=
                 {
-                    new StackPanel{Orientation=Orientation.Horizontal,Children={copy,reuse}},
+                    new StackPanel{Orientation=Orientation.Horizontal,Children={copy,reuse,export}},
                     new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,Children={delete,clear}}
                 }
             }
@@ -2422,12 +2497,8 @@ public sealed partial class MainWindow : ThemedWindow
         root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         root.RowDefinitions.Add(new RowDefinition());
         var header=new StackPanel{Margin=new Thickness(0,0,0,8)};
-        var searchRow=new Grid();
-        searchRow.ColumnDefinitions.Add(new ColumnDefinition());
-        searchRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(200)});
-        searchRow.Children.Add(searchHost);
-        Grid.SetColumn(range,1);searchRow.Children.Add(range);
-        header.Children.Add(searchRow);
+        header.Children.Add(searchPill);
+        header.Children.Add(rangeChips);
         root.Children.Add(header);
         Grid.SetRow(listArea,1);root.Children.Add(listArea);
         return root;

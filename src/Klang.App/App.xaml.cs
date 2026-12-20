@@ -292,9 +292,13 @@ public partial class App : Application
             // The two-level navigation is real: section -> page -> section round-trip.
             var sectionChoice=Controls<ComboBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Settings section")
                 ??throw new InvalidOperationException("The settings section picker was not rendered.");
-            sectionChoice.SelectedItem="Transkription";
+            sectionChoice.SelectedItem="Spracherkennung";
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
-            if(window.CurrentPage!="Dictation")throw new InvalidOperationException($"The Transkription section did not open its first page (current={window.CurrentPage}).");
+            if(window.CurrentPage!="Dictation")throw new InvalidOperationException($"The Spracherkennung section did not open its first page (current={window.CurrentPage}).");
+            sectionChoice=Controls<ComboBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Settings section")
+                ??throw new InvalidOperationException("The settings section picker was not rendered after navigation.");
+            sectionChoice.SelectedItem="Textveredelung & CLI";
+            await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
             var pageChoice=Controls<ComboBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Settings page")
                 ??throw new InvalidOperationException("The settings page picker was not rendered.");
             pageChoice.SelectedItem="Vokabular";
@@ -302,9 +306,9 @@ public partial class App : Application
             if(window.CurrentPage!="Custom Words")throw new InvalidOperationException($"The Vokabular page did not open (current={window.CurrentPage}).");
             sectionChoice=Controls<ComboBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Settings section")
                 ??throw new InvalidOperationException("The settings section picker was not rendered after navigation.");
-            sectionChoice.SelectedItem="Allgemein";
+            sectionChoice.SelectedItem="Shortcuts & Overlay";
             await System.Windows.Threading.Dispatcher.Yield(System.Windows.Threading.DispatcherPriority.Background);
-            if(window.CurrentPage!="General")throw new InvalidOperationException("The Allgemein section did not return to its page.");
+            if(window.CurrentPage!="General")throw new InvalidOperationException("The Shortcuts & Overlay section did not return to its page.");
             if(e.Args.Contains("--smoke-home-data"))
             {
                 window.Navigate("Insights");content.UpdateLayout();

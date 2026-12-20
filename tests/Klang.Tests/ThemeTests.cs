@@ -240,7 +240,7 @@ public class ThemeTests
                     var filesNav=Descendants(window).OfType<Button>().Single(button=>AutomationProperties.GetName(button)=="Dateien");
                     Assert.NotNull(filesNav.Background);
                     // The seven top-level destinations live in one plain picker.
-                    var sections=new[]{"Allgemein","Transkription","Provider und API-Keys","Modellauswahl","Audio und Eingabe","Darstellung","Erweitert"};
+                    var sections=new[]{"Shortcuts & Overlay","Spracherkennung","Textveredelung & CLI","Audio & Datenschutz"};
                     Assert.All(sections,section=>Assert.Contains(section,wideSectionPicker.Items.Cast<string>()));
                     // Every page still renders and is reachable by its stable route.
                     var settingsPages=new[]
@@ -254,18 +254,19 @@ public class ThemeTests
                         window.Navigate(key);windowContent.UpdateLayout();
                         Assert.Equal(key,window.CurrentPage);
                     }
-                    // The compact two-level picker navigates for real.
+                    // The two-level picker navigates for real.
                     window.Navigate("General");windowContent.UpdateLayout();
                     var sectionChoice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings section");
-                    sectionChoice.SelectedItem="Darstellung";windowContent.UpdateLayout();
-                    Assert.Equal("Appearance",window.CurrentPage);
+                    sectionChoice.SelectedItem="Spracherkennung";windowContent.UpdateLayout();
+                    Assert.Equal("Dictation",window.CurrentPage);
                     var pageChoice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings page");
                     Assert.Equal(Visibility.Visible,pageChoice.Visibility);
+                    pageChoice.SelectedItem="Lokale Modelle";windowContent.UpdateLayout();
+                    Assert.Equal("Models",window.CurrentPage);
                     sectionChoice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings section");
-                    sectionChoice.SelectedItem="Transkription";windowContent.UpdateLayout();
-                    var transcriptionPages=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings page");
-                    transcriptionPages.SelectedItem="Vokabular";windowContent.UpdateLayout();
-                    Assert.Equal("Custom Words",window.CurrentPage);                    // The header save button only appears for unsaved changes. A real routed
+                    sectionChoice.SelectedItem="Shortcuts & Overlay";windowContent.UpdateLayout();
+                    Assert.Equal("General",window.CurrentPage);
+                    // The header save button only appears for unsaved changes. A real routed
                     // input event marks the document dirty, exactly like a user interaction.
                     window.Navigate("General");windowContent.UpdateLayout();
                     var dirtySource=Descendants(window).OfType<CheckBox>().First();

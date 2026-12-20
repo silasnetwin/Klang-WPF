@@ -126,45 +126,36 @@ public sealed partial class MainWindow
     // valid routes, so tray links, deep links and tests keep working.
     private static readonly SettingsSectionDef[] SettingsSections =
     [
-        new("Allgemein","Allgemein","Start, Integrationen und App-Verhalten.",
+        new("Shortcuts & Overlay","Shortcuts & Overlay","Tasten, Fenster und Erscheinungsbild.",
         [
             new("General","App & Start","Start mit Windows, Discord und Onboarding.",true,"startup;launch;discord;presence;intro;onboarding;autostart;allgemein;start"),
-            new("About","Über Klang","Version, Lizenz und Quellcode.",false,"version;license;publisher;klang;lizenz;herausgeber;about;über"),
-            new("Help","Hilfe","Erste Schritte und Fehlerbehebung.",false,"help;getting started;troubleshooting;keyboard;hilfe;erste schritte;fehlerbehebung;tastatur")
+            new("Appearance","Design & Overlay","Erscheinungsbild, Position und saisonale Extras.",true,"appearance;theme;light mode;dark mode;overlay;position;birthday;seasonal;darstellung;design;hell;dunkel;position;geburtstag;saison"),
+            new("Shortcuts","Tastenkürzel","Diktat, Push-to-Talk und Auswahl bearbeiten.",true,"hotkey;keyboard shortcut;toggle dictation;push to talk;edit selected text;tastenkürzel;kurzbefehl;diktat umschalten;ausgewählten text bearbeiten")
         ]),
-        new("Transkription","Transkription","Erkennung, Textverarbeitung und Vokabular.",
+        new("Spracherkennung","Spracherkennung","Modelle, Sprachen und Provider.",
         [
             new("Dictation","Erkennung & Text","Sprache, Interpunktion, Befehle und Ausgabe.",true,"dictation;language;punctuation;formatting;transcription;recognition;voice;diktat;sprache;zeichensetzung;formatierung;transkription;erkennung;stimme"),
-            new("Writing","Textwerkzeuge","Lokale Korrektur und Umschreiben.",true,"writing;cleanup;filler words;capitalization;spoken commands;editing;textwerkzeuge;bereinigung;füllwörter;großschreibung;sprachbefehle;bearbeitung"),
+            new("Models","Lokale Modelle","Qualitätsprofil, Download und Aktivierung.",false,"speech model;writing assistant;local model;download;engine;modell;sprachmodell;schreibassistent;lokal;quality"),
+            new("Cloud Models","Cloud-Modelle","Groq-Modell, Geschwindigkeit und Verbrauch.",false,"cloud model;groq model;whisper large;turbo;speed;cost;cloud-modell;geschwindigkeit;kosten"),
+            new("Cloud","Provider & Key","Anbieter wählen und den Groq-Key sicher speichern.",false,"cloud;groq;api key;provider;whisper large;online;transcription;schlüssel;anbieter;api;key")
+        ]),
+        new("Textveredelung & CLI","Textveredelung & CLI","Schreibmodelle, Vokabular und Bausteine.",
+        [
+            new("Writing","Textwerkzeuge","Lokale Korrektur, Umschreiben und externe CLI.",true,"writing;cleanup;filler words;capitalization;spoken commands;editing;textwerkzeuge;bereinigung;füllwörter;großschreibung;sprachbefehle;bearbeitung;cli"),
             new("Custom Words","Vokabular","Eigene Wörter, Namen und Ersatzregeln.",false,"custom words;vocabulary;pronunciation;corrections;wörterbuch;vokabular;aussprache;korrekturen"),
             new("Snippets","Textbausteine","Gesprochene und getippte Kürzel.",false,"text snippets;trigger;expansion;insert text;textbausteine;auslöser;erweiterung;text einfügen")
         ]),
-        new("Provider","Provider und API-Keys","Lokale Engine oder Groq in der Cloud.",
-        [
-            new("Cloud","Provider & Key","Anbieter wählen und den Groq-Key sicher speichern.",false,"cloud;groq;api key;provider;whisper large;online;transcription;schlüssel;anbieter;api;key")
-        ]),
-        new("Modelle","Modellauswahl","Lokale und Cloud-Modelle mit Empfehlungen.",
-        [
-            new("Models","Lokale Modelle","Qualitätsprofil, Download und Aktivierung.",false,"speech model;writing assistant;local model;download;engine;modell;sprachmodell;schreibassistent;lokal;quality"),
-            new("Cloud Models","Cloud-Modelle","Groq-Modell, Geschwindigkeit und Verbrauch.",false,"cloud model;groq model;whisper large;turbo;speed;cost;cloud-modell;geschwindigkeit;kosten")
-        ]),
-        new("Eingabe","Audio und Eingabe","Mikrofon, Tasten und Einfügen.",
+        new("Audio & Datenschutz","Audio & Datenschutz","Mikrofon, Einfügen, Daten und Diagnose.",
         [
             new("Audio","Audio & Feedback","Mikrofon, Pegel und Feedback-Töne.",true,"microphone;audio input;device;feedback sounds;volume;ducking;mikrofon;audioeingabe;gerät;feedbacktöne;lautstärke"),
-            new("Shortcuts","Tastenkürzel","Diktat, Push-to-Talk und Auswahl bearbeiten.",true,"hotkey;keyboard shortcut;toggle dictation;push to talk;edit selected text;tastenkürzel;kurzbefehl;diktat umschalten;ausgewählten text bearbeiten"),
             new("Insertion","Einfügen","Zwischenablage, Leerzeichen und Auswahlverhalten.",true,"clipboard;paste;insert;selection;trailing space;einfügen;zwischenablage;leerzeichen;auswahl"),
-            new("Applications","Anwendungen","Einfügeverhalten pro App.",false,"application profile;app-aware;insertion;enter key;anwendungsprofil;app-bewusst;einfügen;eingabetaste")
-        ]),
-        new("Darstellung","Darstellung","Theme, Overlay und Persönliches.",
-        [
-            new("Appearance","Design & Overlay","Erscheinungsbild, Position und saisonale Extras.",true,"appearance;theme;light mode;dark mode;overlay;position;birthday;seasonal;darstellung;design;hell;dunkel;position;geburtstag;saison")
-        ]),
-        new("Erweitert","Erweitert","Leistung, Daten, Updates und Diagnose.",
-        [
-            new("Advanced","Leistung","Verarbeitungsgerät, Threads und Speicher.",true,"performance;cpu;gpu;workers;memory;processing;leistung;arbeitsspeicher;verarbeitung"),
+            new("Applications","Anwendungen","Einfügeverhalten pro App.",false,"application profile;app-aware;insertion;enter key;anwendungsprofil;app-bewusst;einfügen;eingabetaste"),
             new("Privacy","Daten & Datenschutz","Verlauf, Aufbewahrung und lokale Daten.",true,"transcription history;store history;retention;privacy;local data;transkriptionsverlauf;verlauf speichern;aufbewahrung;datenschutz;lokale daten"),
+            new("Advanced","Leistung","Verarbeitungsgerät, Threads und Speicher.",true,"performance;cpu;gpu;workers;memory;processing;leistung;arbeitsspeicher;verarbeitung"),
+            new("Debug","Diagnose","Logs und interne Zustände.",true,"diagnostics;debug;logging;latency;diagnose;protokoll;latenz"),
             new("Updates","Updates","Release-Kanal, Prüfung und Download.",false,"updates;update feed;release;automatic updates;aktualisierungen;version"),
-            new("Debug","Diagnose","Logs und interne Zustände.",true,"diagnostics;debug;logging;latency;diagnose;protokoll;latenz")
+            new("About","Über Klang","Version, Lizenz und Quellcode.",false,"version;license;publisher;klang;lizenz;herausgeber;about;über"),
+            new("Help","Hilfe","Erste Schritte und Fehlerbehebung.",false,"help;getting started;troubleshooting;keyboard;hilfe;erste schritte;fehlerbehebung;tastatur")
         ])
     ];
 

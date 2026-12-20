@@ -520,9 +520,22 @@ public sealed partial class MainWindow
                 Words:group.Sum(x=>Math.Max(0,x.Words)),
                 Dictations:group.Sum(x=>Math.Max(0,x.Dictations)),
                 Seconds:group.Sum(x=>ValidSeconds(x.RecordingSeconds))));
-        var topRow=InsightCardRow(720,3,14,InsightWpmCard(profile),InsightCorrectionsCard(profile),InsightWordsCard(profile));
+        var topRow=InsightCardRow(680,4,12,InsightWpmCard(profile),InsightSpeakingCard(profile),InsightCorrectionsCard(profile),InsightWordsCard(profile));
         var bottomRow=InsightCardRow(760,2,14,InsightAppsCard(profile),InsightActivityCard(dailyByDate,profile,today));
         return Ui.Stack(topRow,bottomRow);
+    }
+
+    private static Border InsightSpeakingCard(InsightsProfileData profile)
+    {
+        var number=StudioText(profile.ActiveTimeLabel,32,insightsInk,FontWeights.SemiBold,36);
+        var caption=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,2,0,0)};
+        var label=StudioLabel("SPRECHZEIT");
+        label.VerticalAlignment=VerticalAlignment.Center;
+        caption.Children.Add(label);
+        caption.Children.Add(InsightInfo("Gemessene Aufnahmezeit deiner Diktate. Fehlende Messungen bleiben außen vor.","Info zur Sprechzeit"));
+        var description=StudioText(profile.ActiveTimeDescription,11.5,insightsLabelInk,null,16);
+        description.Margin=new Thickness(0,8,0,0);
+        return StudioCard(Ui.Stack(number,caption,description));
     }
 
     private static Border InsightWpmCard(InsightsProfileData profile)
