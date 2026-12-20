@@ -1,3 +1,4 @@
+using Klang.Core;
 using Klang.Transcription;
 using Xunit;
 
@@ -21,6 +22,21 @@ public sealed class WhisperResultTests
     public void ExplicitCpuThreadCountIsClampedToAvailableCpu(int logicalProcessorCount, int configured, int expected)
     {
         Assert.Equal(expected, WhisperEngine.RecognitionThreadCount(logicalProcessorCount, configured));
+    }
+
+    [Fact]
+    public void BackendConfigurationIsPerEngineInstance()
+    {
+        using var first = new WhisperEngine();
+        using var second = new WhisperEngine();
+        first.ConfigureBackend(ProcessingDevice.Gpu, 4, fastDecoding: true);
+        second.ConfigureBackend(ProcessingDevice.Cpu, 2, fastDecoding: false);
+        Assert.Equal(ProcessingDevice.Gpu, first.ConfiguredDevice);
+        Assert.Equal(4, first.ConfiguredThreads);
+        Assert.True(first.FastDecodingEnabled);
+        Assert.Equal(ProcessingDevice.Cpu, second.ConfiguredDevice);
+        Assert.Equal(2, second.ConfiguredThreads);
+        Assert.False(second.FastDecodingEnabled);
     }
 
     [Fact]

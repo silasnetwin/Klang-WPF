@@ -224,7 +224,8 @@ public sealed class TranscriptionEngineRouter(WhisperEngine whisper, ParakeetEng
     private volatile ITranscriptionEngine? active;
     public TranscriptionEngineCapabilities Capabilities => active?.Capabilities??new(false,true,false,Languages.All.Keys.ToArray(),"Klang local engine router");
     /// <summary>The backend Whisper actually loaded, or null before the first load.</summary>
-    public bool? WhisperUsingGpu => WhisperEngine.UsingGpu;
+    public bool? WhisperUsingGpu => whisper.UsingGpu;
+    public void ConfigureBackend(ProcessingDevice device, int cpuThreads = 0, bool fastDecoding = false) => whisper.ConfigureBackend(device, cpuThreads, fastDecoding);
     /// <summary>Forwards Whisper's CPU-fallback notice without exposing the engine.</summary>
     public event Action<string>? BackendNotice { add => whisper.BackendNotice += value; remove => whisper.BackendNotice -= value; }
     /// <summary>Capabilities of the engine that owns a specific installed model path.</summary>

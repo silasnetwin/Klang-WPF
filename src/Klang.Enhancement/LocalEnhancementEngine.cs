@@ -58,7 +58,14 @@ public sealed class LocalEnhancementEngine : IEnhancementEngine
     }
     private void EnsureWeights(ModelParams parameters, string modelPath)
     {
-        if (!string.Equals(loadedPath, modelPath, StringComparison.OrdinalIgnoreCase)) { weights?.Dispose(); weights = null; loadedPath = null; }
+        if (!string.Equals(loadedPath, modelPath, StringComparison.OrdinalIgnoreCase))
+        {
+            weights?.Dispose();
+            weights = null;
+            loadedPath = null;
+            // A GPU failure belonged to the old load; a new model may retry the GPU.
+            forceCpu = false;
+        }
         try { weights ??= LLamaWeights.LoadFromFile(parameters); }
         catch (Exception) when (parameters.GpuLayerCount > 0) { forceCpu = true; parameters.GpuLayerCount = 0; weights = LLamaWeights.LoadFromFile(parameters); }
         loadedPath = modelPath;
@@ -66,7 +73,7 @@ public sealed class LocalEnhancementEngine : IEnhancementEngine
     public async Task UnloadAsync(CancellationToken cancellationToken)
     {
         await gate.WaitAsync(cancellationToken);
-        try { weights?.Dispose(); weights = null; loadedPath = null; }
+        try { weights?.Dispose(); weights = null; loadedPath = null; forceCpu = false; }
         finally { gate.Release(); }
     }
     public void Dispose() { weights?.Dispose(); gate.Dispose(); }

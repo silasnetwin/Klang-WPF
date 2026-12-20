@@ -476,6 +476,8 @@ public interface ITranscriptionEngine : IDisposable
 {
     Task<TranscriptionResult> TranscribeAsync(string waveFile, string modelPath, string language, string prompt, bool keepLoaded, CancellationToken cancellationToken);
     Task WarmAsync(string modelPath, CancellationToken cancellationToken) => Task.CompletedTask;
+    /// <summary>Optional backend selection for engines that support it.</summary>
+    void ConfigureBackend(ProcessingDevice device, int cpuThreads = 0, bool fastDecoding = false) { }
     Task UnloadAsync(CancellationToken cancellationToken) { Dispose(); return Task.CompletedTask; }
     TranscriptionEngineCapabilities Capabilities => new(false, true, true, Languages.All.Keys.ToArray(), "Unknown");
 }

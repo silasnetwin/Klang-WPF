@@ -216,6 +216,8 @@ internal sealed class QwenSidecar : IAsyncDisposable
             if (pending.TryRemove(pair.Key, out var completion)) completion.TrySetException(error);
     }
 
+    /// <summary>Non-blocking shutdown for the UI thread: kill the process, do not wait for I/O.</summary>
+    internal void Abort() => Stop();
     private void Stop()
     {
         if (Interlocked.Exchange(ref stopped, 1) != 0) return;

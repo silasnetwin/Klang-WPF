@@ -14,14 +14,17 @@ internal static class SpeechBenchmark
         var model = manager.Catalog.Single(item => item.Id == args[2]);
         if (!manager.IsInstalled(model)) throw new InvalidOperationException("Install the model before benchmarking.");
         await manager.EnsureVerifiedAsync(model, CancellationToken.None);
-        WhisperEngine.ConfigureBackend(Environment.GetEnvironmentVariable("KLANG_BENCH_GPU") == "1" ? ProcessingDevice.Gpu : ProcessingDevice.Cpu, 4);
-        WhisperEngine.ConfigureFastDecoding(Environment.GetEnvironmentVariable("KLANG_BENCH_FAST") == "1");
         using ITranscriptionEngine engine = model.Engine switch
         {
             "NeMo-Speech.cpp" => new ParakeetEngine(),
             "Qwen3-ASR" => new QwenEngine(),
             _ => new WhisperEngine()
         };
+        if (engine is WhisperEngine whisperEngine)
+            whisperEngine.ConfigureBackend(
+                Environment.GetEnvironmentVariable("KLANG_BENCH_GPU") == "1" ? ProcessingDevice.Gpu : ProcessingDevice.Cpu,
+                4,
+                Environment.GetEnvironmentVariable("KLANG_BENCH_FAST") == "1");
         var clock = Stopwatch.StartNew();
         await engine.WarmAsync(manager.PathFor(model), CancellationToken.None);
         var loadMs = clock.Elapsed.TotalMilliseconds;

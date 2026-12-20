@@ -103,11 +103,18 @@ public sealed class QwenEngine : ITranscriptionEngine
     public void Dispose()
     {
         // The router and the service container both own the engine, so disposal must be safe
-        // more than once. Waiting on a disposed semaphore would otherwise abort shutdown.
+        // more than once. Never block the UI thread: StopSafelyAsync already unloads
+        // asynchronously, and a still-running request only needs the sidecar killed.
         if (Interlocked.Exchange(ref disposed, 1) != 0) return;
-        gate.Wait();
-        try { ResetAsync().GetAwaiter().GetResult(); }
-        finally { gate.Release(); gate.Dispose(); }
+        var current = sidecar;
+        sidecar = null;
+        sidecarModelPath = null;
+        try { current?.Abort(); } catch (InvalidOperationException) { }
+        if (gate.Wait(0))
+        {
+            gate.Release();
+            gate.Dispose();
+        }
     }
 
     private static InvalidOperationException Failure(JsonElement response)

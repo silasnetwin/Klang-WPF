@@ -108,8 +108,8 @@ if(args.Length==3&&args[0]=="--diagnose-language")
     {
         var model=models.Catalog.Single(x=>x.Id==modelId);
         if(!models.IsInstalled(model))throw new InvalidOperationException("Installed models only; no download.");
-        WhisperEngine.ConfigureBackend(ProcessingDevice.Cpu,2);
         using ITranscriptionEngine engine=modelId=="small"?new WhisperEngine():new ParakeetEngine();
+        if(engine is WhisperEngine whisperEngine)whisperEngine.ConfigureBackend(ProcessingDevice.Cpu,2);
         await engine.WarmAsync(models.PathFor(model),default);
         foreach(var requestedLanguage in new[]{"auto","de"})
         {
@@ -156,8 +156,8 @@ if(args.Length==4&&args[0]=="--speech-profile")
     var rows=new List<object>();
     foreach(var quiet in new[]{false,true})
     {
-        if(model.Engine=="Whisper")WhisperEngine.ConfigureBackend(ProcessingDevice.Cpu,quiet?2:4);
         using ITranscriptionEngine engine=model.Engine=="Whisper"?new WhisperEngine():new ParakeetEngine();
+        if(engine is WhisperEngine whisperEngine)whisperEngine.ConfigureBackend(ProcessingDevice.Cpu,quiet?2:4);
         using var process=System.Diagnostics.Process.GetCurrentProcess();process.Refresh();
         var before=process.WorkingSet64;var watch=System.Diagnostics.Stopwatch.StartNew();
         if(!quiet)await engine.WarmAsync(models.PathFor(model),default);
@@ -221,8 +221,8 @@ var speechModel=manager.Catalog.First(x=>x.Id==requestedModel);
 if(!manager.IsInstalled(speechModel))await manager.DownloadAsync(speechModel,null,default);
 var parakeet=speechModel.Engine=="NeMo-Speech.cpp";
 var qwen=speechModel.Engine=="Qwen3-ASR";
-if(!parakeet&&!qwen)WhisperEngine.ConfigureBackend(args.Contains("--gpu")?ProcessingDevice.Gpu:ProcessingDevice.Cpu);
 using ITranscriptionEngine speech=qwen?new QwenEngine():parakeet?new ParakeetEngine():new WhisperEngine();
+if(speech is WhisperEngine whisperSpeech)whisperSpeech.ConfigureBackend(args.Contains("--gpu")?ProcessingDevice.Gpu:ProcessingDevice.Cpu);
 var hotword=args.FirstOrDefault(x=>x.StartsWith("--hotword=",StringComparison.Ordinal))?[10..];
 if(speech is ParakeetEngine parakeetEngine&&!string.IsNullOrWhiteSpace(hotword))
 {

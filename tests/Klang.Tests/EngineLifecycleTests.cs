@@ -16,5 +16,10 @@ public sealed class EngineLifecycleTests
         var parakeet = new ParakeetEngine();
         parakeet.Dispose();
         parakeet.Dispose();
+
+        // Qwen must not block the UI thread while disposing either.
+        var qwen = new QwenEngine();
+        qwen.Dispose();
+        qwen.Dispose();
     }
 }

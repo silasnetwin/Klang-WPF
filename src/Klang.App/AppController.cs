@@ -129,7 +129,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public bool UsesGpu => Speech switch
     {
         TranscriptionEngineRouter router => router.WhisperUsingGpu == true,
-        WhisperEngine => WhisperEngine.UsingGpu == true,
+        WhisperEngine whisper => whisper.UsingGpu == true,
         _ => false
     };
     /// <summary>An honest summary of what the selected engine can do with this PC's CPU and GPU.</summary>
@@ -146,7 +146,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         var usingGpu = Speech switch
         {
             TranscriptionEngineRouter router => router.WhisperUsingGpu,
-            WhisperEngine => WhisperEngine.UsingGpu,
+            WhisperEngine whisper => whisper.UsingGpu,
             _ => null
         };
         return Settings.ProcessingDevice switch
@@ -211,9 +211,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>Pushes the current device, thread and hotword choices into the engines.</summary>
     public void ApplyEngineSettings()
     {
-        WhisperEngine.ConfigureBackend(Settings.QuietMode?ProcessingDevice.Cpu:Settings.ProcessingDevice,
-            Settings.QuietMode?Math.Min(2,Settings.CpuThreads==0?2:Settings.CpuThreads):Settings.CpuThreads);
-        WhisperEngine.ConfigureFastDecoding(Settings.FastDecoding);
+        var whisperDevice=Settings.QuietMode?ProcessingDevice.Cpu:Settings.ProcessingDevice;
+        var whisperThreads=Settings.QuietMode?Math.Min(2,Settings.CpuThreads==0?2:Settings.CpuThreads):Settings.CpuThreads;
+        Speech.ConfigureBackend(whisperDevice,whisperThreads,Settings.FastDecoding);
         LocalEnhancementEngine.ConfigureBackend(Settings.ProcessingDevice);
         var parakeetThreads=Settings.QuietMode?Settings.QuietParakeetThreads:Settings.ParakeetThreads;
         if (Speech is TranscriptionEngineRouter router){router.ConfigureHotwords(Settings.CustomWords);router.ConfigureParakeetThreads(parakeetThreads);}
