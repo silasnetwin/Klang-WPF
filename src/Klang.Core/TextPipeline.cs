@@ -312,9 +312,13 @@ public static class OutputPipeline
             text = SpeechCleanup.UseDictionarySpelling(text,settings.PreferredSpellings);
         }
         if (prose && settings.RemoveFillers) text = SpeechCleanup.RemoveUnambiguousFillers(text);
+        // A mail target or a salutation/sign-off in the text gets the e-mail treatment even
+        // when it was dictated into a neutral field.
+        var email = surface == WritingSurface.Email || MessageFormatting.LooksLikeEmail(text);
+        if (email) text = EmailCleanup.Prepare(text);
         if (settings.SpokenPunctuation)text=SpeechCleanup.ExpandSpokenPunctuation(text);
         if (prose && settings.AutomaticPunctuation) text = SpeechCleanup.AddSentencePunctuation(text);
-        if (prose) text = MessageFormatting.Format(MessageFormatting.CapitalizeDayParts(text), surface);
+        if (prose) text = MessageFormatting.Format(MessageFormatting.CapitalizeDayParts(text), email ? WritingSurface.Email : surface);
         // Snippets are expanded last so their exact text (addresses, signatures, links) survives.
         return VoiceSnippetExpander.Expand(text, settings.VoiceSnippets);
     }

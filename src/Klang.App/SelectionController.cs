@@ -118,9 +118,14 @@ public sealed partial class AppController
             _ => null
         };
         if (instant is not null) return instant;
+        // The editor uses the same e-mail normalization as dictation when the passage is one.
+        var email = MessageFormatting.LooksLikeEmail(text);
         // Spell checking keeps the cheap deterministic cleanup, but it is not the
         // whole feature: the writing model corrects the remaining typos and grammar.
-        if (action?.Id == "grammar") text = OutputPipeline.Prepare(text, Settings);
+        if (action?.Id == "grammar")
+            text = OutputPipeline.Prepare(text, Settings, surface: email ? WritingSurface.Email : WritingSurface.Neutral);
+        else if (email && action?.Id is not ("lowercase" or "uppercase"))
+            text = OutputPipeline.Prepare(text, Settings, surface: WritingSurface.Email);
         if (action?.Id is "lowercase" or "uppercase")
             return OutputPipeline.Format(text, action.Id == "lowercase" ? OutputCasing.Lowercase : OutputCasing.Uppercase);
         if (action?.Id == "translate")

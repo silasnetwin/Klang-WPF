@@ -43,6 +43,17 @@ public static class MessageFormatting
         "würde","würden","bitte","mein","meine","unser","unsere","für","über","bezüglich","wegen","herzlichen"
     };
 
+    /// <summary>
+    /// A dictated e-mail: a formal salutation or a sign-off is strong evidence even outside a
+    /// mail app. A casual "Hallo" alone stays chat.
+    /// </summary>
+    public static bool LooksLikeEmail(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return false;
+        var value = text.Trim();
+        return SignOff.IsMatch(value) || FormalGreeting.IsMatch(value);
+    }
+
     public static string Format(string text, WritingSurface surface = WritingSurface.Neutral)
     {
         if (string.IsNullOrWhiteSpace(text)) return text;

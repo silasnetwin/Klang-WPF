@@ -51,6 +51,16 @@ public sealed class SmartEnhancementTests
         => Assert.Equal(greeting, MessageFormatting.Format(greeting));
 
     [Fact]
+    public void DictatedEmailIsCleanedAndStructured()
+    {
+        const string input = "Ähm, hallo Frau Müller, ich wollte nur kurz sagen, dass ich morgen doch erst um elf kommen kann. Viele Grüße, Kevin.";
+        const string expected = "Hallo Frau Müller,\n\nich kann morgen erst um 11 Uhr kommen.\n\nViele Grüße\nKevin";
+        Assert.Equal(expected, OutputPipeline.Prepare(input, new AppSettings { RemoveFillers = false }, surface: WritingSurface.Email));
+        // A sign-off is enough to detect the mail without a mail app.
+        Assert.Equal(expected, OutputPipeline.Prepare(input, new AppSettings { RemoveFillers = false }));
+    }
+
+    [Fact]
     public void MessageGreetingStaysOnTheSameLine()
     {
         const string message = "Hey Anna, ich schicke dir die Folien heute Nachmittag. Danke fürs Warten!";
