@@ -125,6 +125,13 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         :SpeechSupportsLanguageSelection
             ?"Wähle Deutsch (de) für bessere Erkennung, oder Automatisch für mehrsprachige Sprache. Englische Fachbegriffe werden nicht übersetzt."
             :"Parakeet ist mehrsprachig. Wähle Deutsch (de) als bevorzugte Sprache oder Automatisch für gemischte Sprache. Wenn die Erkennung ins Englische driftet, nutze ein Whisper-Modell mit Deutsch.";
+    /// <summary>True when the loaded Whisper backend is really on a GPU, never inferred from a label.</summary>
+    public bool UsesGpu => Speech switch
+    {
+        TranscriptionEngineRouter router => router.WhisperUsingGpu == true,
+        WhisperEngine => WhisperEngine.UsingGpu == true,
+        _ => false
+    };
     /// <summary>An honest summary of what the selected engine can do with this PC's CPU and GPU.</summary>
     public string ProcessingSummary => SpeechEngineName switch
     {

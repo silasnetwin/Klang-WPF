@@ -287,8 +287,8 @@ public class ThemeTests
                     window.Navigate("History");windowContent.UpdateLayout();
                     window.Navigate("DictationHome");windowContent.UpdateLayout();
                     var pageHeader=Descendants(window).OfType<Grid>().Single(grid=>AutomationProperties.GetName(grid)=="Page header");
-                    // Home now shares the same page heading as every other main page.
-                    Assert.Equal(Visibility.Visible,pageHeader.Visibility);
+                    // Home owns its studio headline inside the hero card.
+                    Assert.Equal(Visibility.Collapsed,pageHeader.Visibility);
                     window.Navigate("Audio");windowContent.UpdateLayout();
                     var inputDevice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Input device");
                     if(inputDevice.Items.Count>1)inputDevice.SelectedIndex=inputDevice.Items.Count-1;

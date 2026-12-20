@@ -17,9 +17,9 @@ public sealed class HomeViewTests
         => Assert.Equal(expected, MainWindow.HomeWordCount(count));
 
     [Theory]
-    [InlineData(0L, "HEUTE · 0 DIKTATE")]
-    [InlineData(1L, "HEUTE · 1 DIKTAT")]
-    [InlineData(2L, "HEUTE · 2 DIKTATE")]
+    [InlineData(0L, "Heute · 0 Diktate")]
+    [InlineData(1L, "Heute · 1 Diktat")]
+    [InlineData(2L, "Heute · 2 Diktate")]
     public void HomeFeedBadgeUsesSingularForOne(long count, string expected)
         => Assert.Equal(expected, MainWindow.HomeFeedBadge(count));
 
