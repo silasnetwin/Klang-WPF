@@ -175,6 +175,13 @@ public sealed class AppSettings
     public bool LocalGrammarEnabled {get;set;}
     public string LocalGrammarModel {get;set;}="qwen3.5:4b";
     public int LocalGrammarTimeoutSeconds {get;set;}=10;
+    /// <summary>Optional external CLI for text enhancement. Off by default: text leaves the app.</summary>
+    public bool CliEnhancementEnabled {get;set;}
+    public string CliCommand {get;set;}="claude";
+    /// <summary>Argument template; {prompt} is replaced by the composed prompt unless stdin is used.</summary>
+    public string CliArguments {get;set;}="-p {prompt}";
+    public bool CliPromptViaStdin {get;set;}
+    public int CliTimeoutSeconds {get;set;}=60;
     public bool QuietMode {get;set;}
     public int TypingWordsPerMinute {get;set;}=40;
     public Dictionary<string,string> ApplicationCategories {get;set;}=new(StringComparer.OrdinalIgnoreCase);
@@ -324,6 +331,11 @@ public sealed class AppSettings
         SpokenActionTimeoutSeconds=Math.Clamp(SpokenActionTimeoutSeconds,5,60);
         MinHoldMs = Math.Clamp(MinHoldMs, 0, 2000);
         LocalGrammarTimeoutSeconds=Math.Clamp(LocalGrammarTimeoutSeconds,1,30);
+        CliCommand=(CliCommand??"").Trim();
+        if(CliCommand.Length==0||CliCommand.Length>260)CliCommand="claude";
+        CliArguments=CliArguments??"";
+        if(CliArguments.Length>2000)CliArguments=CliArguments[..2000];
+        CliTimeoutSeconds=Math.Clamp(CliTimeoutSeconds,5,300);
         TypingWordsPerMinute=Math.Clamp(TypingWordsPerMinute,10,300);
         ApplicationCategories=(ApplicationCategories??[]).Where(x=>x.Key.Length is >0 and <=128&&InsightsMetrics.Categories.Contains(x.Value)).Take(512).GroupBy(x=>x.Key,StringComparer.OrdinalIgnoreCase).ToDictionary(g=>g.Key,g=>g.Last().Value,StringComparer.OrdinalIgnoreCase);
         if(string.IsNullOrWhiteSpace(LocalGrammarModel)||LocalGrammarModel.Length>120)LocalGrammarModel="qwen3.5:4b";
@@ -367,6 +379,8 @@ public sealed class AppSettings
         OverlayLeft = defaults.OverlayLeft; OverlayTop = defaults.OverlayTop; OverlayPixelLeft = defaults.OverlayPixelLeft; OverlayPixelTop = defaults.OverlayPixelTop;
         OverlayPositionCustom = defaults.OverlayPositionCustom; OverlaySnapPosition = defaults.OverlaySnapPosition;
         LocalGrammarModel = defaults.LocalGrammarModel; LocalGrammarTimeoutSeconds = defaults.LocalGrammarTimeoutSeconds;
+        CliEnhancementEnabled = defaults.CliEnhancementEnabled; CliCommand = defaults.CliCommand; CliArguments = defaults.CliArguments;
+        CliPromptViaStdin = defaults.CliPromptViaStdin; CliTimeoutSeconds = defaults.CliTimeoutSeconds;
         TechVocabulary = defaults.TechVocabulary; BusinessVocabulary = defaults.BusinessVocabulary;
         CustomWords = words; ImportedNames = names; VocabularyCorrections = corrections; VocabularyImports = imports;
         Snippets = snippets; VoiceSnippets = voice; Profiles = profiles; ApplicationCategories = categories; SeasonalTuning = tuning;

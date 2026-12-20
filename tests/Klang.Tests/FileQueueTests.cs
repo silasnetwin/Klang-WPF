@@ -67,6 +67,21 @@ public sealed class FileQueueTests : IDisposable
         Assert.Contains(issues,issue=>issue.Contains("missing.wav",StringComparison.Ordinal));
     }
 
+    [Fact]
+    public void ExpandFileQueuePathsCanStayInTheChosenFolder()
+    {
+        Directory.CreateDirectory(Path.Combine(root,"nested"));
+        var top=Path.Combine(root,"a.wav");
+        var nested=Path.Combine(root,"nested","b.wav");
+        File.WriteAllText(top,"");
+        File.WriteAllText(nested,"");
+        var extensions=new HashSet<string>([".wav"],StringComparer.OrdinalIgnoreCase);
+
+        var files=MainWindow.ExpandFileQueuePaths([root],extensions,includeSubfolders:false);
+
+        Assert.Equal([top],files);
+    }
+
     public void Dispose()
     {
         if (Directory.Exists(root)) Directory.Delete(root, true);

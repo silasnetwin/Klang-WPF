@@ -67,6 +67,7 @@ public sealed partial class MainWindow : ThemedWindow
     private WrapPanel? homeFilterPills;
     private string homeFeedFilter = "";
     private string homeRenderedFeedFilter = "";
+    private string homeRenderedSpeakerSignature = "";
     private InsightsSnapshot? homeInsights;
     private string homeRenderedInsightsSignature = "";
     private TextBlock? homeWordsValue;
@@ -1323,10 +1324,12 @@ public sealed partial class MainWindow : ThemedWindow
         var list = homeRecentList;
         if (list is null) return;
         var lastText = c.LastText.Trim();
-        if (homeRenderedLastText == lastText && homeRenderedHistoryVersion == homeHistoryVersion && homeRenderedFeedFilter == homeFeedFilter) return;
+        var speakerSignature = string.Join("|", c.LastSpeakerSegments.Select(segment => segment.Speaker));
+        if (homeRenderedLastText == lastText && homeRenderedHistoryVersion == homeHistoryVersion && homeRenderedFeedFilter == homeFeedFilter && homeRenderedSpeakerSignature == speakerSignature) return;
         homeRenderedLastText = lastText;
         homeRenderedHistoryVersion = homeHistoryVersion;
         homeRenderedFeedFilter = homeFeedFilter;
+        homeRenderedSpeakerSignature = speakerSignature;
         list.Children.Clear();
         var today = DateTime.Today;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1423,6 +1426,14 @@ public sealed partial class MainWindow : ThemedWindow
             };
             AutomationProperties.SetName(badge, summary);
             var turns = new StackPanel();
+            var rename = new Button
+            {
+                Content = "Namen bearbeiten", Background = Brushes.Transparent, BorderThickness = new Thickness(0),
+                Padding = new Thickness(0), MinHeight = 0, FontSize = 10.5, Foreground = HomeStudioSecondary,
+                HorizontalAlignment = HorizontalAlignment.Left, Cursor = System.Windows.Input.Cursors.Hand, FocusVisualStyle = null
+            };
+            rename.Click += (_, _) => RenameHomeSpeakers();
+            turns.Children.Add(rename);
             foreach (var turn in SpeakerLabels.Turns(speakerSegments))
             {
                 var head = new TextBlock
@@ -1483,6 +1494,13 @@ public sealed partial class MainWindow : ThemedWindow
         outer.Children.Add(row);
         if (speakerDetailPanel is not null) outer.Children.Add(speakerDetailPanel);
         return outer;
+    }
+    private void RenameHomeSpeakers()
+    {
+        var speakers = SpeakerLabels.Speakers(c.LastSpeakerSegments);
+        if (speakers.Count == 0) return;
+        var dialog = new SpeakerNamesWindow(this, speakers) { Owner = this };
+        if (dialog.ShowDialog() == true && dialog.Result is { Count: > 0 } mapping) c.RenameLastSpeakers(mapping);
     }
     private static Border BuildAppBadge(string? application, bool last)
     {
@@ -1741,14 +1759,29 @@ public sealed partial class MainWindow : ThemedWindow
     private UIElement WritingTools()
     {
         var model=Ui.Input(c.Settings.LocalGrammarModel);model.Width=200;model.TextChanged+=(_,_)=>c.Settings.LocalGrammarModel=model.Text.Trim();
-        return Ui.Stack(Ui.SettingsGroup("Local grammar review",
-            Ui.Text("Nutzt ein installiertes lokales Ollama-Modell. Nichts wird automatisch geladen oder gestartet.",13,true),
-            Ui.CompactSettingRow("Model","Name eines installierten lokalen Modells.",model),
-            Ui.CompactSettingRow("Timeout","Bei Überschreitung bleibt der Originaltext erhalten.",Ui.Choice(new[]{5,10,20,30},c.Settings.LocalGrammarTimeoutSeconds,x=>c.Settings.LocalGrammarTimeoutSeconds=x)),
-            Ui.Row(Ui.Button("Review grammar and spelling…",()=>new GrammarPreviewWindow(c){Owner=this}.ShowDialog()),Ui.Button("Compare last recognition…",()=>new RecognitionComparisonWindow(c){Owner=this}.ShowDialog()))),
-            Ui.SettingsGroup("Writing tools, when you ask for them.",Ui.Text("Übersetzung, Umschreiben und Aktionen nutzen denselben lokalen Schreibassistenten.",13,true),
-            Ui.Check("Keep writing model loaded between uses",c.Settings.KeepEnhancementLoaded,x=>c.Settings.KeepEnhancementLoaded=x),
-            Ui.Row(Ui.Button("Writing models",()=>Navigate("Models")),Ui.Button("Try the writing assistant",()=>new RewriteWindow(c, "").ShowDialog()))));
+        var command=Ui.Input(c.Settings.CliCommand);command.TextChanged+=(_,_)=>c.Settings.CliCommand=command.Text;
+        var arguments=Ui.Input(c.Settings.CliArguments);arguments.TextChanged+=(_,_)=>c.Settings.CliArguments=arguments.Text;
+        var cliEnabled=Ui.Check("",c.Settings.CliEnhancementEnabled,x=>c.Settings.CliEnhancementEnabled=x);
+        var cliStdin=Ui.Check("",c.Settings.CliPromptViaStdin,x=>c.Settings.CliPromptViaStdin=x);
+        var cliTimeout=Ui.Choice(new[]{15,30,60,120,300},c.Settings.CliTimeoutSeconds,x=>c.Settings.CliTimeoutSeconds=x);
+        return Ui.Stack(
+            Ui.SettingsGroup("Lokale Grammatik-Prüfung",
+                Ui.Text("Nutzt ein installiertes lokales Ollama-Modell. Nichts wird automatisch geladen oder gestartet.",13,true),
+                Ui.CompactSettingRow("Modell","Name eines installierten lokalen Modells.",model),
+                Ui.CompactSettingRow("Timeout","Bei Überschreitung bleibt der Originaltext erhalten.",Ui.Choice(new[]{5,10,20,30},c.Settings.LocalGrammarTimeoutSeconds,x=>c.Settings.LocalGrammarTimeoutSeconds=x)),
+                Ui.Row(Ui.Button("Grammatik prüfen…",()=>new GrammarPreviewWindow(c){Owner=this}.ShowDialog()),Ui.Button("Letzte Erkennung vergleichen…",()=>new RecognitionComparisonWindow(c){Owner=this}.ShowDialog()))),
+            Ui.SettingsGroup("Schreibwerkzeuge",
+                Ui.Text("Übersetzung, Umschreiben und Aktionen nutzen den lokalen Schreibassistenten – oder die externe CLI, wenn aktiviert.",13,true),
+                Ui.Check("Schreibmodell zwischen Nutzungen geladen lassen",c.Settings.KeepEnhancementLoaded,x=>c.Settings.KeepEnhancementLoaded=x),
+                Ui.Row(Ui.Button("Schreibmodelle",()=>Navigate("Models")),Ui.Button("Schreibassistent testen",()=>new RewriteWindow(c, "").ShowDialog()))),
+            Ui.SettingsGroup("Externe CLI (optional)",
+                Ui.Text("Übergibt den zu bearbeitenden Text an ein installiertes CLI-Werkzeug statt an das lokale Modell. Standardmäßig aus.",13,true),
+                Ui.CompactSettingRow("Externe CLI aktivieren","Nur mit ausdrücklicher Zustimmung; der Text verlässt dann Klang.",cliEnabled),
+                Ui.CompactSettingRow("Befehl","z. B. claude, codex oder ein vollständiger Pfad.",command),
+                Ui.CompactSettingRow("Argumente","{prompt} wird durch den Auftrag ersetzt; jeder Token wird ohne Shell übergeben.",arguments),
+                Ui.CompactSettingRow("Prompt über stdin","Wenn aktiv, wird {prompt} aus den Argumenten entfernt und der Auftrag über stdin gesendet.",cliStdin),
+                Ui.CompactSettingRow("Timeout","Bricht das CLI nach dieser Zeit ab.",cliTimeout),
+                Ui.Text("Datenschutz: Bei aktiver externer CLI wird der Text an das jeweilige Tool übergeben und dort verarbeitet. Prüfe dessen Datenschutz- und Speichereinstellungen. Klang selbst speichert dabei nichts zusätzlich.",13,true)));
     }
     private sealed record LanguageChoice(string Code,string Name) { public override string ToString()=>Name; }
     private UIElement AudioPage()

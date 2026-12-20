@@ -57,16 +57,15 @@ public sealed class SelectionActionsWindow : ThemedWindow
     private static readonly SolidColorBrush RecordBrush = Frozen(RecordColor);
 
     private static readonly (string Id, string Label, string Icon)[] QuickActions =
-    [
-        ("improve", "Text verbessern", SparklesIcon),
-        ("grammar", "Rechtschreibung", SpellcheckIcon),
-        ("shorten", "Kürzen", CompressIcon),
-        ("expand", "Erweitern", ExpandIcon),
-        ("professional", "Professioneller", BriefcaseIcon),
-        ("casual", "Lockerer", SmileIcon),
-        ("bullets", "Aufzählung", BulletsIcon),
-        ("tasks", "Aufgabenliste", ChecklistIcon)
-    ];
+        SelectionPresets.All.Select(preset => (preset.ActionId, preset.Label, preset.ActionId switch
+        {
+            "improve" => SparklesIcon,
+            "shorten" => CompressIcon,
+            "professional" => BriefcaseIcon,
+            "casual" => SmileIcon,
+            "bullets" => BulletsIcon,
+            _ => ChecklistIcon
+        })).ToArray();
 
     private static readonly HashSet<string> EnglishWords = new(StringComparer.Ordinal)
     {
@@ -468,7 +467,7 @@ public sealed class SelectionActionsWindow : ThemedWindow
 
     private Button CreateTranslateButton()
     {
-        var target = IsClearlyEnglish(selected.Text) ? "Deutsch" : "Englisch";
+        var target = SelectionPresets.TranslateTarget(IsClearlyEnglish(selected.Text));
         var label = new TextBlock
         {
             Text = $"Auf {target} übersetzen ↗",

@@ -60,6 +60,23 @@ public static class SpeakerLabels
             ? segment
             : segment with { Text = Display(segment.Speaker) + ": " + segment.Text }).ToArray();
 
+    /// <summary>The distinct, display-ready speaker names (unknown speakers excluded).</summary>
+    public static IReadOnlyList<string> Speakers(IReadOnlyList<TranscriptSegment> segments) =>
+        segments.Select(segment => Display(segment.Speaker))
+            .Where(name => name.Length > 0 && name != "Unbekannt")
+            .Distinct(StringComparer.Ordinal)
+            .ToArray();
+
+    /// <summary>Renames speakers by their display name; empty targets keep the old name.</summary>
+    public static IReadOnlyList<TranscriptSegment> Rename(IReadOnlyList<TranscriptSegment> segments, IReadOnlyDictionary<string, string> mapping) =>
+        segments.Select(segment =>
+        {
+            var display = Display(segment.Speaker);
+            return mapping.TryGetValue(display, out var name) && !string.IsNullOrWhiteSpace(name)
+                ? segment with { Speaker = name.Trim() }
+                : segment;
+        }).ToArray();
+
     /// <summary>A short count for the Home row, or empty when nothing was labelled.</summary>
     public static string Summary(IReadOnlyList<TranscriptSegment> segments)
     {

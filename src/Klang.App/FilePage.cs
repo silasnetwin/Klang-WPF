@@ -14,6 +14,7 @@ public sealed partial class MainWindow
     private readonly List<string?> fileQueueSources=[];
     private readonly Dictionary<string,FileResult> fileResults=new(StringComparer.OrdinalIgnoreCase);
     private bool queuePaused;
+    private bool fileQueueIncludeSubfolders = true;
     private bool fileRowsHandlerAttached;
     private TaskCompletionSource? queueResume;
     private CancellationTokenSource? fileQueue;
@@ -77,8 +78,11 @@ public sealed partial class MainWindow
         formats.TextAlignment=TextAlignment.Center;formats.Margin=new Thickness(0,12,0,0);
         var chooseFiles=Ui.AsyncButton("Dateien wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFileDialog{Multiselect=true,Filter="Audio und Video|"+string.Join(';',SupportedFileExtensions.Select(extension=>"*"+extension))};if(dialog.ShowDialog()==true)await ProcessFilesAsync(dialog.FileNames);},true);
         var chooseFolder=Ui.AsyncButton("Ordner wählen…",async()=>{var dialog=new Microsoft.Win32.OpenFolderDialog();if(dialog.ShowDialog()==true)await ProcessFilesAsync([dialog.FolderName]);});
+        var subfolders=new CheckBox{Content="Unterordner durchsuchen",IsChecked=fileQueueIncludeSubfolders,Margin=new Thickness(0,8,0,0)};
+        subfolders.Checked+=(_,_)=>fileQueueIncludeSubfolders=true;
+        subfolders.Unchecked+=(_,_)=>fileQueueIncludeSubfolders=false;
         var dropStack=new StackPanel{HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        dropStack.Children.Add(dropGlyph);dropStack.Children.Add(dropTitle);dropStack.Children.Add(dropHint);dropStack.Children.Add(Ui.Row(chooseFiles,chooseFolder));dropStack.Children.Add(formats);
+        dropStack.Children.Add(dropGlyph);dropStack.Children.Add(dropTitle);dropStack.Children.Add(dropHint);dropStack.Children.Add(Ui.Row(chooseFiles,chooseFolder));dropStack.Children.Add(subfolders);dropStack.Children.Add(formats);
         var dashed=new System.Windows.Shapes.Rectangle{RadiusX=12,RadiusY=12,StrokeThickness=1,StrokeDashArray=new DoubleCollection{4,3},IsHitTestVisible=false};
         dashed.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty,"BorderStrong");
         var dropInner=new Grid();dropInner.Children.Add(dashed);dropInner.Children.Add(new Border{Child=dropStack,Padding=new Thickness(24,24,24,20)});
@@ -210,7 +214,7 @@ public sealed partial class MainWindow
         if(queueProgressBar is not null)queueProgressBar.Visibility=visible;
         if(queueProgress is not null)queueProgress.Visibility=visible;
     }
-    internal static IReadOnlyList<string> ExpandFileQueuePaths(IEnumerable<string> paths,ISet<string> extensions,ICollection<string>? issues=null)
+    internal static IReadOnlyList<string> ExpandFileQueuePaths(IEnumerable<string> paths,ISet<string> extensions,ICollection<string>? issues=null,bool includeSubfolders=true)
     {
         var files=new List<string>();
         foreach(var path in paths)
@@ -222,7 +226,7 @@ public sealed partial class MainWindow
             }
             if(Directory.Exists(path))
             {
-                foreach(var file in EnumerateSupportedFiles(path,extensions,issues))files.Add(file);
+                foreach(var file in EnumerateSupportedFiles(path,extensions,issues,includeSubfolders))files.Add(file);
             }
             else if(File.Exists(path))
             {
@@ -234,7 +238,7 @@ public sealed partial class MainWindow
         return files.Distinct(StringComparer.OrdinalIgnoreCase).ToList();
     }
 
-    private static IEnumerable<string> EnumerateSupportedFiles(string root,ISet<string> extensions,ICollection<string>? issues)
+    private static IEnumerable<string> EnumerateSupportedFiles(string root,ISet<string> extensions,ICollection<string>? issues,bool includeSubfolders=true)
     {
         var pending=new Stack<string>();
         pending.Push(root);
@@ -259,6 +263,7 @@ public sealed partial class MainWindow
                 }
                 if((attributes&FileAttributes.Directory)!=0)
                 {
+                    if(!includeSubfolders) continue;
                     if((attributes&FileAttributes.ReparsePoint)!=0)
                     {
                         issues?.Add($"Skipped linked folder '{child}' to avoid recursive loops.");
@@ -280,7 +285,7 @@ public sealed partial class MainWindow
             if(queueProgressBar is not null){queueProgressBar.Maximum=1;queueProgressBar.Value=0;}
             var extensions=new HashSet<string>(SupportedFileExtensions,StringComparer.OrdinalIgnoreCase);
             var issues=new List<string>();
-            var files=ExpandFileQueuePaths(paths,extensions,issues);
+            var files=ExpandFileQueuePaths(paths,extensions,issues,fileQueueIncludeSubfolders);
             fileRows.Clear();
             fileQueueSources.Clear();
             fileResults.Clear();
@@ -326,6 +331,16 @@ public sealed partial class MainWindow
                         {
                             using var speakers=new SpeakerDiarization();
                             var labeled=await speakers.LabelAsync(wave,result.Segments,speakerPath,token);
+                            var speakerNames=SpeakerLabels.Speakers(labeled);
+                            if(speakerNames.Count>0)
+                            {
+                                // The queue waits while the user names the voices; the mapping
+                                // then flows into TXT, SRT and VTT of this file.
+                                var owner=Application.Current?.MainWindow;
+                                var dialog=new SpeakerNamesWindow(owner,speakerNames){Owner=owner};
+                                if(dialog.ShowDialog()==true&&dialog.Result is {Count:>0} mapping)
+                                    labeled=SpeakerLabels.Rename(labeled,mapping);
+                            }
                             result=result with{Segments=SpeakerLabels.Prefix(labeled),Text=SpeakerLabels.Text(labeled)};
                         }
                         catch(Exception error) when(error is not OperationCanceledException){SafeLog.Write("FileSpeakerLabels",error);}

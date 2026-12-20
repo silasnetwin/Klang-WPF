@@ -211,6 +211,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private bool groqKeyLoaded;
     private bool groqKeyInvalid;
     private readonly LocalGrammarService localGrammar;
+    private readonly CliEnhancementEngine cliEnhancement;
     private Task preparationTask=Task.CompletedTask;
     private RecordingOverlay? overlay;
     private string status = "Ready when you are", lastText = "";
@@ -245,6 +246,13 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private IReadOnlyList<TranscriptSegment> speakerSegments=[];
     /// <summary>Speaker-labelled turns of the last dictation, shown on Home. Never part of the inserted text.</summary>
     public IReadOnlyList<TranscriptSegment> LastSpeakerSegments=>speakerSegments;
+    /// <summary>Renames the displayed dictation speakers; the inserted text is untouched.</summary>
+    public void RenameLastSpeakers(IReadOnlyDictionary<string,string> mapping)
+    {
+        if(speakerSegments.Count==0)return;
+        speakerSegments=SpeakerLabels.Rename(speakerSegments,mapping);
+        Changed(nameof(LastSpeakerSegments));
+    }
     private string livePreview="";
     public string LivePreview { get => livePreview; private set { livePreview=value; Changed(); } }
     private CancellationTokenSource? previewCts;
@@ -254,6 +262,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, IClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null,NoteRepository? notes=null,DiscordPresence? discordPresence=null,ICredentialStore? credentials=null,ICloudTranscriptionProvider? cloud=null)
     {
         localGrammar=grammar??new LocalGrammarService();
+        cliEnhancement=new CliEnhancementEngine(settings);
         Settings = settings; SettingsStore = settingsStore; History = history; Notes=notes??new NoteRepository();Models = models; Audio = audio; Speech = speech; Enhancement = enhancement; Clipboard = clipboard; this.insertion = insertion; this.hotkeys = hotkeys; this.ducker = ducker; this.discordPresence = discordPresence;
         this.credentials=credentials??new InMemoryCredentialStore();
         local=new LocalTranscriptionProvider(Models,Speech,Settings,AvailableSpeechModels);
@@ -596,6 +605,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public void WarmEnhancement() => _=WarmEnhancementAsync();
     private async Task WarmEnhancementAsync()
     {
+        if (Settings.CliEnhancementEnabled) return;
         try
         {
             var model = Models.Catalog.FirstOrDefault(m => m.Engine == "llama.cpp" && Models.IsInstalled(m));
@@ -912,11 +922,24 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             .ToList();
     public async Task<string> EnhanceAsync(string text, string instruction, CancellationToken token,bool preserveDetails=true,bool formatOutput=true)
     {
-        var model = Models.Catalog.FirstOrDefault(m => m.Engine == "llama.cpp"&&Models.IsInstalled(m))??Models.Catalog.First(m=>m.Engine=="llama.cpp");
-        if (!Models.IsInstalled(model)) throw new InvalidOperationException("Download the local writing model from Models to use enhancement.");
-        await Models.EnsureVerifiedAsync(model,token);
-        var result=await Enhancement.EnhanceAsync(text, instruction + " Preferred names and terms: " + string.Join(", ", Settings.CustomWords), Models.PathFor(model), Settings.KeepEnhancementLoaded, token);
-        if(preserveDetails&&!OutputPipeline.PreservesProtectedDetails(text,result,Settings.CustomWords))throw new InvalidDataException("The writing model changed a protected name, number or time. Your original text was kept.");
+        var fullInstruction = instruction + " Preferred names and terms: " + string.Join(", ", Settings.CustomWords);
+        string result;
+        if (Settings.CliEnhancementEnabled)
+        {
+            // Explicitly chosen external tool: no local model or download is required.
+            result = await cliEnhancement.EnhanceAsync(text, fullInstruction, "", false, token);
+        }
+        else
+        {
+            var model = Models.Catalog.FirstOrDefault(m => m.Engine == "llama.cpp"&&Models.IsInstalled(m))??Models.Catalog.First(m=>m.Engine=="llama.cpp");
+            if (!Models.IsInstalled(model)) throw new InvalidOperationException("Download the local writing model from Models to use enhancement.");
+            await Models.EnsureVerifiedAsync(model,token);
+            result=await Enhancement.EnhanceAsync(text, fullInstruction, Models.PathFor(model), Settings.KeepEnhancementLoaded, token);
+        }
+        if(preserveDetails&&!OutputPipeline.PreservesProtectedDetails(text,result,Settings.CustomWords))
+            throw new InvalidDataException(Settings.CliEnhancementEnabled
+                ?"The CLI changed a protected name, number or time. Your original text was kept."
+                :"The writing model changed a protected name, number or time. Your original text was kept.");
         return formatOutput?OutputPipeline.Format(result,Settings.OutputCasing):result;
     }
     private async Task<bool> InsertAsync(InsertionTarget destination, string text, CancellationToken token,Action<string>? phase=null)

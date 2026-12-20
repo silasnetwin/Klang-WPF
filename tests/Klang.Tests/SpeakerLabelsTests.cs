@@ -56,6 +56,17 @@ public sealed class SpeakerLabelsTests
     }
 
     [Fact]
+    public void RenameUsesDisplayNamesAndKeepsOthers()
+    {
+        var segments = new[] { Segment(0, 1, "a", "Speaker 1"), Segment(1, 2, "b", "Speaker 2") };
+        Assert.Equal(["Sprecher 1", "Sprecher 2"], SpeakerLabels.Speakers(segments));
+        var renamed = SpeakerLabels.Rename(segments, new Dictionary<string, string> { ["Sprecher 1"] = "Anna", ["Sprecher 2"] = " " });
+        Assert.Equal("Anna", renamed[0].Speaker);
+        Assert.Equal("Speaker 2", renamed[1].Speaker);
+        Assert.Equal(["Anna", "Sprecher 2"], SpeakerLabels.Speakers(renamed));
+    }
+
+    [Fact]
     public void UnknownSpeakerStaysReadable()
     {
         Assert.Equal("Unbekannt", SpeakerLabels.Display("Unknown speaker"));
