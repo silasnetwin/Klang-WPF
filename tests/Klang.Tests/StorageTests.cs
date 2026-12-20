@@ -47,6 +47,28 @@ public sealed class StorageTests : IDisposable
     }
     [Theory][InlineData("{\"Language\":null}")][InlineData("{\"PlainHotkey\":null}")][InlineData("{\"SchemaVersion\":\"wrong\"}")][InlineData("[]")]
     public void StructurallyInvalidSettingsRecoverWithoutCrashing(string json){Directory.CreateDirectory(directory);File.WriteAllText(Path.Combine(directory,"settings.json"),json);var store=new SettingsStore(directory);Assert.Equal(SpeechQuality.Balanced,store.Load().Quality);Assert.NotNull(store.RecoveryMessage);}
+    [Fact]
+    public void SpeakerSegmentsRoundTripSeparatelyFromTheText()
+    {
+        var db=new HistoryRepository(directory);
+        var segments=new[]
+        {
+            new TranscriptSegment(TimeSpan.Zero,TimeSpan.FromSeconds(2),"Hallo","Sprecher 1"),
+            new TranscriptSegment(TimeSpan.FromSeconds(2),TimeSpan.FromSeconds(4),"Welt","Sprecher 2")
+        };
+        var entry=new HistoryEntry(0,DateTimeOffset.Now,"Hallo Welt","",4,"de","Notepad.exe","test"){Segments=segments};
+        db.Add(entry,true);
+        var stored=Assert.Single(db.Search());
+        Assert.Equal(2,stored.Segments.Count);
+        Assert.Equal("Sprecher 2",stored.Segments[1].Speaker);
+        // The inserted text stays exactly as delivered.
+        Assert.Equal("Hallo Welt",stored.Text);
+        Assert.True(db.UpdateSegments(stored.Id,new[]{stored.Segments[0] with {Speaker="Anna"}}));
+        var renamed=Assert.Single(db.Search());
+        Assert.Equal("Anna",Assert.Single(renamed.Segments).Speaker);
+        Assert.Equal("Hallo Welt",renamed.Text);
+    }
+
     [Fact] public void ALockedSettingsFileFallsBackForTheSessionInsteadOfCrashing()
     {
         Directory.CreateDirectory(directory);

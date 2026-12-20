@@ -15,6 +15,7 @@ public sealed partial class MainWindow : ThemedWindow
     {
         public string DisplayText=>Entry.Text;
         public string MetaText=>$"{Entry.Timestamp.LocalDateTime.ToString("dd.MM.yyyy HH:mm",HomeCulture)} · {HomeAppName(Entry.Application)}";
+        public Visibility SpeakerVisibility=>Entry.Segments.Count>0?Visibility.Visible:Visibility.Collapsed;
         /// <summary>Friendly date heading used by the history grouping.</summary>
         public string GroupLabel=>GroupDate==DateOnly.FromDateTime(DateTime.Today)?"Heute"
             :GroupDate==DateOnly.FromDateTime(DateTime.Today.AddDays(-1))?"Gestern"
@@ -2201,6 +2202,15 @@ public sealed partial class MainWindow : ThemedWindow
             catch(Exception error){c.Notify("Konnte nicht kopieren: "+error.Message);}
         });
         var editRow=new RelayCommand(parameter=>{ if(parameter is HistoryDisplayRow row) c.OpenTextEditor(row.Entry.Text); });
+        var renameRow=new RelayCommand(parameter=>
+        {
+            if(parameter is not HistoryDisplayRow row)return;
+            var owner=Application.Current?.MainWindow;
+            var dialog=new SpeakerNamesWindow(owner,SpeakerLabels.Speakers(row.Entry.Segments),null,row.Entry.Segments){Owner=owner};
+            if(dialog.ShowDialog()!=true||dialog.Result is not {Count:>0} mapping)return;
+            c.History.UpdateSegments(row.Entry.Id,SpeakerLabels.Rename(row.Entry.Segments,mapping));
+            RefreshAsync();
+        });
         static FrameworkElementFactory RowIcon(string geometry,double thickness)
         {
             var path=new FrameworkElementFactory(typeof(System.Windows.Shapes.Path));
@@ -2240,6 +2250,10 @@ public sealed partial class MainWindow : ThemedWindow
         editRowButton.SetValue(FrameworkElement.MarginProperty,new Thickness(2,0,0,0));
         actions.AppendChild(copyRowButton);
         actions.AppendChild(editRowButton);
+        var renameRowButton=RowAction("Sprecher umbenennen","M2,5 H5 L9,2 V12 L5,9 H2 Z M11,4 A4,4 0 0 1 11,10",1.3d,renameRow);
+        renameRowButton.SetValue(FrameworkElement.MarginProperty,new Thickness(2,0,0,0));
+        renameRowButton.SetBinding(FrameworkElement.VisibilityProperty,new Binding(nameof(HistoryDisplayRow.SpeakerVisibility)));
+        actions.AppendChild(renameRowButton);
         var cardBorder = new FrameworkElementFactory(typeof(Border));
         cardBorder.SetValue(Border.CornerRadiusProperty, new CornerRadius(Ui.Tokens.RadiusCard));
         cardBorder.SetValue(Border.PaddingProperty, new Thickness(16,12,20,12));
@@ -2321,7 +2335,7 @@ public sealed partial class MainWindow : ThemedWindow
             if(dialog.ShowDialog()!=true)return;
             try
             {
-                File.WriteAllText(dialog.FileName,string.Join("\n\n",rows.Select(entry=>$"{entry.Timestamp.LocalDateTime:g} · {entry.Application} · {entry.Language}\n{entry.Text}")));
+                File.WriteAllText(dialog.FileName,string.Join("\n\n",rows.Select(entry=>$"{entry.Timestamp.LocalDateTime:g} · {entry.Application} · {entry.Language}\n{(entry.Segments.Count>0?SpeakerLabels.Text(entry.Segments):entry.Text)}")));
                 c.Inform("Verlauf exportiert: "+dialog.FileName);
             }
             catch(Exception error) when(error is IOException or UnauthorizedAccessException){c.Notify("Export fehlgeschlagen: "+error.Message);}

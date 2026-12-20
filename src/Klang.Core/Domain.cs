@@ -419,6 +419,8 @@ public sealed record HistoryEntry(long Id, DateTimeOffset Timestamp, string Orig
     public double? RecognitionSeconds {get;init;}
     public double? InsertionSeconds {get;init;}
     public string? DeliveryId {get;init;}
+    /// <summary>Speaker-labelled turns kept separately from the inserted text.</summary>
+    public IReadOnlyList<TranscriptSegment> Segments {get;init;}=[];
     public string Text => string.IsNullOrWhiteSpace(Enhanced) ? Original : Enhanced;
     public int WordCount => InsightsMetrics.WordCount(Text);
     public override string ToString() => $"{Timestamp.LocalDateTime:g}  ·  {Application}\n{Text}";

@@ -135,6 +135,28 @@ public sealed class HistoryRepository
             CREATE INDEX IF NOT EXISTS idx_history_application ON history(application);
             """;
         cmd.ExecuteNonQuery();
+        // Additive migration: speaker turns are stored beside the text, never inside it.
+        using (var check = db.CreateCommand())
+        {
+            check.CommandText = "PRAGMA table_info(history);";
+            var hasSegments = false;
+            using (var reader = check.ExecuteReader())
+                while (reader.Read()) if (string.Equals(reader.GetString(1), "segments", StringComparison.OrdinalIgnoreCase)) { hasSegments = true; break; }
+            if (!hasSegments)
+            {
+                using var alter = db.CreateCommand();
+                alter.CommandText = "ALTER TABLE history ADD COLUMN segments TEXT NOT NULL DEFAULT '';";
+                alter.ExecuteNonQuery();
+            }
+        }
+    }
+    private static string SerializeSegments(IReadOnlyList<TranscriptSegment>? segments) =>
+        segments is { Count: > 0 } ? JsonSerializer.Serialize(segments) : "";
+    private static IReadOnlyList<TranscriptSegment> DeserializeSegments(string? json)
+    {
+        if (string.IsNullOrWhiteSpace(json)) return [];
+        try { return JsonSerializer.Deserialize<List<TranscriptSegment>>(json) ?? []; }
+        catch (JsonException) { return []; }
     }
     private SqliteConnection Open() { var db = new SqliteConnection(connectionString); db.Open(); return db; }
     public bool AddDeliveredDictation(HistoryEntry entry,DeliveryOutcome outcome,bool storeText,int retentionDays=0)
@@ -155,10 +177,10 @@ public sealed class HistoryRepository
             if(cmd.ExecuteNonQuery()==0)return;
         }
         cmd.Parameters.AddWithValue("$stamp", entry.Timestamp.ToUniversalTime().ToString("O")); cmd.Parameters.AddWithValue("$original", entry.Original); cmd.Parameters.AddWithValue("$enhanced", entry.Enhanced);
-        cmd.Parameters.AddWithValue("$duration", entry.Duration); cmd.Parameters.AddWithValue("$language", entry.Language); cmd.Parameters.AddWithValue("$application", entry.Application); cmd.Parameters.AddWithValue("$model", entry.Model); cmd.Parameters.AddWithValue("$words", entry.WordCount);
+        cmd.Parameters.AddWithValue("$duration", entry.Duration); cmd.Parameters.AddWithValue("$language", entry.Language); cmd.Parameters.AddWithValue("$application", entry.Application); cmd.Parameters.AddWithValue("$model", entry.Model); cmd.Parameters.AddWithValue("$words", entry.WordCount); cmd.Parameters.AddWithValue("$segments", SerializeSegments(entry.Segments));
         if (storeText)
         {
-            cmd.CommandText = "INSERT INTO history(stamp,original,enhanced,duration,language,application,model) VALUES($stamp,$original,$enhanced,$duration,$language,$application,$model)"; cmd.ExecuteNonQuery();
+            cmd.CommandText = "INSERT INTO history(stamp,original,enhanced,duration,language,application,model,segments) VALUES($stamp,$original,$enhanced,$duration,$language,$application,$model,$segments)"; cmd.ExecuteNonQuery();
         }
         cmd.CommandText = "INSERT INTO statistics VALUES($language,$application,$model,1,$duration,$words) ON CONFLICT(language,application,model) DO UPDATE SET dictations=dictations+1,duration=duration+$duration,words=words+$words";
         cmd.ExecuteNonQuery();
@@ -217,7 +239,11 @@ public sealed class HistoryRepository
         cmd.Parameters.AddWithValue("$q", "%" + query.Replace("~", "~~").Replace("%", "~%").Replace("_", "~_") + "%");
         cmd.Parameters.AddWithValue("$after", after?.ToUniversalTime().ToString("O") ?? ""); cmd.Parameters.AddWithValue("$before", before?.ToUniversalTime().ToString("O") ?? "9999"); cmd.Parameters.AddWithValue("$lang", language); cmd.Parameters.AddWithValue("$app", application);
         using var reader = cmd.ExecuteReader(); var result = new List<HistoryEntry>();
-        while (reader.Read()) result.Add(new(reader.GetInt64(0), DateTimeOffset.Parse(reader.GetString(1)), reader.GetString(2), reader.GetString(3), reader.GetDouble(4), reader.GetString(5), reader.GetString(6), reader.GetString(7)));
+        while (reader.Read())
+            result.Add(new(reader.GetInt64(0), DateTimeOffset.Parse(reader.GetString(1)), reader.GetString(2), reader.GetString(3), reader.GetDouble(4), reader.GetString(5), reader.GetString(6), reader.GetString(7))
+            {
+                Segments = reader.FieldCount > 8 ? DeserializeSegments(reader.GetString(8)) : []
+            });
         return result;
     }
     public void Delete(long id) { using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "DELETE FROM history WHERE id=$id"; cmd.Parameters.AddWithValue("$id", id); if(cmd.ExecuteNonQuery()>0)Changed?.Invoke(); }
@@ -231,9 +257,20 @@ public sealed class HistoryRepository
     {
         if(entry.Id<=0||!double.IsFinite(entry.Duration)||entry.Duration<0)throw new ArgumentException("Invalid retained history entry.");
         using var db=Open();using var command=db.CreateCommand();
-        command.CommandText="INSERT OR IGNORE INTO history(id,stamp,original,enhanced,duration,language,application,model) VALUES($id,$stamp,$original,$enhanced,$duration,$language,$application,$model)";
-        command.Parameters.AddWithValue("$id",entry.Id);command.Parameters.AddWithValue("$stamp",entry.Timestamp.ToUniversalTime().ToString("O"));command.Parameters.AddWithValue("$original",entry.Original);command.Parameters.AddWithValue("$enhanced",entry.Enhanced);command.Parameters.AddWithValue("$duration",entry.Duration);command.Parameters.AddWithValue("$language",entry.Language);command.Parameters.AddWithValue("$application",entry.Application);command.Parameters.AddWithValue("$model",entry.Model);
+        command.CommandText="INSERT OR IGNORE INTO history(id,stamp,original,enhanced,duration,language,application,model,segments) VALUES($id,$stamp,$original,$enhanced,$duration,$language,$application,$model,$segments)";
+        command.Parameters.AddWithValue("$id",entry.Id);command.Parameters.AddWithValue("$stamp",entry.Timestamp.ToUniversalTime().ToString("O"));command.Parameters.AddWithValue("$original",entry.Original);command.Parameters.AddWithValue("$enhanced",entry.Enhanced);command.Parameters.AddWithValue("$duration",entry.Duration);command.Parameters.AddWithValue("$language",entry.Language);command.Parameters.AddWithValue("$application",entry.Application);command.Parameters.AddWithValue("$model",entry.Model);command.Parameters.AddWithValue("$segments",SerializeSegments(entry.Segments));
         return command.ExecuteNonQuery()==1;
+    }
+    /// <summary>Stores a renamed speaker list without touching the inserted text.</summary>
+    public bool UpdateSegments(long id,IReadOnlyList<TranscriptSegment> segments)
+    {
+        if(id<=0)throw new ArgumentException("Invalid history entry.");
+        using var db=Open();using var command=db.CreateCommand();
+        command.CommandText="UPDATE history SET segments=$segments WHERE id=$id";
+        command.Parameters.AddWithValue("$id",id);command.Parameters.AddWithValue("$segments",SerializeSegments(segments));
+        var changed=command.ExecuteNonQuery()==1;
+        if(changed)Changed?.Invoke();
+        return changed;
     }
     public void ClearHistory() { using var db = Open(); using var cmd = db.CreateCommand(); cmd.CommandText = "PRAGMA secure_delete=ON; DELETE FROM history; PRAGMA wal_checkpoint(TRUNCATE); VACUUM;"; cmd.ExecuteNonQuery(); Changed?.Invoke(); }
     public void ResetStatistics()

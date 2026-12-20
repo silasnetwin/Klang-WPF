@@ -852,7 +852,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                     processingSeconds=dictationTimings.TryGetValue("T3",out var stoppedAt)&&measuredElapsed.HasValue?(verifiedAt-stoppedAt).TotalSeconds:null;
                 }
                 var historyEntry=new HistoryEntry(0, DateTimeOffset.UtcNow, result.Text, improved, AudioFiles.Duration(recording).TotalSeconds, result.Language, target!.Executable, LastSpeechModel)
-                    {ElapsedSeconds=measuredElapsed,ProcessingSeconds=processingSeconds,RecognitionSeconds=recognitionSeconds,InsertionSeconds=insertionSeconds,DeliveryId=dictationDeliveryId};
+                    {ElapsedSeconds=measuredElapsed,ProcessingSeconds=processingSeconds,RecognitionSeconds=recognitionSeconds,InsertionSeconds=insertionSeconds,DeliveryId=dictationDeliveryId,Segments=speakerSegments};
                 if(!assumed)await Task.Run(()=>{try{History.AddDeliveredDictation(historyEntry,DeliveryOutcome.Confirmed,Settings.StoreHistory,Settings.HistoryRetentionDays);}catch(Exception error){SafeLog.Write("History",error);}});
             }
             else CompleteTimings(false);
