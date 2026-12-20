@@ -61,10 +61,20 @@ public sealed class SmartEnhancementTests
     }
 
     [Fact]
+    public void ChatMessageResolvesTheCorrectionAndStaysCompact()
+    {
+        const string input = "Hey Anna, äh, ich schicke dir die Folien morgen früh, ach nee, heute Nachmittag. Danke fürs Warten!";
+        const string expected = "Hey Anna, ich schicke dir die Folien heute Nachmittag.\nDanke fürs Warten!";
+        Assert.Equal(expected, OutputPipeline.Prepare(input, new AppSettings { RemoveFillers = false }));
+        Assert.Equal(expected, OutputPipeline.Prepare(input, new AppSettings { RemoveFillers = false }, surface: WritingSurface.Chat));
+    }
+
+    [Fact]
     public void MessageGreetingStaysOnTheSameLine()
     {
+        // The greeting stays inline; only the closing courtesy moves to the next line.
         const string message = "Hey Anna, ich schicke dir die Folien heute Nachmittag. Danke fürs Warten!";
-        Assert.Equal(message, OutputPipeline.Prepare(message, Settings));
+        Assert.Equal("Hey Anna, ich schicke dir die Folien heute Nachmittag.\nDanke fürs Warten!", OutputPipeline.Prepare(message, Settings));
     }
 
     [Fact]

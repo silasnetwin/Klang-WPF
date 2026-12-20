@@ -10,8 +10,8 @@ internal static class ExplicitSelfCorrections
     private static readonly TimeSpan Deadline=TimeSpan.FromMilliseconds(25);
     private const string Sep=@"[\s,;:.!–—-]+";
     private const string Mean=@"(?:ich\s+mein(?:e|te)?(?:\s+eigentlich)?|i\s+mean|i\s+meant)";
-    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry|quatsch|falsch|nee)[\s,;]+(?:doch[\s,;]+)?"+Mean+@"|"+Mean+@"|ach\s+ne(?:in|e)|(?:äh|ähm|eh)[\s,;]+nein|nee[\s,;]+doch|nein[\s,;]+doch|nein|nee|no|sorry|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction)";
-    private const string Strong=@"(?:(?:nein|no|sorry|quatsch|falsch|korrigiere|nochmal)[\s,;]+"+Mean+@"|"+Mean+@"|ach\s+nein|(?:äh|ähm|eh)[\s,;]+nein|nein[\s,;]+doch|nein|no|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|genauer\s+gesagt|besser\s+gesagt|nochmal|scratch\s+that|correction)";
+    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry|quatsch|falsch|nee)[\s,;]+(?:doch[\s,;]+)?"+Mean+@"|"+Mean+@"|ach\s+ne(?:in|e)|(?:äh|ähm|eh)[\s,;]+nein|nee[\s,;]+doch|nein[\s,;]+doch|nein\s+warte|oder\s+besser|nein|nee|no|sorry|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction)";
+    private const string Strong=@"(?:(?:nein|no|sorry|quatsch|falsch|korrigiere|nochmal)[\s,;]+"+Mean+@"|"+Mean+@"|ach\s+nein|(?:äh|ähm|eh)[\s,;]+nein|nein[\s,;]+doch|nein\s+warte|oder\s+besser|nein|no|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|genauer\s+gesagt|besser\s+gesagt|nochmal|scratch\s+that|correction)";
     private const string Marker=Sep+Mark+Sep;
     private const string StrongMarker=Sep+Strong+Sep;
     private const string Day=@"(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
@@ -28,7 +28,9 @@ internal static class ExplicitSelfCorrections
     private const string Entity=@"(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\.NET)(?:\s+(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\d{1,2})){0,2}?";
 
     private static Regex Rx(string expression)=>new(expression,Options,Deadline);
-    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|nee|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction)\b");
+    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|nee|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction|nein\s+warte|oder\s+besser)\b");
+    /// <summary>Hesitation sounds are noise around a resolved correction, not content.</summary>
+    private static readonly Regex Hesitation=Rx(@"(?:^|(?<=[\s,;:]))(?:äh+m?|ähem|uhm?|hm+)(?=[\s,;:!?.]|$)[\s,;:]*");
     private static readonly Regex UnsafeContext=Rx(@"\b(?:Beispiel|Wort|Ausdruck|phrase|example|sagte|sagt|said|says|fragte|asked|zitiere|quote|nicht|kein|keine|not|never|don['’]t)\b");
     private static readonly Regex TimeOfDay=Rx(@"\b(?<old>"+DayPhrase+@")"+Marker+@"(?<new>"+DayPhrase+@")");
     private static readonly Regex Weekdays=Rx(@"\b(?<prefix>am\s+|on\s+)(?<old>"+Day+@")"+Sep+@"(?:"+Mark+@"|neinen)"+Sep+@"(?:(?:am|on)\s+)?(?<new>"+Day+@")(?=\s*(?:[.!?]*\s*$|(?:um|at)\s+))");
@@ -59,6 +61,9 @@ internal static class ExplicitSelfCorrections
                 result=ApplyOnce(result);
                 if(string.Equals(result,before,StringComparison.Ordinal))break;
             }
+            // Only after a real correction: drop "äh/ähm" around the resolved statement.
+            if(!string.Equals(result,text,StringComparison.Ordinal))
+                result=Hesitation.Replace(result,"").Trim();
             // Punctuation-only whitespace repair: do not split numbers, identifiers, URLs or full stops.
             return CommaSpacing.Replace(result,", ");
         }

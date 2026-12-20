@@ -101,6 +101,8 @@ public class SelfCorrectionTests
     [InlineData("We meet at 10, scratch that, at 11.","We meet at 11.")]
     [InlineData("Mein Name ist Simon, ich meinte eigentlich Mara.","Mein Name ist Mara.")]
     [InlineData("Ich komme am Montag, eher am Dienstag.","Ich komme am Dienstag.")]
+    [InlineData("Ich komme um 10, nein warte, um 11 Uhr.","Ich komme um 11 Uhr.")]
+    [InlineData("Ich brauche 5 Stück, oder besser 6 Stück.","Ich brauche 6 Stück.")]
     // A distant "nicht" no longer blocks a clear local correction.
     [InlineData("Ich sage das nicht, um dich zu ärgern, sondern weil ich es wirklich ernst meine und alles weitere später kommt: Ich komme um 10, nein um 11 Uhr.","Ich sage das nicht, um dich zu ärgern, sondern weil ich es wirklich ernst meine und alles weitere später kommt: Ich komme um 11 Uhr.")]
     // Chains supersede one value per pass; mixed slots resolve in the same pass.

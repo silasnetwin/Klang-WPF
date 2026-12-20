@@ -20,6 +20,8 @@ public static class MessageFormatting
     private static readonly Regex SignOff = new(@"(?<sign>mit\s+freundlichen\s+gr(?:ü|ue)(?:ß|ss)en|freundliche\s+gr(?:ü|ue)(?:ß|ss)e|viele\s+gr(?:ü|ue)(?:ß|ss)e|beste\s+gr(?:ü|ue)(?:ß|ss)e|herzliche\s+gr(?:ü|ue)(?:ß|ss)e|liebe\s+gr(?:ü|ue)(?:ß|ss)e|kind\s+regards|best\s+regards|warm\s+regards|regards|vg|mfg)\s*[,\-–]?\s*(?<name>(?:[\p{L}][\p{L}\.\-']*\s*){0,4})[.!]?\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
     private static readonly Regex SentenceStart = new(@"(^|[.!?]\s+)([\p{Ll}])", RegexOptions.CultureInvariant, Timeout);
     private static readonly Regex DayPart = new(@"\b(heute|morgen|gestern|vorgestern|übermorgen)\s+(vormittag|mittag|nachmittag|abend|nacht)\b", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
+    // Chat keeps a closing courtesy on its own line, with a single line break.
+    private static readonly Regex ChatClosing = new(@"^(?<main>.+?[.!?])\s+(?<close>(?:danke|thanks|bis|viele\s+gr(?:ü|ue)(?:ß|ss)e|liebe\s+gr(?:ü|ue)(?:ß|ss)e|beste\s+gr(?:ü|ue)(?:ß|ss)e)\b[^.!?]*[.!?]?)$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant, Timeout);
     private static readonly HashSet<string> GreetingStop = new(StringComparer.OrdinalIgnoreCase)
     {
         "ich","wir","du","ihr","es","sie","er","vielen","danke","hiermit","das","dies","heute","anbei","hier",
@@ -88,7 +90,9 @@ public static class MessageFormatting
             // A bare greeting is not a message body: never turn "Hallo!" into "Hallo, ".
             if (greeting is not null && signOff is null && rest.Length == 0) return text;
 
-            var email = surface == WritingSurface.Email || (greeting is not null && FormalGreeting.IsMatch(greeting)) || signOff is not null;
+            // A messenger keeps single line breaks even when a sign-off was dictated.
+            var email = surface == WritingSurface.Email
+                || (surface != WritingSurface.Chat && ((greeting is not null && FormalGreeting.IsMatch(greeting)) || signOff is not null));
             var body = email ? Sentence(rest) : Chat(rest);
             if (email && greeting is not null) body = LowercaseGreetingStart(body);
             var greetingText = greeting is null ? "" : TitleCase(greeting);
@@ -103,7 +107,9 @@ public static class MessageFormatting
                 if (signText.Length > 0) parts.Add(signText + (nameText.Length > 0 ? "\n" + nameText : ""));
                 return string.Join("\n\n", parts);
             }
-            return (greetingText.Length > 0 ? greetingText + ", " : "") + body;
+            var chat = (greetingText.Length > 0 ? greetingText + ", " : "") + body;
+            if (signText.Length > 0) chat = chat.TrimEnd() + "\n" + signText + (nameText.Length > 0 ? "\n" + nameText : "");
+            return chat;
         }
         catch (RegexMatchTimeoutException) { return text; }
     }
@@ -128,7 +134,9 @@ public static class MessageFormatting
         // The message body continues after "Greeting, " - only new sentences are capitalised.
         value = Regex.Replace(value, @"(?<=[.!?]\s)([\p{Ll}])", match => char.ToUpperInvariant(match.Groups[1].Value[0]).ToString(),
             RegexOptions.CultureInvariant, Timeout);
-        return Finish(value);
+        value = Finish(value);
+        var closing = ChatClosing.Match(value);
+        return closing.Success ? closing.Groups["main"].Value.Trim() + "\n" + closing.Groups["close"].Value.Trim() : value;
     }
 
     /// <summary>

@@ -107,6 +107,8 @@ public sealed partial class AppController
 
     private async Task<string> ComputeTextTransformAsync(string text, RewriteAction? action, string instruction, string language, CancellationToken token)
     {
+        // Resolve explicit self-corrections once for every action, model or not.
+        text = SpeechCleanup.Correct(text);
         // Deterministic actions never wait for a model: the German dictionary pipeline and
         // list formatting finish in well under a millisecond.
         var instant = action?.Id switch
@@ -137,7 +139,7 @@ public sealed partial class AppController
             ? OutputPipeline.EditingInstruction(Settings, "", new(text, SpokenAction.ChatGptPrompt))
             : action?.Instruction ?? instruction;
         MarkModelUse();
-        return await EnhanceAsync(text, command + " Return only the revised text.", token);
+        return await EnhanceAsync(text, command + " Resolve explicit spoken self-corrections (ach nee, ich meine, nein warte, oder besser, bzw.) by keeping only the corrected statement and dropping hesitation sounds (äh, ähm). Return only the revised text.", token);
     }
 
     private static string? ShortenDeterministically(string text)
