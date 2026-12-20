@@ -63,6 +63,7 @@ public class TextPipelineTests
     [InlineData("Wir treffen uns morgen um elf. Übersetze das ins Englische.", SpokenAction.Translate, "English", "Wir treffen uns morgen um elf")]
     [InlineData("Mara arbeitet an Klang. Übersetz das ins Französische.", SpokenAction.Translate, "French", "Mara arbeitet an Klang")]
     [InlineData("Schreibe eine App. Mach mir daraus einen Prompt für ChatGPT.", SpokenAction.ChatGptPrompt, null, "Schreibe eine App")]
+    [InlineData("Das ist ein langer Satz. Mach daraus Stichpunkte.", SpokenAction.Bullets, null, "Das ist ein langer Satz")]
     [InlineData("I need help planning my trip. Turn this into a ChatGPT prompt.", SpokenAction.ChatGptPrompt, null, "I need help planning my trip")]
     public void ExplicitTrailingInstructionsAreSeparated(string text, SpokenAction action, string? language, string content)
     {
@@ -77,10 +78,20 @@ public class TextPipelineTests
     [InlineData("Hello Anna. Put that in French.", "French", "Hello Anna")]
     [InlineData("Hello Anna. Translate this into Spanish.", "Spanish", "Hello Anna")]
     [InlineData("Hello Anna. Give me that in English.", "English", "Hello Anna")]
+    [InlineData("Hallo Anna, passt dir Freitag um zehn? Schreib das bitte auf Englisch.", "English", "Hallo Anna, passt dir Freitag um zehn")]
     public void NaturalTrailingTranslationRequestsAreSeparated(string text, string language, string content)
     {
         var result = SpokenInstructions.Parse(text);
         Assert.Equal(SpokenAction.Translate, result.Action); Assert.Equal(language, result.Language); Assert.Equal(content, result.Content);
+        Assert.DoesNotContain("Englisch", result.Content, StringComparison.OrdinalIgnoreCase);
+    }
+
+    [Fact]
+    public void AClosingProfessionalRequestBecomesItsOwnAction()
+    {
+        var result = SpokenInstructions.Parse("Die Zahlen sind final. Formuliere das professioneller.");
+        Assert.Equal(SpokenAction.Professional, result.Action);
+        Assert.Equal("Die Zahlen sind final", result.Content);
     }
     [Fact]
     public void NaturalLongGermanTranslationRequestKeepsOnlyTheDictatedContent()

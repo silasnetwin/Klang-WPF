@@ -1549,6 +1549,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         SpokenAction.Bullets=>"Making a bullet list…",
         SpokenAction.ProfessionalEmail=>"Writing your email…",
         SpokenAction.Friendly=>"Rewriting friendlier…",
+        SpokenAction.Professional=>"Formuliere professioneller…",
         SpokenAction.SpellingOnly=>"Correcting spelling…",
         SpokenAction.Grammar=>"Correcting grammar locally…",
         SpokenAction.Format=>"Improving formatting…",

@@ -13,7 +13,7 @@ public static class SpeechProfiles
         _ => "Recommended · better recognition of natural everyday speech"
     };
 }
-public enum SpokenAction { None, Translate, ChatGptPrompt, Lowercase, Uppercase, RemoveFillers, Bullets, ProfessionalEmail, Friendly, SpellingOnly, Summarize, Grammar, Format, Shorten }
+public enum SpokenAction { None, Translate, ChatGptPrompt, Lowercase, Uppercase, RemoveFillers, Bullets, ProfessionalEmail, Professional, Friendly, SpellingOnly, Summarize, Grammar, Format, Shorten }
 public sealed record SpokenRequest(string Content, SpokenAction Action, string? Language = null);
 
 /// <summary>Describes how a spoken command is carried out.</summary>
@@ -32,6 +32,7 @@ public static class SpokenActions
         {
             SpokenAction.Bullets => "Turn the source into a bullet list. Keep exactly the same information, names, numbers and requests. Do not invent, merge or drop items.",
             SpokenAction.ProfessionalEmail => "Rewrite the source as a professional email. Keep the same facts, names, numbers, requests and commitments. Do not invent a subject line, a greeting, a closing or a signature that the source does not contain. Output only the email body.",
+            SpokenAction.Professional => "Rewrite the source in a professional, clear tone. Keep the same facts, names, numbers, requests and commitments. Do not add a subject line, greeting, signature or information that was not spoken.",
             SpokenAction.Friendly => "Rewrite the source in a warmer, friendlier tone. Keep the same facts, names, numbers and requests. Do not add information.",
             SpokenAction.SpellingOnly => "Correct spelling only. Do not change grammar, word order, wording, tone or style. Keep the same facts, names and numbers. Output only the corrected text.",
             SpokenAction.Grammar => "Correct spelling, grammar, capitalization and punctuation. Keep the original meaning, casual tone, languages and technical vocabulary. Do not translate.",
@@ -198,7 +199,7 @@ public static partial class SpokenInstructions
         new(@"(?:[,.;!?;:]\s*|\s+und\s+)(?:(?:das|dies(?:en|e)?(?:\s+text)?|den\s+text|alles|es|das\s+ganze)\s+)?(?:ich\s+)?(?:hätte|m[oö]chte|will)\s+(?:ich\s+)?(?:(?:das|dies(?:en|e)?(?:\s+text)?|den\s+text|alles|es)\s+)?(?:(?:jetzt|bitte|doch|mal|gerne)\s+)*(?:auf|in|ins)\s+(?<language>[\p{L}]+)(?:\s+(?:[uü]bersetzt|[uü]bersetzen|haben))?\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),
         // “Mach das bitte auf Englisch.” The explicit object and final language make this
         // conservative even when the preceding sentence itself mentions a language.
-        new(@"(?:[,.;!?;:]\s*|\s+)(?:mach(?:e)?|gib)\s+(?:mir\s+)?(?:das|dies(?:en|e)?(?:\s+text)?|den\s+text|alles|es|das\s+ganze)\s+(?:(?:bitte|jetzt|doch|mal|gerne)\s+)*(?:auf|in|ins)\s+(?<language>[\p{L}]+)(?:\s+(?:[uü]bersetzt|[uü]bersetzen))?\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),
+        new(@"(?:[,.;!?;:]\s*|\s+)(?:mach(?:e)?|gib|schreib(?:e)?)\s+(?:mir\s+)?(?:das|dies(?:en|e)?(?:\s+text)?|den\s+text|alles|es|das\s+ganze)\s+(?:(?:bitte|jetzt|doch|mal|gerne)\s+)*(?:auf|in|ins)\s+(?<language>[\p{L}]+)(?:\s+(?:[uü]bersetzt|[uü]bersetzen))?\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),
         // “Kannst du das auf Englisch übersetzen?” Must run before the shorter
         // “Das …” rule so the request itself is never retained as source content.
         new(@"(?:[,.;!?;:]\s*|\s+)(?:kannst\s+(?:du\s+)?)?(?:das|dies(?:en|e)?(?:\s+text)?|den\s+text|alles|es)\s+(?:bitte\s+)?(?:auf|in|ins)\s+(?<language>[\p{L}]+)\s+[uü]bersetzen\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),
@@ -225,6 +226,7 @@ public static partial class SpokenInstructions
         (new(@"(?:[,.;!?;:]\s*|\s+)(?:als|in|zu)\s+(?:eine\s+)?e-?mail\s+(?:formatieren|umwandeln|verfassen|schreiben|format)\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.ProfessionalEmail),
         (new(@"(?:[,.;!?;:]\s*|\s+)(?:formuliere|mach|mache|schreib|schreibe)\s+(?:das\s+|dies(?:en|e)?\s+|den\s+text\s+)?(?:bitte\s+)?freundlicher\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.Friendly),
         (new(@"(?:[,.;!?;:]\s*|\s+)freundlicher\s+formulier(?:e|en)\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.Friendly),
+        (new(@"(?:[,.;!?;:]\s*|\s+)(?:formulier(?:e)?|schreib(?:e)?|mach(?:e)?)\s+(?:das\s+|den\s+text\s+|alles\s+)?(?:bitte\s+)?(?:mal\s+)?(?:etwas\s+)?(?:professioneller|professionell|formeller|förmlicher)\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.Professional),
         (new(@"(?:[,.;!?;:]\s*|\s+)(?:korrigiere|korrigier|berichtige)\s+(?:bitte\s+)?(?:nur\s+)?(?:die\s+)?rechtschreibung\s*(?:[.!?]|\s+und\s+nichts\s+weitere[nr]?\s*[.!?])\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.SpellingOnly),
         (new(@"(?:[,.;!?;:]\s*|\s+)(?:nur\s+)?rechtschreibung\s+(?:korrigier(?:e|en)|bearbeit(?:e|en)|prüf(?:e|en))\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.SpellingOnly),
         (new(@"(?:[,.;!?;:]\s*|\s+)(?:fasse|fass)\s+(?:das\s+|dies(?:en|e)?\s+|den\s+text\s+)?(?:bitte\s+)?kurz\s+zusammen\s*[.!?]*\s*$",RegexOptions.IgnoreCase|RegexOptions.CultureInvariant),SpokenAction.Summarize),
