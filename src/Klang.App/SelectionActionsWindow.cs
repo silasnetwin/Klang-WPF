@@ -204,7 +204,7 @@ public sealed class SelectionActionsWindow : ThemedWindow
         };
 
         modelLink = HudButton(
-            new TextBlock { Text = "Schreibmodell unter Modelle laden →", FontSize = 12, Foreground = AccentBrush, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap },
+            new TextBlock { Text = "Schreibmodell jetzt unter Modelle laden →", FontSize = 12, Foreground = AccentBrush, VerticalAlignment = VerticalAlignment.Center, TextWrapping = TextWrapping.NoWrap },
             "Schreibmodell unter Modelle laden", new CornerRadius(6), new Thickness(4, 0, 4, 0), 28, HorizontalAlignment.Left);
         modelLink.Visibility = Visibility.Collapsed;
         modelLink.Margin = new Thickness(0, 4, 0, 0);

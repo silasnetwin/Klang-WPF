@@ -87,12 +87,13 @@ public sealed class HomeViewTests
     {
         static ModelDefinition Model(string id, string engine) => new(id, id, engine, "https://example.test/" + id, new string('a', 64), 1, "cpu", "MIT");
         var catalog = new[] { Model("small", "Whisper"), Model("qwen3-4b", "llama.cpp"), Model("qwen2.5-1.5b", "llama.cpp") };
-        // A verified model wins; otherwise a downloaded file is the fallback.
-        Assert.Equal("qwen3-4b", AppController.FirstWritingModel(catalog, model => model.Id == "qwen3-4b", _ => true)!.Id);
+        // The compact model is preferred; a downloaded file is the fallback.
+        Assert.Equal("qwen2.5-1.5b", AppController.FirstWritingModel(catalog, model => model.Engine == "llama.cpp", _ => false)!.Id);
         Assert.Equal("qwen2.5-1.5b", AppController.FirstWritingModel(catalog, _ => false, model => model.Id == "qwen2.5-1.5b")!.Id);
+        Assert.Equal("qwen3-4b", AppController.FirstWritingModel(catalog, _ => false, model => model.Id == "qwen3-4b")!.Id);
         Assert.Null(AppController.FirstWritingModel(catalog, _ => false, _ => false));
         // Speech models are never picked as writing backends.
-        Assert.Equal("qwen3-4b", AppController.FirstWritingModel(catalog, model => model.Engine == "llama.cpp", _ => false)!.Id);
+        Assert.Equal("qwen2.5-1.5b", AppController.FirstWritingModel(catalog, model => model.Engine == "llama.cpp", _ => false)!.Id);
     }
 
     [Theory]

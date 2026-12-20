@@ -41,8 +41,32 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private HardwareProfile? hardware;
     /// <summary>Capabilities of the computer Klang runs on. Detected once, then reused.</summary>
     public HardwareProfile Hardware => hardware ??= HardwareDetector.Detect();
-    /// <summary>The speech profile that is actually used, honouring the automatic choice.</summary>
-    public string EffectiveSpeechModel => Settings.AutoQuality ? HardwareRecommendations.RecommendModel(Hardware) : Settings.EffectiveSpeechModel;
+    /// <summary>
+    /// The speech model actually used: a manual choice wins; otherwise Parakeet for the
+    /// European languages it covers (when installed), Whisper Turbo for Swiss German,
+    /// automatic detection and everything outside Europe, and the quality profile otherwise.
+    /// </summary>
+    public string EffectiveSpeechModel
+    {
+        get
+        {
+            if (Settings.UseCustomSpeechModel) return Settings.SpeechModel;
+            var parakeet = Models.Catalog.FirstOrDefault(model => model.Id == "parakeet-tdt-0.6b-v3");
+            if (PrefersParakeet(Settings.Language, parakeet is not null && Models.IsInstalled(parakeet))) return parakeet!.Id;
+            if (NeedsBroadWhisper(Settings.Language)) return "large-v3-turbo";
+            return Settings.AutoQuality ? HardwareRecommendations.RecommendModel(Hardware) : Settings.EffectiveSpeechModel;
+        }
+    }
+    /// <summary>Parakeet is the speed default only for a language it really covers.</summary>
+    internal static bool PrefersParakeet(string? language, bool installed) =>
+        installed && !string.IsNullOrWhiteSpace(language)
+        && !language.Equals("auto", StringComparison.OrdinalIgnoreCase)
+        && ParakeetEngine.SupportsLanguage(language);
+    /// <summary>Swiss German, automatic detection and non-European languages need Whisper's breadth.</summary>
+    internal static bool NeedsBroadWhisper(string? language) =>
+        string.IsNullOrWhiteSpace(language)
+        || language.Equals("auto", StringComparison.OrdinalIgnoreCase)
+        || !ParakeetEngine.SupportsLanguage(language);
     public ModelDefinition? EffectiveSpeechModelDefinition => Models.Catalog.FirstOrDefault(model => model.Id == EffectiveSpeechModel);
     public string SpeechModelName => IsCloudActive ? CloudModelName : EffectiveSpeechModelDefinition?.Name ?? EffectiveSpeechModel;
     public string SpeechEngineName => IsCloudActive ? "Groq" : EffectiveSpeechModelDefinition?.Engine ?? "Unknown";
@@ -953,7 +977,11 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
 
     internal static ModelDefinition? FirstWritingModel(IEnumerable<ModelDefinition> catalog, Func<ModelDefinition,bool> installed, Func<ModelDefinition,bool> present)
     {
-        var writing = catalog.Where(model => model.Engine == "llama.cpp").ToArray();
+        // The compact model is the speed default; the 4B model is the second choice.
+        var writing = catalog.Where(model => model.Engine == "llama.cpp")
+            .OrderBy(model => model.Id == "qwen2.5-1.5b" ? 0 : model.Id == "qwen3-4b" ? 1 : 2)
+            .ThenBy(model => model.Id, StringComparer.Ordinal)
+            .ToArray();
         return writing.FirstOrDefault(installed) ?? writing.FirstOrDefault(present);
     }
     private async Task<bool> InsertAsync(InsertionTarget destination, string text, CancellationToken token,Action<string>? phase=null)

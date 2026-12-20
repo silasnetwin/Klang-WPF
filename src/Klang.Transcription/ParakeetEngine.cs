@@ -27,7 +27,10 @@ public sealed class ParakeetEngine : ITranscriptionEngine
     }
     /// <summary>Keep the decoder's own casing and punctuation. False is used only for regression diagnostics.</summary>
     public bool PreserveDecoderFormatting {get;init;} = true;
-    public TranscriptionEngineCapabilities Capabilities => new(false, true, false, ["auto", "en", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"], "NVIDIA NeMo-Speech.cpp v0.1.0");
+    private static readonly string[] LanguageCodes = ["auto", "en", "bg", "cs", "da", "de", "el", "es", "et", "fi", "fr", "hr", "hu", "it", "lt", "lv", "mt", "nl", "pl", "pt", "ro", "ru", "sk", "sl", "sv", "uk"];
+    /// <summary>True for the 25 European languages (and automatic); Swiss German is not one of them.</summary>
+    public static bool SupportsLanguage(string? code) => !string.IsNullOrWhiteSpace(code) && LanguageCodes.Contains(code, StringComparer.OrdinalIgnoreCase);
+    public TranscriptionEngineCapabilities Capabilities => new(false, true, false, LanguageCodes, "NVIDIA NeMo-Speech.cpp v0.1.0");
 
     /// <summary>
     /// Supplies user terms as one native speech-context request. NeMo-Speech.cpp's TDT
