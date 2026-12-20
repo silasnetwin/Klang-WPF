@@ -90,12 +90,18 @@ public class SelfCorrectionTests
     [InlineData("We meet at 10, no, at 11 am in the office.","We meet at 11 am in the office.")]
     [InlineData("Ich brauche 5 Stück, nein 6 Stück für die Feier.","Ich brauche 6 Stück für die Feier.")]
     [InlineData("Ich komme am 12. Mai, nein am 13. Mai um 10 Uhr.","Ich komme am 13. Mai um 10 Uhr.")]
+    [InlineData("Ich habe 5 Euro, nein 6 Euro bezahlt.","Ich habe 6 Euro bezahlt.")]
+    [InlineData("Es sind 5 Prozent, nein 6 Prozent.","Es sind 6 Prozent.")]
+    [InlineData("Das dauert 5 Minuten, nein 6 Stunden.","Das dauert 6 Stunden.")]
+    [InlineData("Ich habe 5, nein 6 Stück.","Ich habe 6 Stück.")]
     public void MidSentenceCorrectionsReplaceTheSupersededSlot(string source,string expected)
         => Assert.Equal(expected,SpeechCleanup.Correct(source));
 
     [Theory]
     [InlineData("Um 10 Uhr, nein danke.")]
     [InlineData("Ich komme um 10, nein ich habe keine Zeit.")]
+    [InlineData("Ich habe 5 Euro, nein 6 Bananen.")]
+    [InlineData("Es sind 5 Prozent, nein 6 Meter.")]
     public void AmbiguousOrNegatedStatementsStayUnchanged(string source)
         => Assert.Equal(source,SpeechCleanup.Correct(source));
 

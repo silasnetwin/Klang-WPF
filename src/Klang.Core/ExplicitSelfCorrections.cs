@@ -17,7 +17,7 @@ internal static class ExplicitSelfCorrections
     private const string Day=@"(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
     private const string Number=@"(?:\d{1,9}(?:[,.]\d{1,3})?|null|eins|ein|eine|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)";
     private const string Clock=@"(?:\d{1,2}(?::\d{2})?|null|eins|ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
-    private const string Unit=@"(?:Stück|Euro|Kilogramm|Gramm|Liter|Meter|Minuten|Stunden|pieces|euros|kilograms|grams|litres|liters|meters|minutes|hours)";
+    private const string Unit=@"(?:Stück|Euro|Cent|Dollar|Franken|Pfund|Kilogramm|Gramm|Milligramm|Liter|Milliliter|Meter|Kilometer|Zentimeter|Millimeter|Minuten|Stunden|Sekunden|Tage|Wochen|Monate|Jahre|Prozent|pieces|euros|cents|dollars|kilograms|grams|litres|liters|meters|kilometers|minutes|hours|seconds|days|weeks|months|years|percent)";
     private const string Month=@"(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)";
     private const string DayPart=@"(?:früh|vormittag|mittag|nachmittag|abend|nacht|nachts)";
     private const string DayPhrase=@"(?:heute|morgen|gestern|vorgestern|übermorgen)(?:\s+"+DayPart+@")?";
@@ -36,7 +36,8 @@ internal static class ExplicitSelfCorrections
     // The type checks and the marker remain the guard against false positives.
     private static readonly Regex Times=Rx(@"\b(?<prefix>um\s+|at\s+)(?<old>"+Clock+@")(?:\s*(?<oldunit>Uhr|am|pm))?"+Marker+@"(?:(?:um|at)\s+)?(?<new>"+Clock+@")(?![\d:])(?:\s*(?<newunit>Uhr|am|pm))?");
     private static readonly Regex Dates=Rx(@"\b(?<prefix>am\s+|on\s+)(?<old>"+Date+@")"+Marker+@"(?:(?:am|on)\s+)?(?<new>"+Date+@")\b");
-    private static readonly Regex Quantities=Rx(@"\b(?<prefix>(?:ich\s+)?(?:brauche|benötige|bestelle|need|order)\s+)(?<old>"+Number+@")(?:\s+(?<oldunit>"+Unit+@"))?"+Marker+@"(?<new>"+Number+@")\s+(?<newunit>"+Unit+@")\b");
+    // No verb prefix: "Ich habe 5 Euro, nein 6 Euro bezahlt" is as valid as "Ich brauche …".
+    private static readonly Regex Quantities=Rx(@"\b(?<old>"+Number+@")(?:\s*(?<oldunit>"+Unit+@"))?"+Marker+@"(?<new>"+Number+@")\s*(?<newunit>"+Unit+@")\b");
     private static readonly Regex People=Rx(@"\b(?<prefix>(?:mein\s+Name\s+ist|ich\s+heiße|my\s+name\s+is)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?<new>"+Entity+@")"+End);
     private static readonly Regex Places=Rx(@"\b(?<prefix>(?:nach|in|to)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?:(?:nach|in|to)\s+)?(?<new>"+Entity+@")"+End);
     private static readonly Regex Technology=Rx(@"\b(?<prefix>(?:nutze|benutze|verwende|use|using)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?<new>"+Entity+@")"+End);
@@ -57,7 +58,9 @@ internal static class ExplicitSelfCorrections
                 result=Weekdays.Replace(result,m=>Replace(m,m.Groups["new"].Value));
                 result=Times.Replace(result,m=>ValidClock(m.Groups["old"].Value,m.Groups["oldunit"].Value)&&ValidClock(m.Groups["new"].Value,EffectiveUnit(m))?Replace(m,m.Groups["new"].Value+Suffix(m)):m.Value);
                 result=Dates.Replace(result,m=>ValidDate(m.Groups["old"].Value)&&ValidDate(m.Groups["new"].Value)?Replace(m,m.Groups["new"].Value):m.Value);
-                result=Quantities.Replace(result,m=>!m.Groups["oldunit"].Success||m.Groups["oldunit"].Value.Equals(m.Groups["newunit"].Value,StringComparison.OrdinalIgnoreCase)?Replace(m,m.Groups["new"].Value+" "+m.Groups["newunit"].Value):m.Value);
+                result=Quantities.Replace(result,m=>CompatibleUnit(m.Groups["oldunit"],m.Groups["newunit"])
+                    ?m.Groups["new"].Value+" "+m.Groups["newunit"].Value
+                    :m.Value);
                 foreach(var rule in new[]{People,Places,Technology})
                     result=rule.Replace(result,m=>ValidEntity(m.Groups["old"].Value,rule==Technology)&&ValidEntity(m.Groups["new"].Value,rule==Technology)?Replace(m,m.Groups["new"].Value):m.Value);
             }
@@ -73,6 +76,29 @@ internal static class ExplicitSelfCorrections
         var unit=EffectiveUnit(match);
         return unit.Length==0?"":" "+unit;
     }
+    /// <summary>
+    /// A correction may change the unit inside one family ("Minuten" → "Stunden") but never
+    /// across families ("Euro" → "Meter"). An absent old unit is unconstrained.
+    /// </summary>
+    private static bool CompatibleUnit(Group oldUnit,Group newUnit)
+    {
+        if(!oldUnit.Success||string.IsNullOrEmpty(oldUnit.Value))return true;
+        var oldFamily=UnitFamily(oldUnit.Value);
+        var newFamily=UnitFamily(newUnit.Value);
+        return oldFamily is not null&&string.Equals(oldFamily,newFamily,StringComparison.Ordinal);
+    }
+    private static string? UnitFamily(string unit)=>unit.ToLowerInvariant() switch
+    {
+        "stück" or "pieces"=>"count",
+        "euro" or "cent" or "dollar" or "franken" or "pfund" or "euros" or "cents" or "dollars"=>"money",
+        "kilogramm" or "gramm" or "milligramm" or "kilograms" or "grams"=>"mass",
+        "liter" or "milliliter" or "litres" or "liters"=>"volume",
+        "meter" or "kilometer" or "zentimeter" or "millimeter" or "meters" or "kilometers"=>"length",
+        "minuten" or "stunden" or "sekunden" or "tage" or "wochen" or "monate" or "jahre" or "minutes" or "hours" or "seconds" or "days" or "weeks" or "months" or "years"=>"duration",
+        "prozent" or "percent"=>"percent",
+        _=>null
+    };
+
     private static bool ValidClock(string value,string unit)
     {
         var twelveHour=unit.Equals("am",StringComparison.OrdinalIgnoreCase)||unit.Equals("pm",StringComparison.OrdinalIgnoreCase);
