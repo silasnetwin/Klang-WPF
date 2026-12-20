@@ -624,6 +624,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     /// </summary>
     internal static bool ShouldReleaseSpeech(bool keepSpeechLoaded, ModelUnloadPolicy policy)
         => !keepSpeechLoaded || policy == ModelUnloadPolicy.Immediate;
+    /// <summary>The writing model follows the same keep-loaded promise as the speech model.</summary>
+    internal static bool ShouldReleaseEnhancement(bool keepEnhancementLoaded, ModelUnloadPolicy policy)
+        => !keepEnhancementLoaded || policy == ModelUnloadPolicy.Immediate;
     private void ModelUnloadTick()
     {
         var now=DateTime.UtcNow;
@@ -632,20 +635,20 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         if(!ShouldUnloadModels(now,lastModelUse,Settings.ModelUnloadDelay,false,modelsReleased))return;
         modelsReleased=true;
         lastModelUse=now;
-        _=ReleaseModelsAsync(ShouldReleaseSpeech(Settings.KeepSpeechLoaded,Settings.ModelUnload));
+        _=ReleaseModelsAsync(ShouldReleaseSpeech(Settings.KeepSpeechLoaded,Settings.ModelUnload),ShouldReleaseEnhancement(Settings.KeepEnhancementLoaded,Settings.ModelUnload));
     }
     /// <summary>
     /// Unloads speech and writing models, drops the retained clipboard copy and returns the
     /// managed heap to Windows. Runs only while idle; a starting dictation makes it a no-op.
     /// </summary>
-    public async Task ReleaseModelsAsync(bool releaseSpeech = true)
+    public async Task ReleaseModelsAsync(bool releaseSpeech = true, bool releaseEnhancement = true)
     {
         if(!await modelUnloadGate.WaitAsync(0))return;
         try
         {
             if(Busy||starting||Machine.State!=OperationState.Idle)return;
             if(releaseSpeech){try{await Speech.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadSpeech",error);}}
-            try{await Enhancement.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadWriting",error);}
+            if(releaseEnhancement){try{await Enhancement.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadWriting",error);}}
             try{Clipboard.ClearSnapshot();}catch(Exception error){SafeLog.Write("ClipboardSnapshot",error);}
             // EmptyWorkingSet would page out a speech model that is meant to stay warm and
             // make the next dictation slower, so it only runs when speech was released too.

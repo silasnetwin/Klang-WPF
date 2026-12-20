@@ -198,6 +198,12 @@ public partial class App : Application
             // The compact shell is the only window, so the smoke test renders it and the
             // compact settings too. A broken layout is visible without a screen recording.
             SaveElement((FrameworkElement)window.Content,"compact-shot.png",430,660);
+            // The floating editor is a separate window; render its content for review.
+            var editor = new SelectionActionsWindow(controller, new SelectedPassage(null!, "Das ist ein Beispieltext für die Bearbeitung."));
+            var editorContent = (FrameworkElement)editor.Content;
+            editorContent.Measure(new System.Windows.Size(456, double.PositiveInfinity));
+            SaveElement(editorContent, "selection-editor.png", 456, Math.Max(1, (int)Math.Ceiling(editorContent.DesiredSize.Height)));
+            editor.Close();
             // An optional page name writes a picture of that page, so a layout change can be
             // reviewed without a screen recording.
             var shotIndex=Array.IndexOf(e.Args,"--smoke-shot");

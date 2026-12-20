@@ -9,14 +9,18 @@ public sealed record SelectionPreset(string ActionId, string Label);
 /// </summary>
 public static class SelectionPresets
 {
+    // Order is the two-column grid order: even indices are the left column,
+    // odd indices the right one.
     public static IReadOnlyList<SelectionPreset> All { get; } =
     [
-        new("improve", "Verbessern"),
+        new("improve", "Text verbessern"),
+        new("grammar", "Rechtschreibung"),
         new("shorten", "Kürzen"),
-        new("professional", "Professionell"),
-        new("casual", "Locker"),
-        new("bullets", "Stichpunkte"),
-        new("tasks", "To-do-Liste")
+        new("expand", "Erweitern"),
+        new("professional", "Professioneller"),
+        new("casual", "Lockerer"),
+        new("bullets", "Aufzählung"),
+        new("tasks", "Aufgabenliste")
     ];
 
     /// <summary>English source becomes German, everything else becomes English.</summary>

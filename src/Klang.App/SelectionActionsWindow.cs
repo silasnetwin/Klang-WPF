@@ -34,17 +34,20 @@ public sealed class SelectionActionsWindow : ThemedWindow
     private const string BulletsIcon = "M4.5,5 H17.5 M4.5,10 H17.5 M4.5,15 H17.5 M2,5 V5.1 M2,10 V10.1 M2,15 V15.1";
     private const string ChecklistIcon = "M2.5,4 H6.5 V8 H2.5 Z M9,6 H17.5 M2.5,12 H6.5 V16 H2.5 Z M9,14 H17.5 M3.4,6 L4.5,7 L5.8,5.3 M3.4,14 L4.5,15 L5.8,13.3";
 
-    // Floating selection card: every tone comes from the shared palette.
+    // Floating selection card: the fixed dark-glass palette of the studio pill,
+    // independent of the app theme. Text and accent still come from the shared palette.
     private static Color From(string hex)=>(Color)ColorConverter.ConvertFromString(hex);
-    private static readonly Color SurfaceColor = From(Palette.Dark.WindowBackground);
-    private static readonly Color LineColor = From(Palette.Dark.Border);
-    private static readonly Color InputColor = From(Palette.Dark.AppBackground);
-    private static readonly Color HoverColor = From(Palette.Dark.SurfaceElevated);
+    private static readonly Color SurfaceColor = Color.FromRgb(0x1E, 0x1E, 0x22);
+    private static readonly Color LineColor = Color.FromArgb(0x33, 0xFF, 0xFF, 0xFF);
+    // Deliberately darker than the card so it reads as an inset input.
+    private static readonly Color InputColor = Color.FromRgb(0x16, 0x16, 0x19);
+    private static readonly Color HoverColor = Color.FromArgb(0x1A, 0xFF, 0xFF, 0xFF);
     private static readonly Color PrimaryColor = From(Palette.Dark.TextPrimary);
     private static readonly Color MutedColor = From(Palette.Dark.TextSecondary);
     private static readonly Color AccentColor = From(Palette.Dark.Accent);
     private static readonly Color ErrorColor = From(Palette.Dark.Error);
-    private static readonly Color RecordColor = From(Palette.Dark.Error);
+    // A record dot stays red; the Fluent dark error tone is a pale pink for text.
+    private static readonly Color RecordColor = Color.FromRgb(0xFF, 0x5A, 0x5A);
 
     private static readonly SolidColorBrush SurfaceBrush = Frozen(SurfaceColor);
     private static readonly SolidColorBrush LineBrush = Frozen(LineColor);
@@ -60,7 +63,9 @@ public sealed class SelectionActionsWindow : ThemedWindow
         SelectionPresets.All.Select(preset => (preset.ActionId, preset.Label, preset.ActionId switch
         {
             "improve" => SparklesIcon,
+            "grammar" => SpellcheckIcon,
             "shorten" => CompressIcon,
+            "expand" => ExpandIcon,
             "professional" => BriefcaseIcon,
             "casual" => SmileIcon,
             "bullets" => BulletsIcon,
@@ -394,7 +399,7 @@ public sealed class SelectionActionsWindow : ThemedWindow
         titleRow.Children.Add(new TextBlock
         {
             Text = "Text bearbeiten",
-            FontSize = 13,
+            FontSize = 14,
             FontWeight = FontWeights.SemiBold,
             Foreground = PrimaryBrush,
             VerticalAlignment = VerticalAlignment.Center

@@ -94,6 +94,13 @@ public sealed class MemoryManagementTests
     public void KeepingTheSpeechModelLoadedSurvivesTheIdlePolicy(bool keepLoaded, ModelUnloadPolicy policy, bool expected)
         => Assert.Equal(expected, AppController.ShouldReleaseSpeech(keepLoaded, policy));
 
+    [Theory]
+    [InlineData(true, ModelUnloadPolicy.AfterTwoMinutes, false)]
+    [InlineData(true, ModelUnloadPolicy.Immediate, true)]
+    [InlineData(false, ModelUnloadPolicy.AfterTwoMinutes, true)]
+    public void TheWritingModelFollowsItsOwnKeepLoadedPromise(bool keepLoaded, ModelUnloadPolicy policy, bool expected)
+        => Assert.Equal(expected, AppController.ShouldReleaseEnhancement(keepLoaded, policy));
+
     [Fact]
     public void AfterAnUnloadANewUseStartsAFreshIdleWindow()
     {

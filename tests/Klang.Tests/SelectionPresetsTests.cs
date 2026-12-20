@@ -7,7 +7,7 @@ public sealed class SelectionPresetsTests
 {
     [Fact]
     public void ThePopoverOffersTheEverydayPresetsInOrder()
-        => Assert.Equal(["improve", "shorten", "professional", "casual", "bullets", "tasks"], SelectionPresets.All.Select(preset => preset.ActionId));
+        => Assert.Equal(["improve", "grammar", "shorten", "expand", "professional", "casual", "bullets", "tasks"], SelectionPresets.All.Select(preset => preset.ActionId));
 
     [Theory]
     [InlineData(true, "Deutsch")]
