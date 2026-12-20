@@ -935,7 +935,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         else
         {
             var model = Models.Catalog.FirstOrDefault(m => m.Engine == "llama.cpp"&&Models.IsInstalled(m))??Models.Catalog.First(m=>m.Engine=="llama.cpp");
-            if (!Models.IsInstalled(model)) throw new InvalidOperationException("Download the local writing model from Models to use enhancement.");
+            if (!Models.IsInstalled(model)) throw new InvalidOperationException("Kein Schreibmodell aktiv – bitte unter Modelle laden.");
             await Models.EnsureVerifiedAsync(model,token);
             result=await Enhancement.EnhanceAsync(text, fullInstruction, Models.PathFor(model), Settings.KeepEnhancementLoaded, token);
         }

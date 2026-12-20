@@ -32,6 +32,9 @@ public sealed partial class AppController
         // pay a cold start, and the configured auto-unload resumes after it closes.
         MarkModelUse();
         WarmEnhancement();
+        // The pill and the editor must never share the screen. The editor's own mic
+        // button is the feedback while a spoken instruction is recorded.
+        overlay?.Dismiss();
         selectionWindow = new SelectionActionsWindow(this, selection);
         selectionWindow.Closed += (_, _) => selectionWindow = null;
         selectionWindow.Show();
@@ -95,6 +98,7 @@ public sealed partial class AppController
     public void OpenTextEditor(string text)
     {
         selectionWindow?.Close();
+        overlay?.Dismiss();
         var window = new SelectionActionsWindow(this, new SelectedPassage(null!, text), detached: true);
         selectionWindow = window;
         window.Closed += (_, _) => { if (ReferenceEquals(selectionWindow, window)) selectionWindow = null; };
@@ -107,7 +111,6 @@ public sealed partial class AppController
         // list formatting finish in well under a millisecond.
         var instant = action?.Id switch
         {
-            "grammar" => OutputPipeline.Prepare(text, Settings),
             "bullets" => ListFormatter.Bullets(text),
             "tasks" => ListFormatter.Tasks(text),
             // Only shorten deterministically when there is something safe to remove.
@@ -115,6 +118,9 @@ public sealed partial class AppController
             _ => null
         };
         if (instant is not null) return instant;
+        // Spell checking keeps the cheap deterministic cleanup, but it is not the
+        // whole feature: the writing model corrects the remaining typos and grammar.
+        if (action?.Id == "grammar") text = OutputPipeline.Prepare(text, Settings);
         if (action?.Id is "lowercase" or "uppercase")
             return OutputPipeline.Format(text, action.Id == "lowercase" ? OutputCasing.Lowercase : OutputCasing.Uppercase);
         if (action?.Id == "translate")

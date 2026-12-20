@@ -111,6 +111,8 @@ public sealed class SelectionActionsWindow : ThemedWindow
     private readonly List<Button> tiles = [];
     private readonly List<RewriteAction> tileActions = [];
     private CancellationTokenSource? operation;
+    private System.Windows.Point anchor;
+    private bool anchored;
     private bool busy;
     private bool recording;
     private bool closing;
@@ -241,7 +243,19 @@ public sealed class SelectionActionsWindow : ThemedWindow
         host.Children.Add(card);
         Content = host;
 
-        Loaded += (_, _) => { if (isClosing) return; UpdateLayout(); Position(); describe.Focus(); };
+        Loaded += (_, _) =>
+        {
+            if (isClosing) return;
+            UpdateLayout();
+            var cursor = System.Windows.Forms.Cursor.Position;
+            var dpi = VisualTreeHelper.GetDpi(this);
+            anchor = new System.Windows.Point(cursor.X / (dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1), cursor.Y / (dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1));
+            anchored = true;
+            Position();
+            describe.Focus();
+        };
+        // Status lines grow the popover after the first layout: re-clamp around the same anchor.
+        SizeChanged += (_, _) => { if (anchored && !isClosing) Position(); };
         SourceInitialized += (_, _) => { try { WindowIntegration.RemoveOverlayFrame(new WindowInteropHelper(this).Handle); } catch (InvalidOperationException) { } };
         PreviewKeyDown += OnPreviewKeyDown;
         // Click outside (or any focus loss) closes immediately. A running voice capture is the
@@ -677,6 +691,7 @@ public sealed class SelectionActionsWindow : ThemedWindow
             return "In Zwischenablage kopiert (Strg+V zum Einfügen)";
         if (message.Contains("Select editable text", StringComparison.OrdinalIgnoreCase)) return "Markiere zuerst editierbaren Text.";
         if (message.Contains("target changed", StringComparison.OrdinalIgnoreCase)) return "Das Ziel-Fenster hat sich geändert. Markiere den Text erneut.";
+        if (message.Contains("Kein Schreibmodell", StringComparison.OrdinalIgnoreCase)) return "Kein Schreibmodell aktiv – bitte unter Modelle laden.";
         if (message.Contains("No speech model", StringComparison.OrdinalIgnoreCase)) return "Kein Sprachmodell installiert.";
         if (message.Contains("writing model", StringComparison.OrdinalIgnoreCase)) return "Das Schreibmodell ist nicht verfügbar.";
         if (message.Contains("shorter passage", StringComparison.OrdinalIgnoreCase)) return "Der markierte Text ist zu lang. Markiere einen kürzeren Abschnitt.";
@@ -813,17 +828,17 @@ public sealed class SelectionActionsWindow : ThemedWindow
 
     private void Position()
     {
-        var point = System.Windows.Forms.Cursor.Position;
-        var area = System.Windows.Forms.Screen.FromPoint(point).WorkingArea;
-        var transform = PresentationSource.FromVisual(this)?.CompositionTarget?.TransformFromDevice ?? Matrix.Identity;
-        var width = ActualWidth > 0 ? ActualWidth : Width;
+        if (isClosing || !anchored) return;
+        var dpi = VisualTreeHelper.GetDpi(this);
+        var scaleX = dpi.DpiScaleX > 0 ? dpi.DpiScaleX : 1;
+        var scaleY = dpi.DpiScaleY > 0 ? dpi.DpiScaleY : 1;
+        var area = System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position).WorkingArea;
+        var width = ActualWidth > 0 ? ActualWidth : 456;
         var height = ActualHeight > 0 ? ActualHeight : 320;
-        var left = area.Left * transform.M11;
-        var top = area.Top * transform.M22;
-        var right = Math.Max(left, area.Right * transform.M11 - width);
-        var bottom = Math.Max(top, area.Bottom * transform.M22 - height);
-        Left = Math.Clamp(point.X * transform.M11 + 14, left, right);
-        Top = Math.Clamp(point.Y * transform.M22 + 18, top, bottom);
+        var workingArea = new System.Windows.Rect(area.Left / scaleX, area.Top / scaleY, area.Width / scaleX, area.Height / scaleY);
+        var placed = OverlayPlacement.Clamp(new System.Windows.Point(anchor.X + 14, anchor.Y + 18), new System.Windows.Size(width, height), workingArea);
+        Left = placed.X;
+        Top = placed.Y;
     }
 
     /// <summary>

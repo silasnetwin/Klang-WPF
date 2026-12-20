@@ -926,6 +926,19 @@ public sealed class TextInsertionService(IClipboardService clipboard) : IDisposa
                     throw new InvalidOperationException("Das Ziel läuft als Administrator. Windows blockiert Eingaben aus einer nicht erhöhten App (UIPI). Bitte Klang ebenfalls als Administrator starten oder den Text manuell einfügen.");
                 // Electron, browser and UWP editors commit focus asynchronously.
                 await Task.Delay(60,token);
+                // Belt and braces immediately before the paste: re-select the original
+                // passage and refuse to paste at an unknown caret (which would append).
+                if(!partialDetected&&target.ExpectedSelection is { Length: >0 } expectedText)
+                {
+                    TrySelectCaptured(target,diagnostic);
+                    await Task.Delay(20,token);
+                    if(!SelectionMatches(target,expectedText))
+                    {
+                        diagnostic?.Invoke("backend=clipboard_paste;result=aborted;reason=selection_lost_before_paste");
+                        throw new InvalidOperationException("The selected passage could not be restored. Select it again to edit safely.");
+                    }
+                    diagnostic?.Invoke("selection=expected_verified_before_paste");
+                }
                 if(partialDetected)
                 {
                     // SendInput left a prefix in the field. Select it and let the paste
