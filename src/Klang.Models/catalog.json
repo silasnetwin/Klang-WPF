@@ -6,6 +6,7 @@
     "Url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-tiny.bin",
     "Bytes": 77691713,
     "Id": "tiny",
+    "Speed": "Fast",
     "Hardware": "4 GB RAM · am schnellsten",
     "Sha256": "be07e048e1e599ad46341c8d2a135645097a538221678b7acdd1b1919c6e1b21"
   },
@@ -16,6 +17,7 @@
     "Url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-base.bin",
     "Bytes": 147951465,
     "Id": "base",
+    "Speed": "Fast",
     "Hardware": "4 GB RAM · am schnellsten",
     "Sha256": "60ed5bc3dd14eea856493d334349b405782ddcaf0028d4b5df4088345fba2efe"
   },
@@ -26,6 +28,7 @@
     "Url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-small.bin",
     "Bytes": 487601967,
     "Id": "small",
+    "Speed": "Fast",
     "Hardware": "4–8 GB RAM · ausgewogen",
     "Sha256": "1be3a9b2063867b937e64e2ec7483364a79917e157fa98c5d94b5c1fffea987b"
   },
@@ -36,6 +39,7 @@
     "Url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-medium.bin",
     "Bytes": 1533763059,
     "Id": "medium",
+    "Speed": "Accurate",
     "Hardware": "8–16 GB RAM · höchste Genauigkeit",
     "Sha256": "6c14d5adee5f86394037b4e4e8b59f1673b6cee10e3cf0b11bbdbee79c156208"
   },
@@ -46,6 +50,7 @@
     "Url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v2.bin",
     "Bytes": 3094623691,
     "Id": "large-v2",
+    "Speed": "Accurate",
     "Hardware": "8–16 GB RAM · höchste Genauigkeit",
     "Sha256": "9a423fe4d40c82774b6af34115b8b935f34152246eb19e80e376071d3f999487"
   },
@@ -56,6 +61,7 @@
     "Url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3.bin",
     "Bytes": 3095033483,
     "Id": "large-v3",
+    "Speed": "Accurate",
     "Hardware": "8–16 GB RAM · höchste Genauigkeit",
     "Sha256": "64d182b440b98d5203c4f9bd541544d84c605196c4f7b845dfa11fb23594d1e2"
   },
@@ -66,11 +72,13 @@
     "Url": "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo.bin",
     "Bytes": 1624555275,
     "Id": "large-v3-turbo",
+    "Speed": "Fast",
     "Hardware": "8–16 GB RAM · höchste Genauigkeit",
     "Sha256": "1fc70f774d38eb169993ac391eea357ef47c88757ef72ee5943879b7e8e2bc69"
   },
   {
     "Id": "parakeet-tdt-0.6b-v3",
+    "Speed": "Fast",
     "Engine": "NeMo-Speech.cpp",
     "Bytes": 713975456,
     "Sha256": "e3880d0aaaaf2c308ea2c35016b2b895c423eb3fda924c1b463d1c19b7f4d32e",
@@ -86,6 +94,7 @@
     "Url": "https://huggingface.co/unsloth/Qwen3-4B-Instruct-2507-GGUF/resolve/main/Qwen3-4B-Instruct-2507-Q4_K_M.gguf",
     "Bytes": 2497281120,
     "Id": "qwen3-4b",
+    "Speed": "Balanced",
     "Hardware": "8–16 GB RAM · mehrsprachiges Bearbeiten und Übersetzen",
     "Sha256": "3605803b982cb64aead44f6c1b2ae36e3acdb41d8e46c8a94c6533bc4c67e597"
   },
@@ -96,11 +105,13 @@
     "Url": "https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct-GGUF/resolve/main/qwen2.5-1.5b-instruct-q4_k_m.gguf",
     "Bytes": 1117320736,
     "Id": "qwen2.5-1.5b",
+    "Speed": "Balanced",
     "Hardware": "4 GB RAM · lokaler Schreibassistent",
     "Sha256": "6a1a2eb6d15622bf3c96857206351ba97e1af16c30d7a74ee38970e434e9407e"
   },
   {
     "Id": "qwen3-asr-1.7b",
+    "Speed": "Accurate",
     "Engine": "Qwen3-ASR",
     "Bytes": 4087628216,
     "Sha256": "2db53c7d81bd9b8cbc6a074e89be2c968a0d373fb4ee68bb1b1e14f7042dfee1",
@@ -155,6 +166,7 @@
   },
   {
     "Id": "wespeaker",
+    "Speed": "Balanced",
     "Engine": "ONNX",
     "Bytes": 26534404,
     "Sha256": "6928c40c3b5c695352998c261cb6f2250c4e52a991e324c0f63c2e10fe7c31f8",
@@ -165,6 +177,7 @@
   },
   {
     "Id": "kroko-live-de",
+    "Speed": "Fast",
     "Engine": "Sherpa-ONNX",
     "Bytes": 57565698,
     "Sha256": "9e27b783c20e67b0d0f13a258c1861fce199917c969d9176a438bee38df64962",
@@ -183,6 +196,7 @@
   },
   {
     "Id": "kroko-live-en",
+    "Speed": "Fast",
     "Engine": "Sherpa-ONNX",
     "Bytes": 57267600,
     "Sha256": "c8676e5ff9ac2a85296e53ee0fd4d5fb1db6770e7a7647166eeafe349ade6834",

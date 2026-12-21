@@ -67,6 +67,20 @@ Groq kann als expliziter Cloud-Provider genutzt werden. Modelle: `whisper-large-
 - **Sprecher-Embeddings:** WeSpeaker (siehe oben).
 - **Weitere Katalogmodelle:** siehe `src/Klang.Models/catalog.json` und die Einstellungen → Modellauswahl.
 
+## Quantisierung & Geschwindigkeit
+
+| Modellfamilie | Format | Schnell-Klasse |
+| --- | --- | --- |
+| Whisper | GGML/GGUF aus whisper.cpp (f16) | `tiny`–`small`, `large-v3-turbo`: Fast; `medium`/`large-v3`: Accurate |
+| Parakeet TDT 0.6B v3 | q8_0 GGUF | Fast |
+| Qwen3-ASR 1.7B | bf16 Safetensors im Sidecar | Accurate |
+| Schreibmodelle | Q4_K_M GGUF | Balanced |
+| Live-Vorschau | Sherpa-ONNX Zipformer | Fast |
+
+Die Klasse steht als `Speed` im Katalog (`Fast`, `Balanced`, `Accurate`) und steuert das Badge und den Filter „Nur schnelle Modelle“. Neue Katalogeinträge gibt es nur mit offizieller HTTPS-Quelle, verifizierter Dateigröße, SHA-256 und einer lokalen Messung; ungeprüfte Einträge werden nicht aufgenommen.
+
+Derzeit **nicht** aufgenommen, weil kein verifiziertes Artefakt bzw. keine Messung vorliegt: Qwen3-ASR 0.6B als Alternative, Parakeet-int8-Variante, Whisper-q5-Quantisierung. Die vorhandenen Einträge bleiben unverändert.
+
 ## Bekannte Einschränkungen
 
 - Sprachlisten sind Fähigkeitslisten, keine Genauigkeitsgarantie.

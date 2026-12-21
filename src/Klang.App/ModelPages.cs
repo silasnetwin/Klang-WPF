@@ -3,6 +3,9 @@ public sealed partial class MainWindow
 {
     private UIElement Models()
     {
+        // A catalog-wide speed filter; the class comes from the embedded catalog.
+        var fastOnly=new CheckBox{Content="Nur schnelle Modelle",Margin=new Thickness(0,0,0,8)};
+        var modelCards=new List<(ModelDefinition Model,Border Card)>();
         // Quality profile and automatic choice belong to model selection.
         var quality=Ui.Choice(Enum.GetValues<SpeechQuality>(),c.Settings.Quality,x=>{c.Settings.Quality=x;c.Settings.UseCustomSpeechModel=false;c.Settings.AutoQuality=false;c.SaveSettings();});
         var status=Ui.Text(c.ModelPreparation,12,true);status.SetBinding(TextBlock.TextProperty,new Binding(nameof(AppController.ModelPreparation)));
@@ -84,12 +87,12 @@ public sealed partial class MainWindow
             };
             var recommended=model.Engine=="llama.cpp"?model.Id=="qwen2.5-1.5b":model.Id==c.EffectiveSpeechModel;
             var badges=new List<string>();
+            // One data-driven pair of badges; the catalog owns the measured class.
+            if(model.Speed=="Fast")badges.Add("Speed-Favorit");
+            if(model.Speed=="Accurate")badges.Add("Genauigkeit");
             if(model.Engine=="llama.cpp")badges.Add("Schreibmodell");
-            if(model.Engine=="NeMo-Speech.cpp")badges.Add("Speed-Favorit");
-            if(model.Engine=="Qwen3-ASR")badges.Add("Genauigkeit");
             if(model.Engine=="Sherpa-ONNX")badges.Add("Live-Vorschau");
-            if(model.Id=="large-v3-turbo"){badges.Add("Speed-Favorit");badges.Add("Schweizerdeutsch");}
-            else if(model.Engine=="Whisper"&&model.Id is "large-v3" or "medium")badges.Add("Genauigkeit");
+            if(model.Id=="large-v3-turbo")badges.Add("Schweizerdeutsch");
             var badgesRow=new WrapPanel{Margin=new Thickness(0,4,0,2)};
             foreach(var badge in badges)badgesRow.Children.Add(Studio.Tag(badge,badge is "Speed-Favorit" or "Schreibmodell" or "Schweizerdeutsch"));
             badgesRow.Children.Add(Studio.Tag(model.Engine is "Whisper" or "llama.cpp"?"GPU/CPU":"CPU"));
@@ -102,11 +105,20 @@ public sealed partial class MainWindow
             var row=new StackPanel();
             row.Children.Add(info); row.Children.Add(actions);
             var card=Ui.Card(row,progress); card.Padding=new Thickness(18,14,18,12);
+            modelCards.Add((model,card));
             var isWriting=model.Engine=="llama.cpp";
             var showByDefault=ready||recommended||model.Id is "small" or "qwen3-asr-1.7b" or "parakeet-tdt-0.6b-v3" or "qwen3-4b";
             if(showByDefault)(isWriting?writingList:speechList).Children.Add(card);
             else advanced.Children.Add(card);
         }
+        void ApplyFastFilter()
+        {
+            var onlyFast=fastOnly.IsChecked==true;
+            foreach(var (cardModel,card) in modelCards)
+                card.Visibility=onlyFast&&cardModel.Speed!="Fast"?Visibility.Collapsed:Visibility.Visible;
+        }
+        fastOnly.Checked+=(_,_)=>ApplyFastFilter();
+        fastOnly.Unchecked+=(_,_)=>ApplyFastFilter();
         Button? advancedButton=null; advancedButton=Ui.Button("Weitere Modelle anzeigen  +",()=>{advanced.Visibility=advanced.Visibility==Visibility.Visible?Visibility.Collapsed:Visibility.Visible;advancedButton!.Content=advanced.Visibility==Visibility.Visible?"Weitere Modelle ausblenden  −":"Weitere Modelle anzeigen  +";});
         return Ui.Stack(
             Ui.SettingsGroup("Qualitätsprofil",
@@ -117,6 +129,7 @@ public sealed partial class MainWindow
                 Ui.Row(Ui.AsyncButton("Gewähltes Profil vorbereiten",async()=>{c.SaveSettings();await c.PrepareQualityAsync();},true),status),
                 Ui.Row(turboButton,Ui.Text(turboInstalled?"Turbo-Modell lokal vorhanden.":"Turbo-Modell nicht installiert.",12,true))),
             Ui.SettingsGroup("Live-Vorschau",liveModelHint,liveModelButton!),
+            fastOnly,
             Studio.Label("Spracherkennung"),speechList,
             Studio.Label("Schreib- & Textmodelle"),writingList,
             advancedButton,advanced,

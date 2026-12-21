@@ -467,6 +467,8 @@ public sealed record ModelDefinition(string Id, string Name, string Engine, stri
     public IReadOnlyList<ModelFile> Files { get; init; } = [];
     public bool IsBundle => Files.Count != 0;
     public long TotalBytes => IsBundle ? Files.Sum(file => file.Bytes) : Bytes;
+    /// <summary>Measured speed class for the catalog badge: Fast, Balanced or Accurate.</summary>
+    public string Speed { get; init; } = "Balanced";
     /// <summary>Never leak the record structure into a UI control.</summary>
     public override string ToString() => Name;
 }
