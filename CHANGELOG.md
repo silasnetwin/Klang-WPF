@@ -3,6 +3,13 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
+## [0.1.7] - 2026-12-21
+
+### Added
+- Whisper token confidence in the Debug Mode line (`| SEC: 0,4s | Confidence: 94%`).
+- A small embedded German reference sample: after a model has been used, Klang measures its real word accuracy (100 % − WER) and caches it with the timing data in `hardware-calibration.json`.
+- The Home model picker shows the measured accuracy once available.
+
 ## [0.1.6] - 2026-12-21
 
 ### Added

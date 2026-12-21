@@ -1,6 +1,7 @@
 #include <windows.h>
 #include <objbase.h>
 #include <atomic>
+#include <cmath>
 #include <cstdio>
 #include <cstring>
 #include <mutex>
@@ -119,8 +120,22 @@ extern "C" __declspec(dllexport) int sf_whisper_transcribe(sf_whisper_context* h
     const int status = whisper_full(handle->context, parameters, samples, sample_count);
     if (handle->cancel_generation.load() != generation) return 1;
     if (status != 0) { set_error(error, "whisper.cpp could not transcribe this audio."); return status; }
-    std::ostringstream json; const char* detected = whisper_lang_str(whisper_full_lang_id(handle->context)); json << "{\"language\":\"" << escape_json(detected) << "\",\"segments\":[";
+    std::ostringstream json; const char* detected = whisper_lang_str(whisper_full_lang_id(handle->context));
     const int count = whisper_full_n_segments(handle->context);
+    // Mean token probability over ordinary tokens: a real confidence, not an accuracy.
+    double log_sum = 0; long long token_count = 0; const int eot = whisper_token_eot(handle->context);
+    for (int index = 0; index < count; ++index)
+    {
+        const int tokens = whisper_full_n_tokens(handle->context, index);
+        for (int token = 0; token < tokens; ++token)
+        {
+            if (whisper_full_get_token_id(handle->context, index, token) >= eot) continue;
+            const float probability = whisper_full_get_token_p(handle->context, index, token);
+            if (probability > 0) { log_sum += std::log((double)probability); ++token_count; }
+        }
+    }
+    const double confidence = token_count > 0 ? std::exp(log_sum / (double)token_count) : 0.0;
+    json << "{\"language\":\"" << escape_json(detected) << "\",\"confidence\":" << confidence << ",\"segments\":[";
     for (int index = 0; index < count; ++index) { if (index) json << ','; json << "{\"startMs\":" << whisper_full_get_segment_t0(handle->context, index) * 10 << ",\"endMs\":" << whisper_full_get_segment_t1(handle->context, index) * 10 << ",\"text\":\"" << escape_json(whisper_full_get_segment_text(handle->context, index)) << "\"}"; }
     json << "]}"; const auto output = json.str(); *result_json = static_cast<char*>(CoTaskMemAlloc(output.size() + 1)); if (!*result_json) { set_error(error, "Klang could not allocate the transcription result."); return -2; } std::memcpy(*result_json, output.c_str(), output.size() + 1); return 0;
 }

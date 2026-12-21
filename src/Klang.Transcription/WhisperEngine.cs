@@ -172,9 +172,10 @@ public sealed class WhisperEngine : ITranscriptionEngine
         var native = JsonSerializer.Deserialize<NativeResult>(response, nativeJson) ?? throw new InvalidDataException("whisper.cpp returned an invalid transcription result.");
         if (native.Segments is null) throw new InvalidDataException("whisper.cpp returned no segment list.");
         var segments = native.Segments.Select(x => new TranscriptSegment(TimeSpan.FromMilliseconds(x.StartMs), TimeSpan.FromMilliseconds(x.EndMs), TextProcessing.Clean(x.Text))).Where(x => x.Text.Length > 0).ToList();
-        return new TranscriptionResult(TextProcessing.Clean(string.Join(" ", segments.Select(x => x.Text))), string.IsNullOrWhiteSpace(native.Language) ? requestedLanguage : native.Language, segments.LastOrDefault()?.End ?? TimeSpan.Zero, segments);
+        var result = new TranscriptionResult(TextProcessing.Clean(string.Join(" ", segments.Select(x => x.Text))), string.IsNullOrWhiteSpace(native.Language) ? requestedLanguage : native.Language, segments.LastOrDefault()?.End ?? TimeSpan.Zero, segments);
+        return native.Confidence > 0 ? result with { Confidence = Math.Clamp(native.Confidence, 0, 1) } : result;
     }
-    private sealed record NativeResult(string Language, List<NativeSegment> Segments);
+    private sealed record NativeResult(string Language, double Confidence, List<NativeSegment> Segments);
     private sealed record NativeSegment(long StartMs, long EndMs, string Text);
     private static class Native
     {

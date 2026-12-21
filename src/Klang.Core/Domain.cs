@@ -4,7 +4,7 @@ namespace Klang.Core;
 
 public static class Brand
 {
-    public const string Name = "Klang", Publisher = "SilasNet", Version = "0.1.6";
+    public const string Name = "Klang", Publisher = "SilasNet", Version = "0.1.7";
     public const string Website = "https://klang.silasnet.win";
     public const string SourceCode = "https://github.com/silasnetwin/Klang-WPF";
     public static string DataRoot => Environment.GetEnvironmentVariable("KLANG_DATA_ROOT") is string root&&!string.IsNullOrWhiteSpace(root)?Path.GetFullPath(root):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Publisher, Name);
@@ -449,7 +449,11 @@ public sealed class VoiceSnippet
 }
 public sealed record VocabularyCorrection(string Heard,string Intended);
 public sealed record TranscriptSegment(TimeSpan Start, TimeSpan End, string Text, string Speaker = "");
-public sealed record TranscriptionResult(string Text, string Language, TimeSpan Duration, IReadOnlyList<TranscriptSegment> Segments);
+public sealed record TranscriptionResult(string Text, string Language, TimeSpan Duration, IReadOnlyList<TranscriptSegment> Segments)
+{
+    /// <summary>Average token probability reported by engines that expose it (Whisper).</summary>
+    public double? Confidence { get; init; }
+}
 public sealed record TranscriptionEngineCapabilities(bool SupportsStreaming, bool SupportsBatch, bool SupportsCancellation, IReadOnlyCollection<string> Languages, string Runtime);
 public sealed record HistoryEntry(long Id, DateTimeOffset Timestamp, string Original, string Enhanced, double Duration, string Language, string Application, string Model)
 {

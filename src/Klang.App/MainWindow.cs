@@ -761,6 +761,10 @@ public sealed partial class MainWindow : ThemedWindow
     internal static string FormatDebugSeconds(double? seconds) => seconds is double value && value >= 0
         ? value < 10 ? value.ToString("0.0", HomeCulture) + "s" : Math.Round(value).ToString("0", HomeCulture) + "s"
         : "–";
+    /// <summary>Mean token probability as a whole percentage; never a fake accuracy.</summary>
+    internal static string FormatConfidence(double? value) => value is double confidence && confidence > 0
+        ? (Math.Clamp(confidence, 0, 1) * 100).ToString("0", HomeCulture) + "%"
+        : "–";
     private static string FormatHomeSavedTime(double minutes)
     {
         if (!double.IsFinite(minutes) || minutes <= 0) return "0 Sek";
@@ -1009,7 +1013,7 @@ public sealed partial class MainWindow : ThemedWindow
         choices.Add(new("Lokal", false, null, null, Header: true));
         if (speechModels.Count > 0)
             foreach (var model in speechModels)
-                choices.Add(new(model.Name + "  ·  " + EstimateSecondsLabel(model, c.Hardware, c.MeasuredRealtimeFactor(model.Id)) + "  ·  " + QualityLabel(model.Speed), false, model, null));
+                choices.Add(new(model.Name + "  ·  " + EstimateSecondsLabel(model, c.Hardware, c.MeasuredRealtimeFactor(model.Id)) + "  ·  " + AccuracyLabel(model, c.MeasuredAccuracy(model.Id)), false, model, null));
         else
             foreach (var quality in Enum.GetValues<SpeechQuality>()) choices.Add(new("Profil: " + quality, false, null, quality));
         var selectedChoice = c.IsCloudActive
@@ -1222,6 +1226,10 @@ public sealed partial class MainWindow : ThemedWindow
         "Accurate" => "Qualität maximal",
         _ => "Qualität gut"
     };
+
+    /// <summary>A measured reference accuracy when one exists, otherwise the honest tier.</summary>
+    internal static string AccuracyLabel(ModelDefinition model, double? accuracy) =>
+        accuracy is double value ? "~" + value.ToString("0", HomeCulture) + " % Genauigkeit" : QualityLabel(model.Speed);
 
     private static DataTemplate HomeComboTextTemplate(string path, string? tooltipPath = null)
     {
@@ -1543,7 +1551,7 @@ public sealed partial class MainWindow : ThemedWindow
         var shown = 0;
         if (lastText.Length > 0 && homeFeedFilter.Length == 0 && shown < maxRows)
         {
-            list.Children.Add(BuildHomeRow(lastText, "gerade eben", null, true, speakerSegments: c.LastSpeakerSegments.Count > 0 ? c.LastSpeakerSegments : null, debugSeconds: c.LastDictationRecognitionSeconds));
+            list.Children.Add(BuildHomeRow(lastText, "gerade eben", null, true, speakerSegments: c.LastSpeakerSegments.Count > 0 ? c.LastSpeakerSegments : null, debugSeconds: c.LastDictationRecognitionSeconds, confidence: c.LastConfidence));
             seen.Add(lastText);
             any = true;
             shown++;
@@ -1578,7 +1586,7 @@ public sealed partial class MainWindow : ThemedWindow
         UpdateHomeFeedHeader();
     }
 
-    private FrameworkElement BuildHomeRow(string text, string meta, string? application, bool last, int? words = null, IReadOnlyList<TranscriptSegment>? speakerSegments = null, double? debugSeconds = null)
+    private FrameworkElement BuildHomeRow(string text, string meta, string? application, bool last, int? words = null, IReadOnlyList<TranscriptSegment>? speakerSegments = null, double? debugSeconds = null, double? confidence = null)
     {
         var row = new Grid { Margin = new Thickness(0), Background = Brushes.Transparent };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(66) });
@@ -1662,7 +1670,7 @@ public sealed partial class MainWindow : ThemedWindow
         {
             var debug = new TextBlock
             {
-                Text = " | SEC: " + FormatDebugSeconds(debugSeconds) + " | Accuracy: –",
+                Text = " | SEC: " + FormatDebugSeconds(debugSeconds) + " | Confidence: " + FormatConfidence(confidence),
                 FontSize = 9.5, Foreground = HomeStudioTertiary, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 0, 0),
                 ToolTip = "SEC = Stopp bis Erkennung. ACC braucht einen Referenztext und ist pro Diktat nicht messbar."

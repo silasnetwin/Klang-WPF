@@ -261,6 +261,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private long pushToTalkHeldMs;
     private Task speechWarmup=Task.CompletedTask;
     private DictationChunker? dictationChunker;
+    private CancellationTokenSource? referenceEvaluation;
     private int backgroundWarm;
     private readonly ICredentialStore credentials;
     private readonly ICloudTranscriptionProvider cloud;
@@ -290,8 +291,12 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public string LastSpeechModel {get;private set;}="";
     /// <summary>Stop-to-recognition seconds of the last dictation, for the Debug Mode line.</summary>
     public double? LastDictationRecognitionSeconds {get;private set;}
+    /// <summary>Average token probability of the last transcription, when the engine reports it.</summary>
+    public double? LastConfidence {get;private set;}
     /// <summary>Measured realtime factor for a model on this PC, or null before the first dictation.</summary>
     public double? MeasuredRealtimeFactor(string modelId)=>calibration.FactorFor(modelId);
+    /// <summary>Reference-sample word accuracy (0–100) for a model, or null until it was measured.</summary>
+    public double? MeasuredAccuracy(string modelId)=>calibration.AccuracyFor(modelId);
     public string LastRequestedSpeechLanguage {get;private set;}="";
     public string LastReportedSpeechLanguage {get;private set;}="";
     public string LastOriginal {get;private set;}="";
@@ -669,6 +674,56 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     /// Starts background chunking only where it cannot hurt: local, batch engines, no
     /// diarization (it labels the whole file) and no live preview competing for the CPU.
     /// </summary>
+    /// <summary>
+    /// Measures a model once on a small German reference (WER) and caches the accuracy
+    /// beside its timing data. Runs after a successful dictation, so the model is warm.
+    /// </summary>
+    private void StartReferenceEvaluation()
+    {
+        if(shuttingDown)return;
+        var model=EffectiveSpeechModelDefinition;
+        if(model is null||!IsInstalledSpeech(model)||calibration.AccuracyFor(model.Id) is not null)return;
+        referenceEvaluation?.Cancel();
+        var source=new CancellationTokenSource();
+        referenceEvaluation=source;
+        var modelPath=Models.PathFor(model);
+        _=EvaluateReferenceAsync(model.Id,modelPath,source.Token).ContinueWith(_ =>
+        {
+            if(ReferenceEquals(referenceEvaluation,source))referenceEvaluation=null;
+            source.Dispose();
+        },TaskScheduler.Default);
+    }
+    private async Task EvaluateReferenceAsync(string modelId,string modelPath,CancellationToken token)
+    {
+        try
+        {
+            var wave=ReferenceWavePath();
+            if(wave is null)return;
+            var result=await Speech.TranscribeAsync(wave,modelPath,"de","",true,token);
+            var accuracy=ReferenceSample.WordAccuracy(ReferenceSample.GermanText,result.Text);
+            calibration.RecordAccuracy(modelId,accuracy);
+            if(Settings.DebugLogging)SafeLog.WriteDiagnostic("ReferenceAccuracy",("model",modelId),("accuracy",Math.Round(accuracy,1)),("seconds",Math.Round(AudioFiles.Duration(wave).TotalSeconds,1)));
+        }
+        catch(OperationCanceledException){}
+        catch(Exception error){SafeLog.Write("ReferenceAccuracy",error);}
+    }
+    /// <summary>Extracts the embedded German reference once into the temp folder.</summary>
+    private static string? ReferenceWavePath()
+    {
+        try
+        {
+            var path=Path.Combine(Brand.DataRoot,"Temp","reference-german.wav");
+            if(File.Exists(path))return path;
+            using var stream=Application.GetResourceStream(new Uri("pack://application:,,,/Klang.App;component/Assets/Reference/german-reference.wav"))?.Stream;
+            if(stream is null)return null;
+            Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+            using var output=File.Create(path);
+            stream.CopyTo(output);
+            return path;
+        }
+        catch(Exception error){SafeLog.Write("ReferenceSample",error);return null;}
+    }
+
     private void StartDictationChunker(string capturePath, CancellationToken token)
     {
         dictationChunker?.Dispose();
@@ -833,6 +888,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     {
         if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Dictation",("stage","toggle_requested"),("state",Machine.State.ToString()),("starting",starting),("busy",Busy),("paused",Paused));
         if(shuttingDown)return;
+        // A new dictation owns the speech engine; drop a pending reference measurement.
+        referenceEvaluation?.Cancel();
         if(selectionWindow?.IsVisible==true){selectionWindow.ToggleVoice();return;}
         if(starting){finishAfterStart=true;return;}
         if (Machine.State == OperationState.Recording) { await FinishDictationAsync(); return; }
@@ -903,6 +960,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         // A new dictation owns the speaker badge; a failed or plain run leaves it empty.
         speakerSegments=[];
         dictationAudioSeconds=0;
+        LastConfidence=null;
         Changed(nameof(LastSpeakerSegments));
         var token = operation.Token;
         string? checkOriginal=null,checkFinal=null;bool checkConfirmed=false;
@@ -973,7 +1031,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             MarkTiming("T10");ProcessingStage("Einf.");
             if(await InsertAsync(target, text, token,point => MarkTiming(point)))
             {
-                MarkTiming("T11");CompleteTimings(true);
+                MarkTiming("T11");CompleteTimings(true);StartReferenceEvaluation();
                 var assumed=insertion.LastDeliveryAssumed;
                 checkConfirmed=!assumed;
                 overlay?.ShowNotice(assumed?"Paste sent — check the target before retrying":(processingNotice??"Done"),assumed||processingNotice is not null);
@@ -1042,6 +1100,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             var outcome = preferCloud
                 ? await ProviderFallback.RunAsync(local, cloud, job, true, notice, token, failed)
                 : await ProviderFallback.RunWithLocalTimeoutAsync(local, cloud, job, Settings.CloudTimeoutFallback, TimeSpan.FromSeconds(60), notice, token, failed);
+            LastConfidence=outcome.Result.Confidence;
             if(!string.IsNullOrWhiteSpace(outcome.Result.Text))
             {
                 LastSpeechModel=outcome.Provider==TranscriptionProviderKind.Groq?"Groq · "+outcome.ModelId:outcome.ModelId;
@@ -1573,7 +1632,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         Settings.Validate(); return File.WriteAllTextAsync(Path.Combine(Brand.DataRoot, "smoke-test.json"), System.Text.Json.JsonSerializer.Serialize(result));
     }
     [System.Runtime.InteropServices.DllImport("psapi.dll",SetLastError=true)] private static extern bool EmptyWorkingSet(nint process);
-    public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); dictationChunker?.Dispose(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); StopLiveStreaming(); (cloud as IDisposable)?.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
+    public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); referenceEvaluation?.Cancel(); dictationChunker?.Dispose(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); StopLiveStreaming(); (cloud as IDisposable)?.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
     /// <summary>Quits even if a stuck native call never honours cancellation.</summary>
     public async Task StopSafelyAsync()
     {

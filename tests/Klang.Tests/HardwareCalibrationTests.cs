@@ -16,14 +16,19 @@ public sealed class HardwareCalibrationTests
             calibration.Record("small", 10, 1);
             Assert.Equal(10, calibration.FactorFor("small")!.Value, 3);
             calibration.Record("small", 10, 2);
+            calibration.RecordAccuracy("small", 91.5);
             Assert.Equal(8.5, calibration.FactorFor("small")!.Value, 3);
-            double? persisted = null;
-            for (var attempt = 0; attempt < 100 && Math.Abs((persisted ?? 0) - 8.5) > .001; attempt++)
+            Assert.Equal(91.5, calibration.AccuracyFor("small")!.Value, 3);
+            double? persistedFactor = null, persistedAccuracy = null;
+            for (var attempt = 0; attempt < 100 && (Math.Abs((persistedFactor ?? 0) - 8.5) > .001 || Math.Abs((persistedAccuracy ?? 0) - 91.5) > .001); attempt++)
             {
                 Thread.Sleep(10);
-                persisted = new HardwareCalibration(root, "test-hardware").FactorFor("small");
+                var fresh = new HardwareCalibration(root, "test-hardware");
+                persistedFactor = fresh.FactorFor("small");
+                persistedAccuracy = fresh.AccuracyFor("small");
             }
-            Assert.Equal(8.5, persisted!.Value, 3);
+            Assert.Equal(8.5, persistedFactor!.Value, 3);
+            Assert.Equal(91.5, persistedAccuracy!.Value, 3);
             // A different GPU/CPU profile ignores the old numbers.
             Assert.Null(new HardwareCalibration(root, "other-hardware").FactorFor("small"));
             Assert.Equal(0.5, HardwareCalibration.SecondsFor(20), 3);

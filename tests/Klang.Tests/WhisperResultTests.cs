@@ -47,6 +47,16 @@ public sealed class WhisperResultTests
         Assert.Equal("Hello world.", result.Text);
         Assert.Equal("en", result.Language);
         Assert.Single(result.Segments);
+        Assert.Null(result.Confidence);
+    }
+
+    [Fact]
+    public void NativeConfidenceIsClampedAndForwarded()
+    {
+        var result = WhisperEngine.ParseNativeResult("""{"language":"en","confidence":0.94,"segments":[{"startMs":0,"endMs":820,"text":" Hello."}]}""", "auto");
+        Assert.Equal(0.94, result.Confidence!.Value, 3);
+        var clamped = WhisperEngine.ParseNativeResult("""{"language":"en","confidence":7,"segments":[]}""", "auto");
+        Assert.Equal(1, clamped.Confidence!.Value, 3);
     }
 
     [Fact]
