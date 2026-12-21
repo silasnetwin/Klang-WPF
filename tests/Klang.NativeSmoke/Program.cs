@@ -20,6 +20,11 @@ if(args.Length==2&&args[0]=="--owned-input-target")
         app.Run(window);
     });thread.SetApartmentState(ApartmentState.STA);thread.Start();thread.Join();return;
 }
+if(args.Length>=2&&args[0]=="--speed-baseline")
+{
+    await Klang.NativeSmoke.SpeedBaseline.RunAsync(args);
+    return;
+}
 if(args.Length==3&&args[0]=="--self-correction-check")
 {
     var baselineContext=new System.Runtime.Loader.AssemblyLoadContext("cleanup-baseline",true);
