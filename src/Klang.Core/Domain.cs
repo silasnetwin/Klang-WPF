@@ -132,6 +132,8 @@ public sealed class AppSettings
     public string SpeechModel { get; set; } = "small";
     /// <summary>Local by default; Groq is only used after an explicit choice and a stored key.</summary>
     public TranscriptionProviderKind SpeechProvider { get; set; } = TranscriptionProviderKind.Local;
+    /// <summary>Opt-in: a local recognition exceeding the deadline finishes on Groq (needs a key).</summary>
+    public bool CloudTimeoutFallback { get; set; }
     /// <summary>Groq model id. The recommended fast/cheap model is the default.</summary>
     public string GroqModel { get; set; } = "whisper-large-v3-turbo";
     public SpeechQuality Quality {get;set;} = SpeechQuality.Balanced;
@@ -414,6 +416,7 @@ public sealed class AppSettings
         OverlayLeft = defaults.OverlayLeft; OverlayTop = defaults.OverlayTop; OverlayPixelLeft = defaults.OverlayPixelLeft; OverlayPixelTop = defaults.OverlayPixelTop;
         OverlayPositionCustom = defaults.OverlayPositionCustom; OverlaySnapPosition = defaults.OverlaySnapPosition;
         LocalGrammarModel = defaults.LocalGrammarModel; LocalGrammarTimeoutSeconds = defaults.LocalGrammarTimeoutSeconds;
+        CloudTimeoutFallback = defaults.CloudTimeoutFallback;
         CliEnhancementEnabled = defaults.CliEnhancementEnabled; CliCommand = defaults.CliCommand; CliArguments = defaults.CliArguments;
         CliPromptViaStdin = defaults.CliPromptViaStdin; CliTimeoutSeconds = defaults.CliTimeoutSeconds;
         TechVocabulary = defaults.TechVocabulary; BusinessVocabulary = defaults.BusinessVocabulary;

@@ -19,6 +19,7 @@ public sealed class ProviderFallbackTests
 
     private sealed class FakeCloud(bool hasKey, Exception? failure = null) : ICloudTranscriptionProvider
     {
+        public int Calls { get; private set; }
         public TranscriptionProviderKind Kind => TranscriptionProviderKind.Groq;
         public string DisplayName => "Groq";
         public string ActiveModel => "whisper-large-v3-turbo";
@@ -26,10 +27,26 @@ public sealed class ProviderFallbackTests
         public bool HasKey => hasKey;
         public IReadOnlyList<ProviderModel> Models => [];
         public Task ValidateKeyAsync(string key, CancellationToken token) => Task.CompletedTask;
-        public Task<ProviderResult> TranscribeAsync(TranscriptionJob job, CancellationToken token) =>
-            failure is null
+        public Task<ProviderResult> TranscribeAsync(TranscriptionJob job, CancellationToken token)
+        {
+            Calls++;
+            return failure is null
                 ? Task.FromResult(new ProviderResult(new TranscriptionResult("cloud", "de", TimeSpan.FromSeconds(1), []), TranscriptionProviderKind.Groq, "whisper-large-v3-turbo", "de"))
                 : Task.FromException<ProviderResult>(failure);
+        }
+    }
+
+    private sealed class BlockingLocal(TaskCompletionSource release) : ITranscriptionProvider
+    {
+        public TranscriptionProviderKind Kind => TranscriptionProviderKind.Local;
+        public string DisplayName => "Lokal";
+        public string ActiveModel => "small";
+        public bool IsAvailable => true;
+        public async Task<ProviderResult> TranscribeAsync(TranscriptionJob job, CancellationToken token)
+        {
+            await release.Task.WaitAsync(token);
+            return new(new TranscriptionResult("lokal", "de", TimeSpan.FromSeconds(1), []), TranscriptionProviderKind.Local, "small", "de");
+        }
     }
 
     [Fact]
@@ -88,5 +105,55 @@ public sealed class ProviderFallbackTests
     {
         await Assert.ThrowsAnyAsync<OperationCanceledException>(() =>
             ProviderFallback.RunAsync(new FakeLocal(true), new FakeCloud(true, new OperationCanceledException()), Job, preferCloud: true, notice: null, CancellationToken.None));
+    }
+
+    [Fact]
+    public async Task ALocalTimeoutFinishesInTheCloudWhenExplicitlyAllowed()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cloud = new FakeCloud(true);
+        string? notice = null;
+        var result = await ProviderFallback.RunWithLocalTimeoutAsync(new BlockingLocal(release), cloud, Job, true, TimeSpan.FromMilliseconds(50), value => notice = value, CancellationToken.None);
+        Assert.Equal("cloud", result.Result.Text);
+        Assert.Equal(1, cloud.Calls);
+        Assert.Contains("Groq", notice ?? "");
+        release.SetResult();
+        await Task.Delay(50);
+    }
+
+    [Fact]
+    public async Task WithoutTheOptInTheLocalCallIsAwaited()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cloud = new FakeCloud(true);
+        var task = ProviderFallback.RunWithLocalTimeoutAsync(new BlockingLocal(release), cloud, Job, false, TimeSpan.FromMilliseconds(50), null, CancellationToken.None);
+        release.SetResult();
+        Assert.Equal("lokal", (await task).Result.Text);
+        Assert.Equal(0, cloud.Calls);
+    }
+
+    [Fact]
+    public async Task WithoutAKeyTheTimeoutStaysLocal()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cloud = new FakeCloud(false);
+        var task = ProviderFallback.RunWithLocalTimeoutAsync(new BlockingLocal(release), cloud, Job, true, TimeSpan.FromMilliseconds(50), null, CancellationToken.None);
+        release.SetResult();
+        Assert.Equal("lokal", (await task).Result.Text);
+        Assert.Equal(0, cloud.Calls);
+    }
+
+    [Fact]
+    public async Task CallerCancellationNeverUploads()
+    {
+        var release = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+        var cloud = new FakeCloud(true);
+        using var cancel = new CancellationTokenSource();
+        var task = ProviderFallback.RunWithLocalTimeoutAsync(new BlockingLocal(release), cloud, Job, true, TimeSpan.FromSeconds(5), null, cancel.Token);
+        cancel.Cancel();
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(() => task);
+        Assert.Equal(0, cloud.Calls);
+        release.SetResult();
+        await Task.Delay(50);
     }
 }

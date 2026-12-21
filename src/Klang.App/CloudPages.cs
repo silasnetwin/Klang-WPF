@@ -25,6 +25,9 @@ public sealed partial class MainWindow
         AutomationProperties.SetName(provider, "Transkriptions-Provider");
         var status = Ui.Text("", 12, true);
         status.SetBinding(TextBlock.TextProperty, new Binding(nameof(AppController.ProviderSummary)));
+        var timeoutFallback = Ui.Check("", c.Settings.CloudTimeoutFallback, value => { c.Settings.CloudTimeoutFallback = value; c.SaveDesktopPreferences(); });
+        timeoutFallback.IsEnabled = c.HasGroqKey;
+        if (!timeoutFallback.IsEnabled) timeoutFallback.ToolTip = "Speichere zuerst einen Groq-Key.";
         var connection = Ui.Text("", 12, true);
         connection.SetBinding(TextBlock.TextProperty, new Binding(nameof(AppController.GroqConnectionStatus)));
 
@@ -72,6 +75,7 @@ public sealed partial class MainWindow
         return Ui.Stack(
             Ui.SettingsGroup("Transkriptions-Provider",
                 Ui.CompactSettingRow("Aktiver Provider", "Lokal nutzt dein installiertes Modell; Groq transkribiert in der Cloud.", provider),
+                Ui.CompactSettingRow("Bei lokalem Timeout Groq nutzen", "Nach 60 s lokaler Erkennung wird die Aufnahme an Groq übertragen. Nur mit gespeichertem Key und ausdrücklich aktiviert.", timeoutFallback),
                 Ui.CompactSettingRow("Aktiver Status", "Unaufdringliche Anzeige in Home, Tray und Diagnose.", status)),
             Ui.SettingsGroup("Groq (Cloud)",
                 Ui.Text("Nur wenn Groq ausgewählt ist, wird die vorbereitete Aufnahme an die Groq-API übertragen. Der Key wird mit Windows DPAPI verschlüsselt gespeichert und weder angezeigt noch protokolliert.", 13, true),

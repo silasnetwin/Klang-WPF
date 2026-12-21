@@ -1018,8 +1018,12 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             var preferCloud=Settings.SpeechProvider==TranscriptionProviderKind.Groq;
             // A recoverable cloud problem is an information, not an error: the local engine
             // is about to run. The pill keeps its processing look and only names the switch.
-            var outcome=await ProviderFallback.RunAsync(local, cloud, new TranscriptionJob(prepared, language, prompt, surface), preferCloud, message => { Status=message; ProcessingStage("Lokal",message); }, token,
-                kind => { if(kind==ProviderFailureKind.InvalidKey){groqKeyInvalid=true;Changed(nameof(GroqConnectionStatus));} });
+            var job = new TranscriptionJob(prepared, language, prompt, surface);
+            Action<string> notice = message => { Status=message; ProcessingStage(message.Contains("Groq", StringComparison.Ordinal) ? "Cloud" : "Lokal"); };
+            Action<ProviderFailureKind> failed = kind => { if(kind==ProviderFailureKind.InvalidKey){groqKeyInvalid=true;Changed(nameof(GroqConnectionStatus));} };
+            var outcome = preferCloud
+                ? await ProviderFallback.RunAsync(local, cloud, job, true, notice, token, failed)
+                : await ProviderFallback.RunWithLocalTimeoutAsync(local, cloud, job, Settings.CloudTimeoutFallback, TimeSpan.FromSeconds(60), notice, token, failed);
             if(!string.IsNullOrWhiteSpace(outcome.Result.Text))
             {
                 LastSpeechModel=outcome.Provider==TranscriptionProviderKind.Groq?"Groq · "+outcome.ModelId:outcome.ModelId;
@@ -1037,6 +1041,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                     var speakerModel=Models.Catalog.FirstOrDefault(model=>model.Id=="wespeaker");
                     if(speakerModel is not null&&Models.IsInstalled(speakerModel))
                     {
+                        Status="Sprecher erkennen…";
                         using var speakers=new Klang.Meetings.SpeakerDiarization();
                         var labeled=await speakers.LabelAsync(prepared,outcome.Result.Segments,Models.PathFor(speakerModel),token);
                         speakerSegments=labeled;
@@ -1541,7 +1546,25 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     }
     [System.Runtime.InteropServices.DllImport("psapi.dll",SetLastError=true)] private static extern bool EmptyWorkingSet(nint process);
     public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); dictationChunker?.Dispose(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); StopLiveStreaming(); (cloud as IDisposable)?.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
-    public async Task StopSafelyAsync() { shuttingDown=true;modelUnloadTimer?.Stop();preparation?.Cancel();operation?.Cancel();await startupSignal.Task;Cancel();await idleSignal.Task;await preparationTask;await Audio.StopAsync();await Task.Run(()=>Speech.UnloadAsync(CancellationToken.None));try{await Enhancement.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadWriting",error);}ducker.Dispose();feedback.Dispose(); }
+    /// <summary>Quits even if a stuck native call never honours cancellation.</summary>
+    public async Task StopSafelyAsync()
+    {
+        shuttingDown=true;modelUnloadTimer?.Stop();preparation?.Cancel();operation?.Cancel();
+        async Task Bound(Task task,int seconds,string stage)
+        {
+            try { await task.WaitAsync(TimeSpan.FromSeconds(seconds)); }
+            catch (TimeoutException error) { SafeLog.Write("Shutdown"+stage, error); }
+            catch (OperationCanceledException) { }
+        }
+        await Bound(startupSignal.Task,5,"Startup");
+        Cancel();
+        await Bound(idleSignal.Task,10,"Idle");
+        await Bound(preparationTask,5,"Preparation");
+        await Bound(Audio.StopAsync(),10,"Audio");
+        await Bound(Task.Run(()=>Speech.UnloadAsync(CancellationToken.None)),10,"Speech");
+        await Bound(Enhancement.UnloadAsync(CancellationToken.None),10,"Writing");
+        ducker.Dispose();feedback.Dispose();
+    }
     public Task PrepareQualityAsync() => preparationTask=PrepareQualityCoreAsync();
     private async Task PrepareQualityCoreAsync()
     {

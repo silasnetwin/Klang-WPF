@@ -69,6 +69,37 @@ public static class ProviderFallback
         }
         return await local.TranscribeAsync(job, token);
     }
+
+    /// <summary>
+    /// Runs the local engine first and, only when explicitly allowed and a key exists,
+    /// finishes a timed-out local call on the cloud engine. The abandoned local task is
+    /// observed; caller cancellation never uploads audio.
+    /// </summary>
+    public static async Task<ProviderResult> RunWithLocalTimeoutAsync(
+        ITranscriptionProvider local, ICloudTranscriptionProvider cloud, TranscriptionJob job,
+        bool allowCloudOnTimeout, TimeSpan localTimeout, Action<string>? notice,
+        CancellationToken token, Action<ProviderFailureKind>? failed = null)
+    {
+        if (!allowCloudOnTimeout || !cloud.HasKey) return await local.TranscribeAsync(job, token);
+        var localTask = local.TranscribeAsync(job, token);
+        try
+        {
+            return await localTask.WaitAsync(localTimeout, token);
+        }
+        catch (TimeoutException)
+        {
+            notice?.Invoke("Die lokale Erkennung hat zu lange gedauert. Groq übernimmt.");
+            _ = localTask.ContinueWith(task => _ = task.Exception, CancellationToken.None,
+                TaskContinuationOptions.OnlyOnFaulted | TaskContinuationOptions.ExecuteSynchronously, TaskScheduler.Default);
+            try { return await cloud.TranscribeAsync(job, token); }
+            catch (OperationCanceledException) { throw; }
+            catch (TranscriptionProviderException error)
+            {
+                failed?.Invoke(error.Kind);
+                throw new InvalidOperationException(error.Message, error);
+            }
+        }
+    }
 }
 
 /// <summary>The one rule for choosing a cloud provider: chosen and keyed, otherwise local.</summary>
