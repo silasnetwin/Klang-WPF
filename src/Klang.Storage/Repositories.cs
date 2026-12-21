@@ -181,7 +181,7 @@ public sealed class HistoryRepository
             """;
         cmd.ExecuteNonQuery();
         // Additive migrations: metadata is stored beside the text, never inside it.
-        foreach (var (name, type) in new[] { ("segments", "TEXT NOT NULL DEFAULT ''"), ("confidence", "REAL") })
+        foreach (var (name, type) in new[] { ("segments", "TEXT NOT NULL DEFAULT ''"), ("confidence", "REAL"), ("latency_seconds", "REAL") })
         {
             var exists = false;
             using (var check = db.CreateCommand())
@@ -223,10 +223,10 @@ public sealed class HistoryRepository
             if(cmd.ExecuteNonQuery()==0)return;
         }
         cmd.Parameters.AddWithValue("$stamp", entry.Timestamp.ToUniversalTime().ToString("O")); cmd.Parameters.AddWithValue("$original", entry.Original); cmd.Parameters.AddWithValue("$enhanced", entry.Enhanced);
-        cmd.Parameters.AddWithValue("$duration", entry.Duration); cmd.Parameters.AddWithValue("$language", entry.Language); cmd.Parameters.AddWithValue("$application", entry.Application); cmd.Parameters.AddWithValue("$model", entry.Model); cmd.Parameters.AddWithValue("$words", entry.WordCount); cmd.Parameters.AddWithValue("$segments", SerializeSegments(entry.Segments)); cmd.Parameters.AddWithValue("$confidence", (object?)entry.Confidence ?? DBNull.Value);
+        cmd.Parameters.AddWithValue("$duration", entry.Duration); cmd.Parameters.AddWithValue("$language", entry.Language); cmd.Parameters.AddWithValue("$application", entry.Application); cmd.Parameters.AddWithValue("$model", entry.Model); cmd.Parameters.AddWithValue("$words", entry.WordCount); cmd.Parameters.AddWithValue("$segments", SerializeSegments(entry.Segments)); cmd.Parameters.AddWithValue("$confidence", (object?)entry.Confidence ?? DBNull.Value); cmd.Parameters.AddWithValue("$latency", (object?)entry.LatencySeconds ?? DBNull.Value);
         if (storeText)
         {
-            cmd.CommandText = "INSERT INTO history(stamp,original,enhanced,duration,language,application,model,segments,confidence) VALUES($stamp,$original,$enhanced,$duration,$language,$application,$model,$segments,$confidence)"; cmd.ExecuteNonQuery();
+            cmd.CommandText = "INSERT INTO history(stamp,original,enhanced,duration,language,application,model,segments,confidence,latency_seconds) VALUES($stamp,$original,$enhanced,$duration,$language,$application,$model,$segments,$confidence,$latency)"; cmd.ExecuteNonQuery();
         }
         cmd.CommandText = "INSERT INTO statistics VALUES($language,$application,$model,1,$duration,$words) ON CONFLICT(language,application,model) DO UPDATE SET dictations=dictations+1,duration=duration+$duration,words=words+$words";
         cmd.ExecuteNonQuery();
@@ -289,7 +289,8 @@ public sealed class HistoryRepository
             result.Add(new(reader.GetInt64(0), DateTimeOffset.Parse(reader.GetString(1)), reader.GetString(2), reader.GetString(3), reader.GetDouble(4), reader.GetString(5), reader.GetString(6), reader.GetString(7))
             {
                 Segments = reader.FieldCount > 8 ? DeserializeSegments(reader.GetString(8)) : [],
-                Confidence = reader.FieldCount > 9 && !reader.IsDBNull(9) ? reader.GetDouble(9) : null
+                Confidence = reader.FieldCount > 9 && !reader.IsDBNull(9) ? reader.GetDouble(9) : null,
+                LatencySeconds = reader.FieldCount > 10 && !reader.IsDBNull(10) ? reader.GetDouble(10) : null
             });
         return result;
     }
@@ -304,8 +305,8 @@ public sealed class HistoryRepository
     {
         if(entry.Id<=0||!double.IsFinite(entry.Duration)||entry.Duration<0)throw new ArgumentException("Invalid retained history entry.");
         using var db=Open();using var command=db.CreateCommand();
-        command.CommandText="INSERT OR IGNORE INTO history(id,stamp,original,enhanced,duration,language,application,model,segments,confidence) VALUES($id,$stamp,$original,$enhanced,$duration,$language,$application,$model,$segments,$confidence)";
-        command.Parameters.AddWithValue("$id",entry.Id);command.Parameters.AddWithValue("$stamp",entry.Timestamp.ToUniversalTime().ToString("O"));command.Parameters.AddWithValue("$original",entry.Original);command.Parameters.AddWithValue("$enhanced",entry.Enhanced);command.Parameters.AddWithValue("$duration",entry.Duration);command.Parameters.AddWithValue("$language",entry.Language);command.Parameters.AddWithValue("$application",entry.Application);command.Parameters.AddWithValue("$model",entry.Model);command.Parameters.AddWithValue("$segments",SerializeSegments(entry.Segments));command.Parameters.AddWithValue("$confidence",(object?)entry.Confidence??DBNull.Value);
+        command.CommandText="INSERT OR IGNORE INTO history(id,stamp,original,enhanced,duration,language,application,model,segments,confidence,latency_seconds) VALUES($id,$stamp,$original,$enhanced,$duration,$language,$application,$model,$segments,$confidence,$latency)";
+        command.Parameters.AddWithValue("$id",entry.Id);command.Parameters.AddWithValue("$stamp",entry.Timestamp.ToUniversalTime().ToString("O"));command.Parameters.AddWithValue("$original",entry.Original);command.Parameters.AddWithValue("$enhanced",entry.Enhanced);command.Parameters.AddWithValue("$duration",entry.Duration);command.Parameters.AddWithValue("$language",entry.Language);command.Parameters.AddWithValue("$application",entry.Application);command.Parameters.AddWithValue("$model",entry.Model);command.Parameters.AddWithValue("$segments",SerializeSegments(entry.Segments));command.Parameters.AddWithValue("$confidence",(object?)entry.Confidence??DBNull.Value);command.Parameters.AddWithValue("$latency",(object?)entry.LatencySeconds??DBNull.Value);
         return command.ExecuteNonQuery()==1;
     }
     /// <summary>Stores a renamed speaker list without touching the inserted text.</summary>

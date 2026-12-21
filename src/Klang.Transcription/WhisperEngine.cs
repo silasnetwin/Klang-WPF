@@ -239,12 +239,30 @@ public sealed class WhisperEngine : ITranscriptionEngine
             string? failure = null;
             foreach (var (directory, backend) in RuntimeDirectories())
             {
+                RefreshWrapper(directory);
                 if (!RuntimeComplete(directory)) continue;
                 try { return new(backend, NativeLibrary.Load(Path.Combine(directory, Library + ".dll")), directory, null); }
                 // A broken payload must never take the CPU runtime down with it.
                 catch (Exception) { failure = "gpu_runtime_load_failed"; }
             }
             return new("cpu", NativeLibrary.Load(Library), null, failure);
+        }
+        /// <summary>
+        /// The wrapper is hardware-agnostic and ships in the app root; an older GPU payload
+        /// keeps only its backend DLLs. Refresh it so a CUDA install also gets new native
+        /// exports such as token confidence.
+        /// </summary>
+        private static void RefreshWrapper(string directory)
+        {
+            try
+            {
+                var target = Path.Combine(directory, Library + ".dll");
+                var source = Path.Combine(AppContext.BaseDirectory, Library + ".dll");
+                if (!Directory.Exists(directory) || !File.Exists(source)) return;
+                if (File.Exists(target) && new FileInfo(target).Length == new FileInfo(source).Length) return;
+                File.Copy(source, target, true);
+            }
+            catch (Exception error) when (error is IOException or UnauthorizedAccessException) { }
         }
         private static IEnumerable<(string Directory, string Backend)> RuntimeDirectories()
         {

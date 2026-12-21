@@ -56,10 +56,11 @@ public sealed class StorageTests : IDisposable
             new TranscriptSegment(TimeSpan.Zero,TimeSpan.FromSeconds(2),"Hallo","Sprecher 1"),
             new TranscriptSegment(TimeSpan.FromSeconds(2),TimeSpan.FromSeconds(4),"Welt","Sprecher 2")
         };
-        var entry=new HistoryEntry(0,DateTimeOffset.Now,"Hallo Welt","",4,"de","Notepad.exe","test"){Segments=segments,Confidence=0.91};
+        var entry=new HistoryEntry(0,DateTimeOffset.Now,"Hallo Welt","",4,"de","Notepad.exe","test"){Segments=segments,Confidence=0.91,LatencySeconds=1.2};
         db.Add(entry,true);
         var stored=Assert.Single(db.Search());
         Assert.Equal(0.91, stored.Confidence!.Value, 3);
+        Assert.Equal(1.2, stored.LatencySeconds!.Value, 3);
         Assert.Equal(2,stored.Segments.Count);
         Assert.Equal("Sprecher 2",stored.Segments[1].Speaker);
         // The inserted text stays exactly as delivered.

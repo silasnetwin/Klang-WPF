@@ -1556,7 +1556,7 @@ public sealed partial class MainWindow : ThemedWindow
             var text = item.Text.Trim();
             if (text.Length == 0 || !seen.Add(text)) continue;
             if (any) list.Children.Add(HomeRowSeparator());
-            list.Children.Add(BuildHomeRow(text, item.Timestamp.LocalDateTime.ToString("HH:mm"), string.IsNullOrWhiteSpace(item.Application) ? null : item.Application, false, item.WordCount, debugSeconds: item.RecognitionSeconds, confidence: item.Confidence));
+            list.Children.Add(BuildHomeRow(text, item.Timestamp.LocalDateTime.ToString("HH:mm"), string.IsNullOrWhiteSpace(item.Application) ? null : item.Application, false, item.WordCount, debugSeconds: item.LatencySeconds, confidence: item.Confidence));
             any = true;
             shown++;
         }
