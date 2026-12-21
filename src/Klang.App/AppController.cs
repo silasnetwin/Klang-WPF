@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Diagnostics;
 using System.Runtime.CompilerServices;
 using System.Windows.Threading;
+using NAudio.Wave;
 using Klang.Audio;
 using Klang.Enhancement;
 using Klang.Models;
@@ -259,6 +260,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private bool pushToTalkRelease;
     private long pushToTalkHeldMs;
     private Task speechWarmup=Task.CompletedTask;
+    private DictationChunker? dictationChunker;
     private int backgroundWarm;
     private readonly ICredentialStore credentials;
     private readonly ICloudTranscriptionProvider cloud;
@@ -645,6 +647,67 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         catch(Exception error){SafeLog.Write("SpeechWarmupBackground",error);}
         finally{Interlocked.Exchange(ref backgroundWarm,0);}
     }
+    /// <summary>
+    /// Starts background chunking only where it cannot hurt: local, batch engines, no
+    /// diarization (it labels the whole file) and no live preview competing for the CPU.
+    /// </summary>
+    private void StartDictationChunker(string capturePath, CancellationToken token)
+    {
+        dictationChunker?.Dispose();
+        dictationChunker = null;
+        if (Settings.QuietMode || Settings.DiarizeDictations || Settings.SpeechProvider == TranscriptionProviderKind.Groq || liveEngine is not null) return;
+        var model = AvailableSpeechModels().FirstOrDefault();
+        if (model is null || model.Engine is not ("Whisper" or "NeMo-Speech.cpp")) return;
+        try
+        {
+            dictationChunker = new DictationChunker(capturePath + ".mic.wav", Speech, Models.PathFor(model), Languages.SpeechCode(Settings.Language), token);
+            dictationChunker.Start();
+        }
+        catch (Exception error) { SafeLog.Write("Chunking", error); dictationChunker = null; }
+    }
+
+    /// <summary>
+    /// Transcribes only the tail after the chunks already handled during recording, then
+    /// merges. Any failure redoes the full recording instead of losing the tail.
+    /// </summary>
+    private async Task<TranscriptionResult> TranscribeChunkedAsync(string recording, DictationChunker.ChunkResult chunks, CancellationToken token, Action? preprocessed, Action? recognitionStarted, WritingSurface surface)
+    {
+        var tail = Path.Combine(Path.GetDirectoryName(recording)!, Path.GetFileNameWithoutExtension(recording) + ".tail.wav");
+        try
+        {
+            if (!await Task.Run(() => WriteTail(recording, tail, chunks.ConsumedSamples, token), token))
+                return new TranscriptionResult(chunks.Text, Settings.Language, AudioFiles.Duration(recording), []);
+            var result = await TranscribeAsync(tail, token, preprocessed, recognitionStarted, surface);
+            return result with { Text = (chunks.Text + " " + result.Text).Trim(), Duration = AudioFiles.Duration(recording) };
+        }
+        catch (OperationCanceledException) { throw; }
+        catch (Exception error)
+        {
+            SafeLog.Write("ChunkedTranscription", error);
+            return await TranscribeAsync(recording, token, preprocessed, recognitionStarted, surface);
+        }
+        finally { try { if (File.Exists(tail)) File.Delete(tail); } catch (IOException) { } }
+    }
+
+    /// <summary>Copies the final WAV from the last consumed sample into a tail file.</summary>
+    private static bool WriteTail(string source, string destination, long skipSamples, CancellationToken token)
+    {
+        using var reader = new AudioFileReader(source);
+        if (reader.WaveFormat.SampleRate != 16_000 || reader.WaveFormat.Channels != 1) return false;
+        var buffer = new float[8192];
+        long skipped = 0;
+        while (skipped < skipSamples)
+        {
+            token.ThrowIfCancellationRequested();
+            var read = reader.Read(buffer, 0, (int)Math.Min(buffer.Length, skipSamples - skipped));
+            if (read <= 0) return false;
+            skipped += read;
+        }
+        if (reader.TotalTime - reader.CurrentTime < TimeSpan.FromMilliseconds(250)) return false;
+        WaveFileWriter.CreateWaveFile16(destination, reader);
+        return true;
+    }
+
     /// <summary>Warms the model that the next dictation would actually use.</summary>
     private async Task WarmForDictationAsync()
     {
@@ -797,6 +860,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             try { RecordingRecovery.Mark("dictation-active", new RecoveryManifest("dictation", path, null, DateTimeOffset.UtcNow, "Interrupted dictation")); } catch (Exception ex) { SafeLog.Write("RecoveryMark", ex); }
             feedback.Play(Settings.Sounds, FeedbackSound.Started);
             StartLivePreview(path, token);
+            StartDictationChunker(path, token);
             if (Settings.DuckAudio) ducker.Begin();
             if(finishAfterStart)await FinishDictationAsync();
         }
@@ -840,11 +904,25 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             pushToTalkRelease = false;
             pushToTalkHeldMs = 0;
             MarkTiming("T3");StopLivePreview(); Machine.Move(OperationState.Transcribing); Status = IsCloudActive ? "Transcribing with Groq" : "Transcribing on your computer";Readiness=new(ReadinessStage.Transcribing);
-            await recordingStart;await Audio.StopAsync(); ducker.Dispose();
+            await recordingStart;
+            // Stop reading before Audio.StopAsync removes the microphone file. The in-flight
+            // chunk finishes so its text counts; T3b–T3 is that wait.
+            var chunked = dictationChunker is null ? null : await dictationChunker.StopAsync();
+            MarkTiming("T3b");
+            await Audio.StopAsync(); ducker.Dispose();
             feedback.Play(Settings.Sounds, FeedbackSound.Finished);
             try { await speechWarmup; } catch(OperationCanceledException) when(token.IsCancellationRequested) { throw; }
             catch(Exception error) { SafeLog.Write("SpeechWarmup",error); }
-            var result = await TranscribeAsync(recording, token,() => MarkTiming("T4"),() => { MarkTiming("T5"); ProcessingStage("ASR"); },target is null?WritingSurface.Neutral:WritingContext.Detect(target.Executable,target.WindowTitle),diarize: Settings.DiarizeDictations); MarkTiming("T6"); ProcessingStage("Text"); token.ThrowIfCancellationRequested();
+            var writingSurface = target is null ? WritingSurface.Neutral : WritingContext.Detect(target.Executable,target.WindowTitle);
+            TranscriptionResult result;
+            if (chunked is { Usable: true, Chunks: > 0 })
+            {
+                if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Chunking",("chunks",chunked.Chunks),("consumed_seconds",Math.Round(chunked.ConsumedSamples/16000d,1)));
+                result = await TranscribeChunkedAsync(recording, chunked, token, () => MarkTiming("T4"), () => { MarkTiming("T5"); ProcessingStage("ASR"); }, writingSurface);
+            }
+            else
+                result = await TranscribeAsync(recording, token,() => MarkTiming("T4"),() => { MarkTiming("T5"); ProcessingStage("ASR"); },writingSurface,diarize: Settings.DiarizeDictations);
+            MarkTiming("T6"); ProcessingStage("Text"); token.ThrowIfCancellationRequested();
             if (string.IsNullOrWhiteSpace(result.Text))
             {
                 if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Dictation",("stage","transcript_empty"),("audio_received",audioReceived));
@@ -891,7 +969,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
 #if KLANG_DEVELOPMENT
             ExportDevelopmentSpeechCheck(checkOriginal,checkFinal,checkConfirmed);
 #endif
-            insertion.CancelCaretRestore(); try{Clipboard.ClearSnapshot();}catch(Exception clipboardError){SafeLog.Write("ClipboardSnapshot",clipboardError);} speechWarmup=Task.CompletedTask;ducker.Dispose(); DeleteRecording(); Reset(); Readiness=new(ReadinessStage.Ready); }
+            insertion.CancelCaretRestore(); try{Clipboard.ClearSnapshot();}catch(Exception clipboardError){SafeLog.Write("ClipboardSnapshot",clipboardError);} speechWarmup=Task.CompletedTask;dictationChunker?.Dispose();dictationChunker=null;ducker.Dispose(); DeleteRecording(); Reset(); Readiness=new(ReadinessStage.Ready); }
     }
     public async Task<TranscriptionResult> TranscribeAsync(string wave, CancellationToken token,Action? preprocessed=null,Action? recognitionStarted=null,WritingSurface surface=WritingSurface.Neutral,bool diarize=false)
     {
@@ -1429,6 +1507,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         overlay?.ClearLivePartial();
     }
     private void DeleteRecording() {
+        dictationChunker?.Dispose();dictationChunker=null;
         StopLivePreview();
         RecordingRecovery.Clear("dictation-active");
         if (recording is not null) { try { File.Delete(recording); } catch (IOException e) { SafeLog.Write("TempCleanup", e); } recording = null; } }
@@ -1439,7 +1518,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         Settings.Validate(); return File.WriteAllTextAsync(Path.Combine(Brand.DataRoot, "smoke-test.json"), System.Text.Json.JsonSerializer.Serialize(result));
     }
     [System.Runtime.InteropServices.DllImport("psapi.dll",SetLastError=true)] private static extern bool EmptyWorkingSet(nint process);
-    public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); StopLiveStreaming(); (cloud as IDisposable)?.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
+    public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); dictationChunker?.Dispose(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); StopLiveStreaming(); (cloud as IDisposable)?.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
     public async Task StopSafelyAsync() { shuttingDown=true;modelUnloadTimer?.Stop();preparation?.Cancel();operation?.Cancel();await startupSignal.Task;Cancel();await idleSignal.Task;await preparationTask;await Audio.StopAsync();await Task.Run(()=>Speech.UnloadAsync(CancellationToken.None));try{await Enhancement.UnloadAsync(CancellationToken.None);}catch(Exception error){SafeLog.Write("ModelUnloadWriting",error);}ducker.Dispose();feedback.Dispose(); }
     public Task PrepareQualityAsync() => preparationTask=PrepareQualityCoreAsync();
     private async Task PrepareQualityCoreAsync()
