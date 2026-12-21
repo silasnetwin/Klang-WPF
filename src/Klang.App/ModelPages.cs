@@ -8,6 +8,7 @@ public sealed partial class MainWindow
         var status=Ui.Text(c.ModelPreparation,12,true);status.SetBinding(TextBlock.TextProperty,new Binding(nameof(AppController.ModelPreparation)));
         var automatic=Ui.Check("",c.Settings.AutoQuality,x=>{c.Settings.AutoQuality=x;if(x)c.ApplyRecommendedQuality();c.SaveSettings();InvalidateCachedPages("settings:Models");Navigate("Models");});
         var recommendation=Ui.Text(HardwareRecommendations.Explain(c.Hardware),13,true);
+        var choiceReason=Ui.Text("Automatische Wahl: "+c.SpeechChoiceReason,12,true);
         var turbo=c.Models.Catalog.FirstOrDefault(m=>m.Id=="large-v3-turbo");
         var turboInstalled=turbo is not null&&c.Models.IsInstalled(turbo);
         var turboActive=c.Settings.UseCustomSpeechModel&&c.Settings.SpeechModel=="large-v3-turbo";
@@ -112,6 +113,7 @@ public sealed partial class MainWindow
                 Ui.CompactSettingRow("Qualität","Balanced ist für den Alltag empfohlen.",quality),
                 Ui.CompactSettingRow("Automatisches Profil","Klang wählt passend zu diesem PC.",automatic),
                 recommendation,
+                choiceReason,
                 Ui.Row(Ui.AsyncButton("Gewähltes Profil vorbereiten",async()=>{c.SaveSettings();await c.PrepareQualityAsync();},true),status),
                 Ui.Row(turboButton,Ui.Text(turboInstalled?"Turbo-Modell lokal vorhanden.":"Turbo-Modell nicht installiert.",12,true))),
             Ui.SettingsGroup("Live-Vorschau",liveModelHint,liveModelButton!),

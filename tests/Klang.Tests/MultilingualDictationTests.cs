@@ -47,24 +47,6 @@ public sealed class MultilingualDictationTests
         Assert.All(QwenLanguages.Codes, code => Assert.False(string.IsNullOrWhiteSpace(QwenLanguages.NameFor(code) ?? (code == "auto" ? "auto" : null)), $"No display name for {code}."));
     }
 
-    [Theory]
-    [InlineData("de", true, true)]
-    [InlineData("en", true, true)]
-    [InlineData("gsw", true, false)]
-    [InlineData("ja", true, false)]
-    [InlineData("auto", true, false)]
-    [InlineData("de", false, false)]
-    public void ParakeetIsOnlyPreferredForCoveredEuropeanLanguages(string language, bool installed, bool preferred)
-        => Assert.Equal(preferred, AppController.PrefersParakeet(language, installed));
-
-    [Theory]
-    [InlineData("de", false)]
-    [InlineData("gsw", true)]
-    [InlineData("ja", true)]
-    [InlineData("auto", true)]
-    public void UnsupportedLanguagesKeepWhispersBreadth(string language, bool broad)
-        => Assert.Equal(broad, AppController.NeedsBroadWhisper(language));
-
     [Fact] public void OrdinaryDictationNeverStartsModelCorrectionEvenWithLegacyPreferenceEnabled()
     {
         Exception? failure=null;

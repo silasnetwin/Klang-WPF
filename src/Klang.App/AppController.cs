@@ -42,31 +42,44 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>Capabilities of the computer Klang runs on. Detected once, then reused.</summary>
     public HardwareProfile Hardware => hardware ??= HardwareDetector.Detect();
     /// <summary>
-    /// The speech model actually used: a manual choice wins; otherwise Parakeet for the
-    /// European languages it covers (when installed), Whisper Turbo for Swiss German,
-    /// automatic detection and everything outside Europe, and the quality profile otherwise.
+    /// The speech model actually used: a manual choice wins, otherwise the hardware and
+    /// language planner decides and an uninstalled preference falls back honestly.
     /// </summary>
     public string EffectiveSpeechModel
     {
         get
         {
             if (Settings.UseCustomSpeechModel) return Settings.SpeechModel;
-            var parakeet = Models.Catalog.FirstOrDefault(model => model.Id == "parakeet-tdt-0.6b-v3");
-            if (PrefersParakeet(Settings.Language, parakeet is not null && Models.IsInstalled(parakeet))) return parakeet!.Id;
-            if (NeedsBroadWhisper(Settings.Language)) return "large-v3-turbo";
-            return Settings.AutoQuality ? HardwareRecommendations.RecommendModel(Hardware) : Settings.EffectiveSpeechModel;
+            var choice = SpeechChoice;
+            var installed = InstalledSpeechModels();
+            if (installed.Any(model => model.Id == choice.ModelId)) return choice.ModelId;
+            // The preferred model is not installed: never show a model that cannot run.
+            return installed.OrderByDescending(model => model.Engine == "NeMo-Speech.cpp").ThenBy(model => model.Bytes).FirstOrDefault()?.Id ?? choice.ModelId;
         }
     }
-    /// <summary>Parakeet is the speed default only for a language it really covers.</summary>
-    internal static bool PrefersParakeet(string? language, bool installed) =>
-        installed && !string.IsNullOrWhiteSpace(language)
-        && !language.Equals("auto", StringComparison.OrdinalIgnoreCase)
-        && ParakeetEngine.SupportsLanguage(language);
-    /// <summary>Swiss German, automatic detection and non-European languages need Whisper's breadth.</summary>
-    internal static bool NeedsBroadWhisper(string? language) =>
-        string.IsNullOrWhiteSpace(language)
-        || language.Equals("auto", StringComparison.OrdinalIgnoreCase)
-        || !ParakeetEngine.SupportsLanguage(language);
+    /// <summary>The hardware/language choice and its plain-language reason.</summary>
+    public SpeechModelChoice SpeechChoice
+    {
+        get
+        {
+            var parakeet = Models.Catalog.FirstOrDefault(model => model.Id == SpeechModelPlanner.Parakeet);
+            var qwen = Models.Catalog.FirstOrDefault(model => model.Id == SpeechModelPlanner.Qwen);
+            return SpeechModelPlanner.Choose(Settings.Language, Hardware,
+                parakeet is not null && IsInstalledSpeech(parakeet),
+                qwen is not null && IsInstalledSpeech(qwen),
+                ParakeetEngine.SupportsLanguage(Settings.Language));
+        }
+    }
+    public string SpeechChoiceReason
+    {
+        get
+        {
+            var choice = SpeechChoice;
+            return InstalledSpeechModels().Any(model => model.Id == choice.ModelId)
+                ? choice.Reason
+                : choice.Reason + " (Modell nicht installiert – verfügbares Modell aktiv)";
+        }
+    }
     public ModelDefinition? EffectiveSpeechModelDefinition => Models.Catalog.FirstOrDefault(model => model.Id == EffectiveSpeechModel);
     public string SpeechModelName => IsCloudActive ? CloudModelName : EffectiveSpeechModelDefinition?.Name ?? EffectiveSpeechModel;
     public string SpeechEngineName => IsCloudActive ? "Groq" : EffectiveSpeechModelDefinition?.Engine ?? "Unknown";
@@ -944,15 +957,16 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                 if(temp is not null){try{File.Delete(temp);}catch(IOException error){SafeLog.Write("TempCleanup",error);}}
         }
     }
+    private bool IsInstalledSpeech(ModelDefinition model) => Models.IsInstalled(model) && model.Engine switch
+    {
+        "Whisper" => true,
+        "NeMo-Speech.cpp" => File.Exists(Path.Combine(AppContext.BaseDirectory, "nemo_speech_asr_c.dll")),
+        "Qwen3-ASR" => QwenEngine.RuntimeAvailable,
+        _ => false
+    };
+    private List<ModelDefinition> InstalledSpeechModels() => Models.Catalog.Where(IsInstalledSpeech).OrderBy(model => model.Bytes).ToList();
     private List<ModelDefinition> AvailableSpeechModels() =>
-        Models.Catalog
-            .Where(m => Models.IsInstalled(m) && m.Engine switch
-            {
-                "Whisper" => true,
-                "NeMo-Speech.cpp" => File.Exists(Path.Combine(AppContext.BaseDirectory, "nemo_speech_asr_c.dll")),
-                "Qwen3-ASR" => QwenEngine.RuntimeAvailable,
-                _ => false
-            })
+        InstalledSpeechModels()
             .OrderByDescending(m => m.Id == EffectiveSpeechModel)
             .ThenBy(m => m.Bytes)
             .ToList();

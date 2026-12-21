@@ -1323,6 +1323,7 @@ public sealed partial class MainWindow : ThemedWindow
             selector.IsEnabled = !busy && (!language || c.SpeechSupportsLanguageSelection);
             selector.ToolTip = busy ? "Während einer laufenden Verarbeitung nicht änderbar."
                 : language && !c.SpeechSupportsLanguageSelection ? "Die aktive Engine erkennt die Sprache automatisch."
+                : ReferenceEquals(selector, homeModelSelector) ? c.SpeechChoiceReason
                 : null;
         }
         if (homeModelBadgeText is not null)
