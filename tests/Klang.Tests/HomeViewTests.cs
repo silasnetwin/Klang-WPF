@@ -76,6 +76,16 @@ public sealed class HomeViewTests
     }
 
     [Theory]
+    [InlineData(false, "Hallo liebe Welt", 5, false)]
+    [InlineData(true, "", 5, false)]
+    [InlineData(true, "Hallo Welt", 5, false)]
+    [InlineData(true, "Hallo liebe Welt", 5, true)]
+    [InlineData(true, "Hallo liebe Welt", 20, false)]
+    [InlineData(true, "Hallo liebe Welt", 0, false)]
+    public void ShortLiveTextCanBeTheFinal(bool enabled, string text, double seconds, bool expected)
+        => Assert.Equal(expected, AppController.ShouldUseLiveFinal(enabled, text, seconds));
+
+    [Theory]
     [InlineData(ProcessingDevice.Cpu, "cpu")]
     [InlineData(ProcessingDevice.Gpu, "cuda")]
     [InlineData(ProcessingDevice.Automatic, "auto")]

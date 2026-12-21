@@ -316,6 +316,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private CancellationTokenSource? previewCts;
     private ILiveStreamingTranscriptionEngine? liveEngine;
     private CancellationTokenSource? liveFeedCts;
+    private string liveFinalText="";
+    private string liveSpeechModelId="";
     public event PropertyChangedEventHandler? PropertyChanged;
     public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, IClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null,NoteRepository? notes=null,DiscordPresence? discordPresence=null,ICredentialStore? credentials=null,ICloudTranscriptionProvider? cloud=null)
     {
@@ -914,8 +916,17 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             try { await speechWarmup; } catch(OperationCanceledException) when(token.IsCancellationRequested) { throw; }
             catch(Exception error) { SafeLog.Write("SpeechWarmup",error); }
             var writingSurface = target is null ? WritingSurface.Neutral : WritingContext.Detect(target.Executable,target.WindowTitle);
+            var recordedDuration = AudioFiles.Duration(recording);
             TranscriptionResult result;
-            if (chunked is { Usable: true, Chunks: > 0 })
+            if (ShouldUseLiveFinal(Settings.UseLiveTextAsFinal, liveFinalText, recordedDuration.TotalSeconds))
+            {
+                // The small streaming model already produced this text; skip the big pass.
+                MarkTiming("T5");
+                LastSpeechModel = liveSpeechModelId.Length > 0 ? liveSpeechModelId : "live";
+                LastRequestedSpeechLanguage = LastReportedSpeechLanguage = Languages.SpeechCode(Settings.Language);
+                result = new TranscriptionResult(liveFinalText, Languages.SpeechCode(Settings.Language), recordedDuration, []);
+            }
+            else if (chunked is { Usable: true, Chunks: > 0 })
             {
                 if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Chunking",("chunks",chunked.Chunks),("consumed_seconds",Math.Round(chunked.ConsumedSamples/16000d,1)));
                 result = await TranscribeChunkedAsync(recording, chunked, token, () => MarkTiming("T4"), () => { MarkTiming("T5"); ProcessingStage("ASR"); }, writingSurface);
@@ -1119,6 +1130,15 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>Adds one trailing space for dictation when asked, but never after whitespace or an empty result.</summary>
     internal static string WithTrailingSpace(string text, bool enabled) =>
         enabled && text.Length > 0 && !char.IsWhiteSpace(text[^1]) ? text + " " : text;
+    /// <summary>
+    /// The fast final only applies when explicitly enabled, the streaming model produced
+    /// enough words and the recording is short enough that its accuracy is acceptable.
+    /// </summary>
+    internal static bool ShouldUseLiveFinal(bool enabled,string? text,double seconds,int minimumWords=3,double maximumSeconds=12)
+    {
+        if(!enabled||string.IsNullOrWhiteSpace(text)||seconds<=0||seconds>maximumSeconds)return false;
+        return text.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries).Length>=minimumWords;
+    }
     private void WriteDeliveryDiagnostic(string detail)
     {
         if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Delivery",("detail",detail));
@@ -1256,7 +1276,10 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     {
         StopLivePreview();
         LivePreview = "";
-        if (!Settings.ShowLiveTextInPill) return;
+        liveFinalText = "";
+        liveSpeechModelId = "";
+        // The engine also runs when only the fast final is wanted, not the visible preview.
+        if (!Settings.ShowLiveTextInPill && !Settings.UseLiveTextAsFinal) return;
         if (StartLiveStreaming(sourcePath, token)) return;
         // Every batch engine serializes inference. Re-transcribing the growing file every
         // three seconds would hold the engine right when the user stops and delay the final
@@ -1333,6 +1356,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             }
             liveFeedCts = CancellationTokenSource.CreateLinkedTokenSource(token);
             liveEngine = engine;
+            liveSpeechModelId = LiveSpeechModel(Settings.Language)?.Id ?? "live";
             var feedToken = liveFeedCts.Token;
             var microphonePath = sourcePath + ".mic.wav";
             _ = Task.Run(() => FeedLiveAudioAsync(microphonePath, feedToken), CancellationToken.None);
@@ -1491,10 +1515,14 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         liveEngine = null;
         if (engine is null) return;
         engine.PartialTranscriptChanged -= ForwardLivePartial;
-        try { engine.Stop(); } catch (Exception error) { SafeLog.Write("LiveStreaming", error); }
-        // Hybrid finalization: the streamed text is deliberately discarded. The installed
-        // speech model transcribes the finished recording, so the inserted text never
-        // depends on the preview model.
+        // Keep the streaming result: it is the opt-in fast final for short dictations and
+        // is otherwise discarded in favour of the installed speech model.
+        try
+        {
+            engine.Stop();
+            liveFinalText = engine.FinalizeAsync(CancellationToken.None).GetAwaiter().GetResult()?.Trim() ?? "";
+        }
+        catch (Exception error) { SafeLog.Write("LiveStreaming", error); }
         engine.Dispose();
     }
     private void StopLivePreview()

@@ -158,6 +158,8 @@ public sealed class AppSettings
     /// On by default. The preview only changes what the pill displays, never the final transcript.
     /// </summary>
     public bool ShowLiveTextInPill { get => showLiveTextInPill; set => showLiveTextInPill = value; }
+    /// <summary>Use the streaming model's final text for short dictations instead of the big model.</summary>
+    public bool UseLiveTextAsFinal { get; set; }
     public bool SelectionActions { get; set; } = true;
     /// <summary>Show speaker turns for the last dictation on Home; the inserted text stays unchanged.</summary>
     public bool DiarizeDictations { get; set; }
@@ -399,7 +401,7 @@ public sealed class AppSettings
         Quality = defaults.Quality; AutoQuality = defaults.AutoQuality; UseCustomSpeechModel = defaults.UseCustomSpeechModel;
         OutputCasing = defaults.OutputCasing; AutomaticPunctuation = defaults.AutomaticPunctuation; SpokenPunctuation = defaults.SpokenPunctuation;
         CorrectObviousMistakes = defaults.CorrectObviousMistakes; SpokenInstructions = defaults.SpokenInstructions; ShowSuccessConfirmation = defaults.ShowSuccessConfirmation;
-        ShowLiveTextInPill = defaults.ShowLiveTextInPill; SelectionActions = defaults.SelectionActions; DiarizeDictations = defaults.DiarizeDictations; DiarizeFileExports = defaults.DiarizeFileExports; RemoveFillers = defaults.RemoveFillers;
+        ShowLiveTextInPill = defaults.ShowLiveTextInPill; UseLiveTextAsFinal = defaults.UseLiveTextAsFinal; SelectionActions = defaults.SelectionActions; DiarizeDictations = defaults.DiarizeDictations; DiarizeFileExports = defaults.DiarizeFileExports; RemoveFillers = defaults.RemoveFillers;
         BirthdayMonth = defaults.BirthdayMonth; BirthdayDay = defaults.BirthdayDay; SeasonalPreview = defaults.SeasonalPreview;
         QuietMode = defaults.QuietMode; TypingWordsPerMinute = defaults.TypingWordsPerMinute; AppAwareFormatting = defaults.AppAwareFormatting; HistoryRetentionDays = defaults.HistoryRetentionDays;
         Theme = defaults.Theme; ProcessingDevice = defaults.ProcessingDevice; CpuThreads = defaults.CpuThreads; FastDecoding = defaults.FastDecoding; ParakeetThreads = defaults.ParakeetThreads;

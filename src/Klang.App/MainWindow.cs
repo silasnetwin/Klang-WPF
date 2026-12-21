@@ -1847,6 +1847,13 @@ public sealed partial class MainWindow : ThemedWindow
         });
         swissButton.IsEnabled=turboModel is not null&&c.Models.IsInstalled(turboModel);
         if(!swissButton.IsEnabled)swissButton.ToolTip="Whisper Turbo ist nicht installiert.";
+        CheckBox LiveFinalToggle()
+        {
+            var toggle=Ui.Check("",c.Settings.UseLiveTextAsFinal,x=>c.Settings.UseLiveTextAsFinal=x);
+            toggle.IsEnabled=c.LiveSpeechModelInstalled;
+            if(!toggle.IsEnabled)toggle.ToolTip="Zuerst ein Live-Modell unter Modelle installieren.";
+            return toggle;
+        }
         CheckBox SpeakerToggle()
         {
             var toggle=Ui.Check("",c.Settings.DiarizeDictations,x=>c.Settings.DiarizeDictations=x);
@@ -1858,7 +1865,8 @@ public sealed partial class MainWindow : ThemedWindow
             Ui.SettingsGroup("Sprache & Erkennung",
                 Ui.CompactSettingRow("Sprache",c.SpeechLanguageSummary,language),
                 Ui.CompactSettingRow("Schweizerdeutsch","Preset: Whisper Turbo versteht Schweizerdeutsch und gibt Hochdeutsch aus.",swissButton),
-                Ui.CompactSettingRow("Live-Vorschau während der Aufnahme","Zeigt erkannten Text im Overlay. Nur Anzeige – die Erkennung bleibt unverändert.",livePreview)),
+                Ui.CompactSettingRow("Live-Vorschau während der Aufnahme","Zeigt erkannten Text im Overlay. Nur Anzeige – die Erkennung bleibt unverändert.",livePreview),
+                Ui.CompactSettingRow("Schnellmodus: Live-Text übernehmen","Nur kurze Diktate (bis 12 s) mit laufendem Live-Modell. Schneller, aber weniger genau als das Standardmodell.",LiveFinalToggle())),
             Ui.SettingsGroup("Textverarbeitung",
                 Ui.CompactSettingRow("Schreibbereinigung","Satzzeichen, freigegebene Wörterbuchschreibweise und explizite Selbstkorrekturen. Keine vollständige Grammatikkorrektur.",smartFormatting),
                 Ui.CompactSettingRow("Gesprochene deutsche Satzzeichen","Punkt, Komma, Fragezeichen und Ausrufezeichen als Befehl interpretieren. Optional.",spokenPunctuation),
