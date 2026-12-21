@@ -25,6 +25,8 @@ public static class SilenceTrim
 
     public readonly record struct TrimPlan(int StartSample, int LengthSamples, double Threshold, bool Trimmed, int OriginalSamples)
     {
+        /// <summary>False when the whole recording stayed below the speech threshold.</summary>
+        public bool SpeechDetected { get; init; } = true;
         public int EndSample => StartSample + LengthSamples;
         /// <summary>How many samples the trim removes.</summary>
         public int SavedSamples => Trimmed ? Math.Max(0, OriginalSamples - LengthSamples) : 0;
@@ -64,7 +66,7 @@ public static class SilenceTrim
             if (first < 0) first = index;
             last = index;
         }
-        if (first < 0) return new(0, totalSamples, threshold, false, totalSamples);
+        if (first < 0) return new(0, totalSamples, threshold, false, totalSamples) { SpeechDetected = false };
 
         var frame = FrameSize(sampleRate);
         var margin = (int)Math.Round(sampleRate * MarginSeconds);

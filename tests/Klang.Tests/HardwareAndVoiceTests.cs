@@ -154,6 +154,7 @@ public class HardwareAndVoiceTests
         var plan = SilenceTrim.Plan(samples, 16000);
         Assert.False(plan.Trimmed);
         Assert.Equal(samples.Length, plan.LengthSamples);
+        Assert.False(plan.SpeechDetected);
     }
 
     [Fact]
@@ -162,6 +163,7 @@ public class HardwareAndVoiceTests
         var samples = Build((2.0, 0.1), (1.0, 0.0));
         var plan = SilenceTrim.Plan(samples, 16000);
         Assert.True(plan.Trimmed);
+        Assert.True(plan.SpeechDetected);
         Assert.Equal(0, plan.StartSample);
         Assert.InRange(plan.LengthSamples, (int)(2.0 * 16000), (int)(2.6 * 16000));
     }
@@ -199,6 +201,23 @@ public class HardwareAndVoiceTests
             Assert.InRange(after.Duration.TotalSeconds, 2.2, 3.0);
             Assert.True(after.Rms > before.Rms, $"rms before={before.Rms} after={after.Rms}");
             Assert.True(double.IsFinite(after.Rms));
+        }
+        finally { try { Directory.Delete(directory, true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void PrepareReportsSilenceWithoutWriting()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "Klang-prepare-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var source = Path.Combine(directory, "source.wav");
+            var prepared = Path.Combine(directory, "prepared.wav");
+            WriteWave(source, Build((3.0, 0.0)));
+            var result = AudioFiles.Prepare(source, prepared, CancellationToken.None);
+            Assert.False(result.SpeechDetected);
+            Assert.False(File.Exists(prepared));
         }
         finally { try { Directory.Delete(directory, true); } catch (IOException) { } }
     }

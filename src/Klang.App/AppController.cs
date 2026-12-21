@@ -418,6 +418,29 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     }
     /// <summary>Short stage label for the processing pill; the engine reports no percentage.</summary>
     private void ProcessingStage(string stage,string? detail=null) => overlay?.ShowProcessingStage(stage,detail);
+    /// <summary>
+    /// Copies the exact WAV handed to the engine (plus text-free metadata) so a garbled
+    /// transcript can be checked against what Whisper really heard.
+    /// </summary>
+    private void DumpDebugAudio(string wave)
+    {
+        try
+        {
+            var directory=Path.Combine(Brand.DataRoot,"Diagnostics");
+            Directory.CreateDirectory(directory);
+            File.Copy(wave,Path.Combine(directory,"last_debug_input.wav"),true);
+            var prompt=KlangDictionary.WhisperPrompt(Settings.Language, WritingSurface.Neutral, Settings.CustomWords, Settings.ImportedNames, Settings.VocabularyCorrections, Settings.TechVocabulary, Settings.BusinessVocabulary);
+            File.WriteAllText(Path.Combine(directory,"last_debug_input.json"),System.Text.Json.JsonSerializer.Serialize(new
+            {
+                created=DateTimeOffset.UtcNow,
+                model=EffectiveSpeechModel,
+                requestedLanguage=Languages.SpeechCode(Settings.Language),
+                seconds=Math.Round(AudioFiles.Duration(wave).TotalSeconds,2),
+                promptCharacters=prompt.Length
+            }));
+        }
+        catch(Exception error) when(error is IOException or UnauthorizedAccessException){SafeLog.Write("DebugAudio",error);}
+    }
     /// <summary>The Debug Mode marker: stop → recognition seconds and mean token confidence.</summary>
     private string DebugSuffix()
     {
@@ -1094,11 +1117,12 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         }
         preprocessed?.Invoke();
         // Peak catches quiet but real speech; only clearly silent/short clips short-circuit.
-        if (info is { } measured && (measured.Duration.TotalMilliseconds < 250 || measured.Peak < .002f))
+        if (info is { } measured && (measured.Duration.TotalMilliseconds < 250 || measured.Peak < .002f || !measured.SpeechDetected))
             return new("", Settings.Language, measured.Duration, []);
         if (preparedFile is not null) prepared = preparedFile;
         try
         {
+            if (Settings.ShowDebugMetrics) DumpDebugAudio(prepared);
             recognitionStarted?.Invoke();
             var language=Languages.SpeechCode(Settings.Language);
             var prompt=KlangDictionary.WhisperPrompt(Settings.Language, surface, Settings.CustomWords, Settings.ImportedNames, Settings.VocabularyCorrections, Settings.TechVocabulary, Settings.BusinessVocabulary);

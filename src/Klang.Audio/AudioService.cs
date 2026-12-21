@@ -159,7 +159,7 @@ public static class AudioFiles
     }
 
     /// <summary>Outcome of the single-pass preparation (duration and level of the source).</summary>
-    public readonly record struct PreparedAudio(bool Written,TimeSpan Duration,float Peak,double Rms);
+    public readonly record struct PreparedAudio(bool Written,TimeSpan Duration,float Peak,double Rms,bool SpeechDetected);
 
     /// <summary>
     /// One analysis pass (frame levels, peak, RMS) and one write pass that applies the
@@ -198,10 +198,10 @@ public static class AudioFiles
         }
         var duration=TimeSpan.FromSeconds(totalSamples/(double)rate);
         var rms=totalSamples==0?0:Math.Sqrt(squareSum/totalSamples);
-        if(duration.TotalMilliseconds<250||peak<.002f)return new(false,duration,peak,rms);
+        if(duration.TotalMilliseconds<250||peak<.002f)return new(false,duration,peak,rms,false);
         var plan=SilenceTrim.PlanFromLevels(levels,rate,(int)Math.Min(totalSamples,int.MaxValue));
         var gain=GainFor(peak,rms);
-        if(!plan.Trimmed&&gain<1.15f)return new(false,duration,peak,rms);
+        if(!plan.Trimmed&&gain<1.15f)return new(false,duration,peak,rms,plan.SpeechDetected);
         using(var reader=new AudioFileReader(source))
         {
             var provider=Mono16k(reader);
@@ -216,7 +216,7 @@ public static class AudioFiles
             }
             WaveFileWriter.CreateWaveFile16(destination,new BoundedSamples(provider,plan.LengthSamples,gain));
         }
-        return new(true,duration,peak,rms);
+        return new(true,duration,peak,rms,plan.SpeechDetected);
     }
 
     /// <summary>
