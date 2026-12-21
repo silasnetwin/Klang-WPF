@@ -42,6 +42,8 @@ internal static class SpeedBaseline
         Directory.CreateDirectory(Path.GetDirectoryName(reportPath)!);
         var cpuOnly = args.Contains("--cpu");
         var runs = Math.Clamp(IntOption(args, "--runs=", 2), 1, 5);
+        var threadCounts = (Option(args, "--threads=") ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(value => int.TryParse(value, out var threads) ? threads : 0).Where(threads => threads > 0).Distinct().Order().ToArray();
         var fixtureDirectory = Option(args, "--fixtures=") ?? Path.Combine(Path.GetDirectoryName(reportPath)!, "speed-fixtures");
         var baseWave = Option(args, "--base=") ?? Path.GetFullPath(Path.Combine("third_party", "whisper.cpp", "samples", "jfk.wav"));
         if (!File.Exists(baseWave)) throw new FileNotFoundException("The public reference WAV was not found. Run from the repository root or pass --base=path.", baseWave);
@@ -72,7 +74,8 @@ internal static class SpeedBaseline
                     "Qwen3-ASR" => new QwenEngine(),
                     _ => new WhisperEngine()
                 };
-                if (engine is WhisperEngine whisper)
+                var whisper = engine as WhisperEngine;
+                if (whisper is not null)
                     whisper.ConfigureBackend(cpuOnly ? ProcessingDevice.Cpu : ProcessingDevice.Automatic, 0, fastDecoding: true);
                 if (engine is ParakeetEngine parakeet) parakeet.CpuThreads = 4;
                 var modelPath = manager.PathFor(model);
@@ -115,11 +118,40 @@ internal static class SpeedBaseline
                         vramBytes = VramForProcess(process.Id)
                     });
                 }
+                // Optional thread sweep on the longest fixture: the cap should follow data.
+                var sweeps = new List<object>();
+                if (whisper is not null && threadCounts.Length > 0)
+                {
+                    var fixture = fixtures[^1];
+                    foreach (var threads in threadCounts)
+                    {
+                        whisper.ConfigureBackend(cpuOnly ? ProcessingDevice.Cpu : ProcessingDevice.Automatic, threads, fastDecoding: true);
+                        await engine.TranscribeAsync(fixture.Path, modelPath, "en", "", true, default);
+                        var elapsed = new List<double>();
+                        var cpu = new List<double>();
+                        for (var run = 0; run < runs; run++)
+                        {
+                            process.Refresh();
+                            var before = process.TotalProcessorTime;
+                            var clock = Stopwatch.StartNew();
+                            await engine.TranscribeAsync(fixture.Path, modelPath, "en", "", true, default);
+                            clock.Stop();
+                            process.Refresh();
+                            elapsed.Add(clock.Elapsed.TotalMilliseconds);
+                            cpu.Add((process.TotalProcessorTime - before).TotalMilliseconds);
+                        }
+                        elapsed.Sort();
+                        var median = elapsed[elapsed.Count / 2];
+                        sweeps.Add(new { threads, fixture = fixture.Name, runsMs = elapsed.Select(value => Math.Round(value, 1)).ToArray(), medianMs = Math.Round(median, 1), realtimeFactor = Math.Round(fixture.Seconds / (median / 1000), 2), cpuMs = Math.Round(cpu[cpu.Count / 2], 1) });
+                        Console.WriteLine($"  threads {threads,2}: {median,8:0} ms  {fixture.Seconds / (median / 1000),6:0.00}x realtime");
+                    }
+                    whisper.ConfigureBackend(cpuOnly ? ProcessingDevice.Cpu : ProcessingDevice.Automatic, 0, fastDecoding: true);
+                }
                 await engine.UnloadAsync(default);
                 rows.Add(new
                 {
                     id = model.Id, engine = model.Engine, name = model.Name, bytes = model.Bytes,
-                    backend, loadMs = Math.Round(loadClock.Elapsed.TotalMilliseconds, 1), runs = measured
+                    backend, loadMs = Math.Round(loadClock.Elapsed.TotalMilliseconds, 1), runs = measured, threadSweeps = sweeps
                 });
                 Console.WriteLine($"{model.Id,-22} backend={backend,-4} load={loadClock.Elapsed.TotalMilliseconds,7:0} ms");
                 foreach (var entry in measured)

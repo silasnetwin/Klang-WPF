@@ -161,9 +161,11 @@ public sealed class WhisperEngine : ITranscriptionEngine
         var available = Math.Max(1, logicalProcessorCount);
         return configuredThreadCount > 0
             ? Math.Clamp(configuredThreadCount, 1, available)
-            // Leave one logical processor for the shell/audio path and cap at 8: for short
-            // dictations more threads add contention without measurable speedup.
-            : Math.Clamp(available - 1, 1, 8);
+            // Leave one logical processor for the shell/audio path and cap at 16. A 24-thread
+            // RTX 4060 sweep measured 822/788/723/713 ms at 4/8/16/24 threads for small and
+            // 732/717/717/725 ms for large-v3-turbo: 16 helps the small model and is flat for
+            // turbo, while 24 slightly regresses it.
+            : Math.Clamp(available - 1, 1, 16);
     }
     internal static TranscriptionResult ParseNativeResult(string response, string requestedLanguage)
     {

@@ -9,7 +9,8 @@ public sealed class WhisperResultTests
     [Theory]
     [InlineData(1, 1)]
     [InlineData(4, 3)]
-    [InlineData(24, 8)]
+    [InlineData(16, 15)]
+    [InlineData(24, 16)]
     public void RecognitionThreadCountUsesAvailableCpuWithoutOversubscribing(int logicalProcessorCount, int expected)
     {
         Assert.Equal(expected, WhisperEngine.RecognitionThreadCount(logicalProcessorCount));
