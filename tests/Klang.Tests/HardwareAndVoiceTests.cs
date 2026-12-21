@@ -183,6 +183,44 @@ public class HardwareAndVoiceTests
     }
 
     [Fact]
+    public void PrepareCombinesTrimAndGainInOneWrittenFile()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "Klang-prepare-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var source = Path.Combine(directory, "source.wav");
+            var prepared = Path.Combine(directory, "prepared.wav");
+            WriteWave(source, Build((1.0, 0.0), (2.0, 0.05), (1.0, 0.0)));
+            var before = AudioFiles.Analyze(source, CancellationToken.None);
+            var result = AudioFiles.Prepare(source, prepared, CancellationToken.None);
+            Assert.True(result.Written);
+            var after = AudioFiles.Analyze(prepared, CancellationToken.None);
+            Assert.InRange(after.Duration.TotalSeconds, 2.2, 3.0);
+            Assert.True(after.Rms > before.Rms, $"rms before={before.Rms} after={after.Rms}");
+            Assert.True(double.IsFinite(after.Rms));
+        }
+        finally { try { Directory.Delete(directory, true); } catch (IOException) { } }
+    }
+
+    [Fact]
+    public void PrepareWritesNothingWhenTheLevelIsAlreadyFine()
+    {
+        var directory = Path.Combine(Path.GetTempPath(), "Klang-prepare-" + Guid.NewGuid().ToString("N"));
+        Directory.CreateDirectory(directory);
+        try
+        {
+            var source = Path.Combine(directory, "source.wav");
+            var prepared = Path.Combine(directory, "prepared.wav");
+            WriteWave(source, Build((3.0, 0.5)));
+            var result = AudioFiles.Prepare(source, prepared, CancellationToken.None);
+            Assert.False(result.Written);
+            Assert.False(File.Exists(prepared));
+        }
+        finally { try { Directory.Delete(directory, true); } catch (IOException) { } }
+    }
+
+    [Fact]
     public void TrimmingARealWaveFileKeepsTheWordsAndRemovesTheEdges()
     {
         var directory = Path.Combine(Path.GetTempPath(), "Klang-trim-" + Guid.NewGuid().ToString("N"));

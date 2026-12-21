@@ -984,37 +984,32 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     }
     public async Task<TranscriptionResult> TranscribeAsync(string wave, CancellationToken token,Action? preprocessed=null,Action? recognitionStarted=null,WritingSurface surface=WritingSurface.Neutral,bool diarize=false)
     {
-        var signal=await Task.Run(()=>AudioFiles.Analyze(wave,token),token);
-        preprocessed?.Invoke();
-        // Peak catches quiet but real speech; a whole-file RMS gate rejected it and then
-        // blamed the microphone. Only clearly silent/short clips short-circuit here.
-        if(signal.Duration.TotalMilliseconds<250||signal.Peak<.002f)return new("",Settings.Language,signal.Duration,[]);
-        // Leading and trailing silence carries no words but costs recognition time and makes
-        // models guess. Only the outer edges are removed, so a pause inside a sentence stays.
+        // One analysis read and one combined trim+gain write, all off the UI thread.
         var prepared = wave;
-        string? trimmed = null;
-        string? normalized = null;
+        var preparedPath = Path.Combine(Path.GetDirectoryName(wave)!, Path.GetFileNameWithoutExtension(wave) + ".prepared.wav");
+        string? preparedFile = null;
+        AudioFiles.PreparedAudio? info = null;
         try
         {
-            // File trimming and normalization are CPU-bound; never block the interface thread.
-            await Task.Run(() =>
+            info = await Task.Run(() =>
             {
-                trimmed = Path.Combine(Path.GetDirectoryName(wave)!,Path.GetFileNameWithoutExtension(wave)+".trim.wav");
-                if(AudioFiles.TrimSilence(wave,trimmed,token))prepared=trimmed;
-                else trimmed=null;
-                // Quiet or mumbled speech gets a gentle gain lift; normal audio stays untouched.
-                // Normalize always reads the whole file, so a healthy level measured above
-                // (with a safety margin, because trimming only raises RMS) skips that pass.
-                if(signal.Peak < .3f || signal.Rms < .03)
-                {
-                    normalized = Path.Combine(Path.GetDirectoryName(wave)!,Path.GetFileNameWithoutExtension(wave)+".norm.wav");
-                    if(AudioFiles.Normalize(prepared,normalized,token))prepared=normalized;
-                    else normalized=null;
-                }
-            },token);
+                var result = AudioFiles.Prepare(wave, preparedPath, token);
+                if (result.Written) preparedFile = preparedPath;
+                else { try { if (File.Exists(preparedPath)) File.Delete(preparedPath); } catch (IOException) { } }
+                return result;
+            }, token);
         }
-        catch(OperationCanceledException){throw;}
-        catch(Exception error){SafeLog.Write("AudioPrepare",error);}
+        catch (OperationCanceledException) { throw; }
+        catch (Exception error)
+        {
+            SafeLog.Write("AudioPrepare", error);
+            try { if (File.Exists(preparedPath)) File.Delete(preparedPath); } catch (IOException) { }
+        }
+        preprocessed?.Invoke();
+        // Peak catches quiet but real speech; only clearly silent/short clips short-circuit.
+        if (info is { } measured && (measured.Duration.TotalMilliseconds < 250 || measured.Peak < .002f))
+            return new("", Settings.Language, measured.Duration, []);
+        if (preparedFile is not null) prepared = preparedFile;
         try
         {
             recognitionStarted?.Invoke();
@@ -1054,8 +1049,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         }
         finally
         {
-            foreach(var temp in new[]{trimmed,normalized})
-                if(temp is not null){try{File.Delete(temp);}catch(IOException error){SafeLog.Write("TempCleanup",error);}}
+            if (preparedFile is not null) { try { File.Delete(preparedFile); } catch (IOException error) { SafeLog.Write("TempCleanup", error); } }
         }
     }
     private bool IsInstalledSpeech(ModelDefinition model) => Models.IsInstalled(model) && model.Engine switch

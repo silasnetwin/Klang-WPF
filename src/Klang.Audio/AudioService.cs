@@ -149,6 +149,76 @@ public static class AudioFiles
         }
         return(reader.TotalTime,count==0?0:Math.Sqrt(squareSum/count),peak);
     }
+    /// <summary>The gentle gain used by normalization; 1 means leave the samples alone.</summary>
+    internal static float GainFor(float peak,double rms)
+    {
+        var gain=1f;
+        if(peak<.25f)gain=Math.Min(4f,.7f/peak);
+        if(rms>0&&rms<.02)gain=Math.Max(gain,(float)Math.Min(4,.06/rms));
+        return gain;
+    }
+
+    /// <summary>Outcome of the single-pass preparation (duration and level of the source).</summary>
+    public readonly record struct PreparedAudio(bool Written,TimeSpan Duration,float Peak,double Rms);
+
+    /// <summary>
+    /// One analysis pass (frame levels, peak, RMS) and one write pass that applies the
+    /// silence trim and the gentle gain together. Replaces the former analyze + trim +
+    /// normalize chain (four full reads) with two, and never leaves a stray trim copy.
+    /// </summary>
+    public static PreparedAudio Prepare(string source,string destination,CancellationToken token)
+    {
+        const int rate=16000;
+        var frame=SilenceTrim.FrameSize(rate);
+        var levels=new List<double>();
+        long totalSamples=0;
+        double squareSum=0;
+        float peak=0;
+        using(var reader=new AudioFileReader(source))
+        {
+            var provider=Mono16k(reader);
+            var buffer=new float[16384];
+            var frameSum=0d;var inFrame=0;int read;
+            while((read=provider.Read(buffer,0,buffer.Length))>0)
+            {
+                token.ThrowIfCancellationRequested();
+                for(var index=0;index<read;index++)
+                {
+                    var sample=buffer[index];
+                    if(!float.IsFinite(sample))sample=0f;
+                    var magnitude=Math.Abs(sample);
+                    if(magnitude>peak)peak=magnitude;
+                    squareSum+=(double)sample*sample;
+                    frameSum+=(double)sample*sample;
+                    inFrame++;totalSamples++;
+                    if(inFrame==frame){levels.Add(Math.Sqrt(frameSum/frame));frameSum=0;inFrame=0;}
+                }
+            }
+            if(inFrame>0)levels.Add(Math.Sqrt(frameSum/inFrame));
+        }
+        var duration=TimeSpan.FromSeconds(totalSamples/(double)rate);
+        var rms=totalSamples==0?0:Math.Sqrt(squareSum/totalSamples);
+        if(duration.TotalMilliseconds<250||peak<.002f)return new(false,duration,peak,rms);
+        var plan=SilenceTrim.PlanFromLevels(levels,rate,(int)Math.Min(totalSamples,int.MaxValue));
+        var gain=GainFor(peak,rms);
+        if(!plan.Trimmed&&gain<1.15f)return new(false,duration,peak,rms);
+        using(var reader=new AudioFileReader(source))
+        {
+            var provider=Mono16k(reader);
+            var buffer=new float[16384];
+            long skipped=0;
+            while(skipped<plan.StartSample)
+            {
+                token.ThrowIfCancellationRequested();
+                var read=provider.Read(buffer,0,(int)Math.Min(buffer.Length,plan.StartSample-skipped));
+                if(read<=0)break;
+                skipped+=read;
+            }
+            WaveFileWriter.CreateWaveFile16(destination,new BoundedSamples(provider,plan.LengthSamples,gain));
+        }
+        return new(true,duration,peak,rms);
+    }
+
     /// <summary>
     /// Gentle gain for quiet or mumbled speech before Whisper. Returns false when the
     /// level is already fine, so normal recordings stay bit-identical.
@@ -172,9 +242,7 @@ public static class AudioFiles
         }
         if(samples.Count==0||peak<1e-4f)return false;
         var rms=Math.Sqrt(squareSum/samples.Count);
-        var gain=1f;
-        if(peak<.25f)gain=Math.Min(4f,.7f/peak);
-        if(rms>0&&rms<.02)gain=Math.Max(gain,(float)Math.Min(4,.06/rms));
+        var gain=GainFor(peak,rms);
         if(gain<1.15f)return false;
         for(var i=0;i<samples.Count;i++)samples[i]=Math.Clamp(samples[i]*gain,-1f,1f);
         WaveFileWriter.CreateWaveFile16(destination,new FloatSampleProvider(samples.ToArray(),16000));
@@ -282,7 +350,7 @@ public static class AudioFiles
     }
 
     /// <summary>Forwards a bounded number of samples and replaces non-finite values with silence.</summary>
-    private sealed class BoundedSamples(ISampleProvider source, long limit) : ISampleProvider
+    private sealed class BoundedSamples(ISampleProvider source, long limit, float gain = 1f) : ISampleProvider
     {
         private long written;
         public WaveFormat WaveFormat => source.WaveFormat;
@@ -292,7 +360,10 @@ public static class AudioFiles
             if (wanted <= 0) return 0;
             var read = source.Read(buffer, offset, wanted);
             for (var index = offset; index < offset + read; index++)
-                if (!float.IsFinite(buffer[index])) buffer[index] = 0f;
+            {
+                var sample = buffer[index];
+                buffer[index] = float.IsFinite(sample) ? Math.Clamp(sample * gain, -1f, 1f) : 0f;
+            }
             written += read;
             return read;
         }
