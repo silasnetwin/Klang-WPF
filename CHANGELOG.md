@@ -22,6 +22,7 @@ All notable changes to Klang are documented here. Versions follow
 - Selection editor closing race, selection replacement and no-model guidance.
 - Settings write race and in-place recovery.
 - Focus restoration for long dictations; failed insertion now keeps the transcript in the clipboard.
+- Home model-picker latency labels, reliable transcript copying and the debug timing line.
 
 ## [Unreleased]
 

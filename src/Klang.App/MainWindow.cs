@@ -1202,6 +1202,13 @@ public sealed partial class MainWindow : ThemedWindow
             (false, false, "Balanced") => (3.0, 8.0),
             _ => (8.0, 20.0)
         };
+        // Within one class the Whisper file size separates small from turbo/large;
+        // Parakeet stays efficient regardless.
+        var sizeFactor = model.Engine == "Whisper"
+            ? Math.Clamp(model.Bytes / (465d * 1024 * 1024), .5, 4)
+            : 1;
+        low *= sizeFactor;
+        high *= sizeFactor;
         return $"ca. {low.ToString("0.#", HomeCulture)}–{high.ToString("0.#", HomeCulture)} s";
     }
 
@@ -1674,6 +1681,9 @@ public sealed partial class MainWindow : ThemedWindow
             try
             {
                 c.Clipboard.SetText(text);
+                // Never claim success when another app stole the clipboard.
+                if (!string.Equals(c.Clipboard.Text(), text, StringComparison.Ordinal))
+                    throw new InvalidOperationException("Die Zwischenablage wurde von einer anderen App belegt.");
                 copy.Content = CheckGlyph(13);
                 copy.ToolTip = "Kopiert ✓";
                 await Task.Delay(900);

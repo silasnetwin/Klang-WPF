@@ -87,11 +87,14 @@ public sealed class HomeViewTests
     public void TheLatencyBandFollowsTheHardwareClass()
     {
         const long gb = 1024L * 1024 * 1024;
-        var fast = new ModelDefinition("fast", "Fast", "Whisper", "https://example.test/fast", new string('a', 64), 1, "cpu", "MIT") { Speed = "Fast" };
+        var small = new ModelDefinition("small", "Small", "Whisper", "https://example.test/small", new string('a', 64), 465 * gb / 1024, "cpu", "MIT") { Speed = "Fast" };
+        var turbo = new ModelDefinition("turbo", "Turbo", "Whisper", "https://example.test/turbo", new string('b', 64), 1549 * gb / 1024, "cpu", "MIT") { Speed = "Fast" };
         var gpu = new HardwareProfile("Windows", 24, 16 * gb, 16 * gb, "NVIDIA GeForce", 8 * gb, true, false, false, true, 500 * gb);
         var weak = new HardwareProfile("Windows", 4, 8 * gb, 8 * gb, null, 0, false, true, false, false, 500 * gb);
-        Assert.Contains("0,1", MainWindow.EstimateSecondsLabel(fast, gpu));
-        Assert.Contains("5", MainWindow.EstimateSecondsLabel(fast, weak));
+        Assert.Contains("0,1", MainWindow.EstimateSecondsLabel(small, gpu));
+        Assert.Contains("5", MainWindow.EstimateSecondsLabel(small, weak));
+        // Different models no longer share one static label.
+        Assert.NotEqual(MainWindow.EstimateSecondsLabel(small, gpu), MainWindow.EstimateSecondsLabel(turbo, gpu));
     }
 
     [Theory]

@@ -136,7 +136,14 @@ public sealed class ClipboardService : IClipboardService
             {
                 var result = TryPublishInternal(snapshot, expectedSequence, recovery);
                 if (result == ClipboardWriteResult.Published) return publishedSequence;
-                if (result == ClipboardWriteResult.SequenceMismatch) return Native.GetClipboardSequenceNumber();
+                if (result == ClipboardWriteResult.SequenceMismatch)
+                {
+                    // A restore must not overwrite a foreign clipboard. A plain write
+                    // (SetText) retries: another app grabbed it between write and read.
+                    if (expectedSequence.HasValue) return Native.GetClipboardSequenceNumber();
+                    Thread.Sleep(20);
+                    continue;
+                }
                 if (result == ClipboardWriteResult.UnsupportedFormats)
                 {
                     if (expectedSequence.HasValue)
@@ -154,7 +161,7 @@ public sealed class ClipboardService : IClipboardService
                 Thread.Sleep(40 * (attempt + 1));
             }
         }
-        throw new InvalidOperationException("Windows kept the clipboard busy, so Klang could not safely restore it.", last);
+        throw new InvalidOperationException("The clipboard was changed repeatedly by another app, so Klang could not write it.", last);
     }
 
     private ClipboardWriteResult TryPublishInternal(DataObject snapshot, uint? expectedSequence, DataObject? recovery)
