@@ -1156,9 +1156,13 @@ public sealed class TextInsertionService(IClipboardService clipboard) : IDisposa
         Native.GetWindowThreadProcessId(target.Window, out var pid);
         diagnostic?.Invoke($"focus=before;foreground=0x{Native.GetForegroundWindow().ToInt64():X};target_valid={Native.IsWindow(target.Window)};target_pid_matches={pid==target.ProcessId}");
         if (pid != target.ProcessId) throw new InvalidOperationException("The original application is no longer available.");
+        // The target was captured when the user started this dictation. A window that
+        // stole focus during a long recording must not discard the text: restore the
+        // original target below instead of refusing. If Windows blocks the restore, the
+        // later error keeps the transcript in Klang.
         var foreground=Native.GetForegroundWindow();
         if(foreground!=target.Window&&!IsOwnWindow(foreground))
-            throw new InvalidOperationException("Focus moved to another application. Nothing was pasted. Your transcript is available in Klang.");
+            diagnostic?.Invoke("focus=moved_away;restoring_original_target");
         var activated=false;
         for(var attempt=0;attempt<3;attempt++)
         {

@@ -76,6 +76,25 @@ public sealed class HomeViewTests
     }
 
     [Theory]
+    [InlineData(null, "–")]
+    [InlineData(0.0, "0,0 s")]
+    [InlineData(1.24, "1,2 s")]
+    [InlineData(12.6, "13 s")]
+    public void DebugSecondsAreHuman(double? seconds, string expected)
+        => Assert.Equal(expected, MainWindow.FormatDebugSeconds(seconds));
+
+    [Fact]
+    public void TheLatencyBandFollowsTheHardwareClass()
+    {
+        const long gb = 1024L * 1024 * 1024;
+        var fast = new ModelDefinition("fast", "Fast", "Whisper", "https://example.test/fast", new string('a', 64), 1, "cpu", "MIT") { Speed = "Fast" };
+        var gpu = new HardwareProfile("Windows", 24, 16 * gb, 16 * gb, "NVIDIA GeForce", 8 * gb, true, false, false, true, 500 * gb);
+        var weak = new HardwareProfile("Windows", 4, 8 * gb, 8 * gb, null, 0, false, true, false, false, 500 * gb);
+        Assert.Contains("0,1", MainWindow.EstimateSecondsLabel(fast, gpu));
+        Assert.Contains("5", MainWindow.EstimateSecondsLabel(fast, weak));
+    }
+
+    [Theory]
     [InlineData(false, "Hallo liebe Welt", 5, false)]
     [InlineData(true, "", 5, false)]
     [InlineData(true, "Hallo Welt", 5, false)]

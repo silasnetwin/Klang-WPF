@@ -245,6 +245,8 @@ public sealed class AppSettings
     /// <summary>Optional output folder for batch transcripts; empty writes beside each source.</summary>
     public string FileOutputFolder { get; set; } = "";
     public bool DebugLogging { get; set; }
+    /// <summary>Shows per-dictation timing and metric markers in the Home feed.</summary>
+    public bool ShowDebugMetrics { get; set; }
     /// <summary>Reveals the hidden developer dashboard in About.</summary>
     public bool DevMode { get; set; }
     public double OverlayLeft { get; set; } = -1;
@@ -412,7 +414,7 @@ public sealed class AppSettings
         Clipboard = defaults.Clipboard; StoreHistory = defaults.StoreHistory; DuckAudio = defaults.DuckAudio; Sounds = defaults.Sounds; ExpandTypedSnippets = defaults.ExpandTypedSnippets;
         KeepSpeechLoaded = defaults.KeepSpeechLoaded; KeepEnhancementLoaded = defaults.KeepEnhancementLoaded; ModelUnload = defaults.ModelUnload;
         LaunchAtLogin = defaults.LaunchAtLogin; GithubUpdateChecks = defaults.GithubUpdateChecks; NotifyUpdates = defaults.NotifyUpdates; SkippedUpdateVersion = defaults.SkippedUpdateVersion; AppendTrailingSpace = defaults.AppendTrailingSpace; DiscordRichPresence = defaults.DiscordRichPresence;
-        ReleaseChannel = defaults.ReleaseChannel; FileOutputFolder = defaults.FileOutputFolder; DebugLogging = defaults.DebugLogging; DevMode = defaults.DevMode;
+        ReleaseChannel = defaults.ReleaseChannel; FileOutputFolder = defaults.FileOutputFolder; DebugLogging = defaults.DebugLogging; ShowDebugMetrics = defaults.ShowDebugMetrics; DevMode = defaults.DevMode;
         OverlayLeft = defaults.OverlayLeft; OverlayTop = defaults.OverlayTop; OverlayPixelLeft = defaults.OverlayPixelLeft; OverlayPixelTop = defaults.OverlayPixelTop;
         OverlayPositionCustom = defaults.OverlayPositionCustom; OverlaySnapPosition = defaults.OverlaySnapPosition;
         LocalGrammarModel = defaults.LocalGrammarModel; LocalGrammarTimeoutSeconds = defaults.LocalGrammarTimeoutSeconds;

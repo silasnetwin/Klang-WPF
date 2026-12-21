@@ -78,6 +78,7 @@ public sealed partial class MainWindow : ThemedWindow
     private string homeFeedFilter = "";
     private string homeRenderedFeedFilter = "";
     private string homeRenderedSpeakerSignature = "";
+    private string homeRenderedDebugSignature = "";
     private InsightsSnapshot? homeInsights;
     private string homeRenderedInsightsSignature = "";
     private TextBlock? homeWordsValue;
@@ -756,6 +757,10 @@ public sealed partial class MainWindow : ThemedWindow
     }
     internal static string HomeWordCount(long count) => count.ToString("N0", HomeCulture) + (count == 1 ? " Wort" : " Wörter");
     internal static string HomeFeedBadge(long count) => "Heute · " + count.ToString("N0", HomeCulture) + (count == 1 ? " Diktat" : " Diktate");
+    /// <summary>Seconds for the Debug Mode marker, German decimal comma, no fake precision.</summary>
+    internal static string FormatDebugSeconds(double? seconds) => seconds is double value && value >= 0
+        ? value < 10 ? value.ToString("0.0", HomeCulture) + " s" : Math.Round(value).ToString("0", HomeCulture) + " s"
+        : "–";
     private static string FormatHomeSavedTime(double minutes)
     {
         if (!double.IsFinite(minutes) || minutes <= 0) return "0 Sek";
@@ -998,24 +1003,41 @@ public sealed partial class MainWindow : ThemedWindow
                 && (model.Engine != "Qwen3-ASR" || Klang.Transcription.QwenEngine.RuntimeAvailable))
             .ToList();
         // One list that can switch both ways: the cloud model (when a key exists),
-        // every installed local model, or the quality profile when nothing is installed.
+        // every installed local model under a "Lokal" header, or the quality profile.
         var choices = new List<HomeModelChoice>();
-        if (c.HasGroqKey) choices.Add(new("Groq · " + c.CloudModelName, true, null, null));
+        if (c.HasGroqKey) choices.Add(new("Groq · " + c.CloudModelName + "  ·  Cloud", true, null, null));
+        choices.Add(new("Lokal", false, null, null, Header: true));
         if (speechModels.Count > 0)
-            foreach (var model in speechModels) choices.Add(new(model.Name, false, model, null));
+            foreach (var model in speechModels)
+                choices.Add(new(model.Name + "  ·  " + EstimateSecondsLabel(model, c.Hardware) + "  ·  " + QualityLabel(model.Speed), false, model, null));
         else
             foreach (var quality in Enum.GetValues<SpeechQuality>()) choices.Add(new("Profil: " + quality, false, null, quality));
         var selectedChoice = c.IsCloudActive
             ? choices.First(choice => choice.Cloud)
-            : choices.FirstOrDefault(choice => choice.Model?.Id == c.EffectiveSpeechModel)
-              ?? choices.FirstOrDefault(choice => choice.Quality == c.Settings.Quality)
-              ?? choices[0];
+            : choices.FirstOrDefault(choice => !choice.Header && choice.Model?.Id == c.EffectiveSpeechModel)
+              ?? choices.FirstOrDefault(choice => !choice.Header && choice.Quality == c.Settings.Quality)
+              ?? choices.First(choice => !choice.Header);
         var modelSelector = HomeComboBox(choices, selectedChoice);
-        modelSelector.ItemTemplate = HomeComboTextTemplate(nameof(HomeModelChoice.Label));
+        modelSelector.ItemTemplate = HomeModelChoiceTemplate();
+        var containerStyle = new Style(typeof(ComboBoxItem), (Style)FindResource(typeof(ComboBoxItem)));
+        var headerItem = new DataTrigger { Binding = new Binding(nameof(HomeModelChoice.Header)), Value = true };
+        headerItem.Setters.Add(new Setter(UIElement.IsEnabledProperty, false));
+        headerItem.Setters.Add(new Setter(UIElement.OpacityProperty, .75));
+        containerStyle.Triggers.Add(headerItem);
+        modelSelector.ItemContainerStyle = containerStyle;
         AutomationProperties.SetName(modelSelector, "KI-Modell");
+        var homeModelChoice = selectedChoice;
         modelSelector.SelectionChanged += (_, _) =>
         {
+            if (modelSelector.SelectedItem is HomeModelChoice { Header: true })
+            {
+                // A group label is not a choice: put the previous one back.
+                updatingHomeControls = true;
+                try { modelSelector.SelectedItem = homeModelChoice; } finally { updatingHomeControls = false; }
+                return;
+            }
             if (updatingHomeControls || modelSelector.SelectedItem is not HomeModelChoice choice) return;
+            homeModelChoice = choice;
             if (choice.Cloud) c.Settings.SpeechProvider = TranscriptionProviderKind.Groq;
             else
             {
@@ -1036,6 +1058,8 @@ public sealed partial class MainWindow : ThemedWindow
             }
             c.SaveDesktopPreferences();
             UpdateHomeSelectors();
+            // Refresh the rail/footer and other pages after this combo's event has finished.
+            Dispatcher.BeginInvoke(new Action(() => c.NotifyProviderChanged()), System.Windows.Threading.DispatcherPriority.Background);
         };
         homeModelSelector = modelSelector;
         homeLiveModelAvailable = c.LiveSpeechModelInstalled;
@@ -1131,6 +1155,61 @@ public sealed partial class MainWindow : ThemedWindow
         row.Children.Add(autoInsert);
         return row;
     }
+    /// <summary>Model entries carry a muted "Lokal" group label; the label is disabled as an item.</summary>
+    private static DataTemplate HomeModelChoiceTemplate()
+    {
+        var text = new FrameworkElementFactory(typeof(TextBlock));
+        text.SetBinding(TextBlock.TextProperty, new Binding(nameof(HomeModelChoice.Label)));
+        text.SetValue(TextBlock.TextTrimmingProperty, TextTrimming.CharacterEllipsis);
+        text.SetValue(TextBlock.TextWrappingProperty, TextWrapping.NoWrap);
+        text.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
+        var style = new Style(typeof(TextBlock));
+        style.Setters.Add(new Setter(TextBlock.FontSizeProperty, 11.5));
+        style.Setters.Add(new Setter(TextBlock.ForegroundProperty, HomeStudioInk));
+        var header = new DataTrigger { Binding = new Binding(nameof(HomeModelChoice.Header)), Value = true };
+        header.Setters.Add(new Setter(TextBlock.FontSizeProperty, 10.5));
+        header.Setters.Add(new Setter(TextBlock.FontWeightProperty, FontWeights.SemiBold));
+        header.Setters.Add(new Setter(TextBlock.ForegroundProperty, HomeStudioTertiary));
+        header.Setters.Add(new Setter(FrameworkElement.MarginProperty, new Thickness(4, 6, 0, 2)));
+        style.Triggers.Add(header);
+        text.SetValue(FrameworkElement.StyleProperty, style);
+        return new DataTemplate { VisualTree = text };
+    }
+
+    /// <summary>
+    /// A deliberately coarse latency band for a 10 s dictation, from the hardware class and
+    /// the catalog speed class. An estimate, never a benchmark claim.
+    /// </summary>
+    internal static string EstimateSecondsLabel(ModelDefinition model, HardwareProfile hardware)
+    {
+        var gpu = hardware.CudaRuntime && hardware.GraphicsMemoryBytes >= 6L * 1024 * 1024 * 1024;
+        var weak = hardware.LogicalProcessors is > 0 and <= 4 || hardware.TotalMemoryBytes is > 0 and < 8L * 1024 * 1024 * 1024;
+        var (low, high) = (gpu, weak, model.Speed) switch
+        {
+            (true, _, "Fast") => (0.1, 0.5),
+            (true, _, "Balanced") => (0.5, 1.5),
+            (true, _, _) => (1.0, 3.0),
+            (false, true, "Fast") => (5.0, 15.0),
+            (false, true, "Balanced") => (15.0, 40.0),
+            (false, true, _) => (40.0, 90.0),
+            (false, false, "Fast") => (1.0, 3.0),
+            (false, false, "Balanced") => (3.0, 8.0),
+            _ => (8.0, 20.0)
+        };
+        return $"ca. {low.ToString("0.#", HomeCulture)}–{high.ToString("0.#", HomeCulture)} s";
+    }
+
+    /// <summary>
+    /// A qualitative accuracy tier. A per-model percentage would need a real German
+    /// evaluation corpus, which the project does not have yet.
+    /// </summary>
+    internal static string QualityLabel(string speed) => speed switch
+    {
+        "Fast" => "Qualität solide",
+        "Accurate" => "Qualität maximal",
+        _ => "Qualität gut"
+    };
+
     private static DataTemplate HomeComboTextTemplate(string path, string? tooltipPath = null)
     {
         var text = new FrameworkElementFactory(typeof(TextBlock));
@@ -1435,11 +1514,13 @@ public sealed partial class MainWindow : ThemedWindow
         if (list is null) return;
         var lastText = c.LastText.Trim();
         var speakerSignature = string.Join("|", c.LastSpeakerSegments.Select(segment => segment.Speaker));
-        if (homeRenderedLastText == lastText && homeRenderedHistoryVersion == homeHistoryVersion && homeRenderedFeedFilter == homeFeedFilter && homeRenderedSpeakerSignature == speakerSignature) return;
+        var debugSignature = c.Settings.ShowDebugMetrics + "|" + c.LastDictationRecognitionSeconds?.ToString("0.0", HomeCulture);
+        if (homeRenderedLastText == lastText && homeRenderedHistoryVersion == homeHistoryVersion && homeRenderedFeedFilter == homeFeedFilter && homeRenderedSpeakerSignature == speakerSignature && homeRenderedDebugSignature == debugSignature) return;
         homeRenderedLastText = lastText;
         homeRenderedHistoryVersion = homeHistoryVersion;
         homeRenderedFeedFilter = homeFeedFilter;
         homeRenderedSpeakerSignature = speakerSignature;
+        homeRenderedDebugSignature = debugSignature;
         list.Children.Clear();
         var today = DateTime.Today;
         var seen = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
@@ -1449,7 +1530,7 @@ public sealed partial class MainWindow : ThemedWindow
         var shown = 0;
         if (lastText.Length > 0 && homeFeedFilter.Length == 0 && shown < maxRows)
         {
-            list.Children.Add(BuildHomeRow(lastText, "gerade eben", null, true, speakerSegments: c.LastSpeakerSegments.Count > 0 ? c.LastSpeakerSegments : null));
+            list.Children.Add(BuildHomeRow(lastText, "gerade eben", null, true, speakerSegments: c.LastSpeakerSegments.Count > 0 ? c.LastSpeakerSegments : null, debugSeconds: c.LastDictationRecognitionSeconds));
             seen.Add(lastText);
             any = true;
             shown++;
@@ -1462,7 +1543,7 @@ public sealed partial class MainWindow : ThemedWindow
             var text = item.Text.Trim();
             if (text.Length == 0 || !seen.Add(text)) continue;
             if (any) list.Children.Add(HomeRowSeparator());
-            list.Children.Add(BuildHomeRow(text, item.Timestamp.LocalDateTime.ToString("HH:mm"), string.IsNullOrWhiteSpace(item.Application) ? null : item.Application, false, item.WordCount));
+            list.Children.Add(BuildHomeRow(text, item.Timestamp.LocalDateTime.ToString("HH:mm"), string.IsNullOrWhiteSpace(item.Application) ? null : item.Application, false, item.WordCount, debugSeconds: item.RecognitionSeconds));
             any = true;
             shown++;
         }
@@ -1484,7 +1565,7 @@ public sealed partial class MainWindow : ThemedWindow
         UpdateHomeFeedHeader();
     }
 
-    private FrameworkElement BuildHomeRow(string text, string meta, string? application, bool last, int? words = null, IReadOnlyList<TranscriptSegment>? speakerSegments = null)
+    private FrameworkElement BuildHomeRow(string text, string meta, string? application, bool last, int? words = null, IReadOnlyList<TranscriptSegment>? speakerSegments = null, double? debugSeconds = null)
     {
         var row = new Grid { Margin = new Thickness(0), Background = Brushes.Transparent };
         row.ColumnDefinitions.Add(new ColumnDefinition { Width = new GridLength(66) });
@@ -1563,6 +1644,17 @@ public sealed partial class MainWindow : ThemedWindow
             };
             badge.Click += (_, _) => speakerDetailPanel.Visibility = speakerDetailPanel.Visibility == Visibility.Visible ? Visibility.Collapsed : Visibility.Visible;
             metaRow.Children.Add(badge);
+        }
+        if (c.Settings.ShowDebugMetrics)
+        {
+            var debug = new TextBlock
+            {
+                Text = "│ SEC " + FormatDebugSeconds(debugSeconds) + " │ ACC –",
+                FontSize = 9.5, Foreground = HomeStudioTertiary, VerticalAlignment = VerticalAlignment.Center,
+                Margin = new Thickness(8, 0, 0, 0),
+                ToolTip = "SEC = Stopp bis Erkennung. ACC braucht einen Referenztext und ist pro Diktat nicht messbar."
+            };
+            metaRow.Children.Add(debug);
         }
         body.Children.Add(metaRow);
         Grid.SetColumn(body, 1);
@@ -1907,7 +1999,7 @@ public sealed partial class MainWindow : ThemedWindow
     }
     private sealed record LanguageChoice(string Code,string Name) { public override string ToString()=>Name; }
     /// <summary>One entry of the Home model picker: cloud, a local model, or a quality profile.</summary>
-    private sealed record HomeModelChoice(string Label,bool Cloud,ModelDefinition? Model,SpeechQuality? Quality) { public override string ToString()=>Label; }
+    private sealed record HomeModelChoice(string Label,bool Cloud,ModelDefinition? Model,SpeechQuality? Quality,bool Header=false) { public override string ToString()=>Label; }
     private UIElement AudioPage()
     {
         var devices = new List<DeviceChoice> { new(null,"Windows default microphone") }; devices.AddRange(c.Audio.Microphones().Select(x=>new DeviceChoice(x.Id,x.Name)));
@@ -2511,7 +2603,8 @@ public sealed partial class MainWindow : ThemedWindow
     private UIElement Debug()
     {
         var timings=Ui.Check("",c.Settings.DebugLogging,x=>c.Settings.DebugLogging=x);
-        return Ui.Stack(Ui.SettingsGroup("Diagnostics without your words",Ui.Text($"Klang {Brand.Version}\n{Environment.OSVersion}\n{Environment.ProcessorCount} logical processors\nSpeech: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}\nMicrophone: {c.Settings.MicrophoneId??"Windows default"}",13,true),Ui.CompactSettingRow("Record dictation timings","Write T0-T11 durations locally for this device.",timings),Ui.Row(Ui.Button("Copy diagnostics",()=>c.Clipboard.SetText($"Klang {Brand.Version}\n{Environment.OSVersion}\nCPU threads: {Environment.ProcessorCount}\nModel: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}")),Ui.Button("Open log folder",()=> {var path=Path.Combine(Brand.DataRoot,"Logs");Directory.CreateDirectory(path);Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}))),Ui.Text("Timing logs contain stage durations and delivery state, never transcripts, audio, selected text, or native exception messages.",13,true));
+        var metrics=Ui.Check("",c.Settings.ShowDebugMetrics,x=>c.Settings.ShowDebugMetrics=x);
+        return Ui.Stack(Ui.SettingsGroup("Diagnostics without your words",Ui.Text($"Klang {Brand.Version}\n{Environment.OSVersion}\n{Environment.ProcessorCount} logical processors\nSpeech: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}\nMicrophone: {c.Settings.MicrophoneId??"Windows default"}",13,true),Ui.CompactSettingRow("Debug Mode","Zeigt nach jedem Diktat SEC (Stopp bis Erkennung) und ACC in der Startseite.",metrics),Ui.CompactSettingRow("Record dictation timings","Write T0-T11 durations locally for this device.",timings),Ui.Row(Ui.Button("Copy diagnostics",()=>c.Clipboard.SetText($"Klang {Brand.Version}\n{Environment.OSVersion}\nCPU threads: {Environment.ProcessorCount}\nModel: {c.SpeechModelName}\nProcessing: {c.ProcessingSummary}")),Ui.Button("Open log folder",()=> {var path=Path.Combine(Brand.DataRoot,"Logs");Directory.CreateDirectory(path);Process.Start(new ProcessStartInfo(path){UseShellExecute=true});}))),Ui.Text("Timing logs contain stage durations and delivery state, never transcripts, audio, selected text, or native exception messages.",13,true));
     }
     private UIElement Help()=>Ui.Stack(Ui.Hero(Ui.Text("Start here",28),Ui.Text("Start dictating, solve delivery problems and keep your words private.",16,true)),Ui.SettingsGroup("Quick start",Ui.Text("Choose a speech model in Models. Put the cursor where the text should appear, then press your dictation shortcut and speak. Press the shortcut again to stop; Klang transcribes with the selected provider (local by default) and inserts the result into the window that had focus when you started. Optional feedback sounds can be previewed in Audio. Snippets turn recurring phrases into reusable text; typed expansion is opt-in on the Snippets page.",14,true),Ui.Row(Ui.Button("Choose a model",()=>Navigate("Models")),Ui.Button("Set the shortcut",()=>Navigate("Shortcuts")),Ui.Button("Test the microphone",()=>Navigate("Audio")),Ui.Button("Open snippets",()=>Navigate("Snippets")))),Ui.SettingsGroup("If text does not arrive",Ui.Text("Keep the target window focused while Klang works. Some elevated applications reject input from a non-elevated app; run both at the same privilege level. For games or opaque windows, select the Compatibility insertion profile for that app. The delivery state and timing are recorded without transcript content.",14,true),Ui.Row(Ui.Button("Open applications",()=>Navigate("Applications")),Ui.Button("Open diagnostics",()=>Navigate("Debug")))),Ui.SettingsGroup("Privacy and data",Ui.Text("Speech and writing run on this PC by default. Klang has no account and no telemetry. Optional Groq cloud transcription is off unless you select it and store a key; then the prepared recording is uploaded to Groq. History is optional, and model downloads only start when you ask for them. The local data folder contains settings, history and logs; audio is removed after processing.",14,true),Ui.Row(Ui.Button("Privacy settings",()=>Navigate("Privacy")),Ui.Button("Open local data folder",()=>Process.Start(new ProcessStartInfo(Brand.DataRoot){UseShellExecute=true})))),Ui.SettingsGroup("Free, without a license server",Ui.Text("Klang is free to use. There is no checkout, subscription, trial timer or license activation. Optional model downloads remain subject to their upstream licenses.",14,true)),Ui.SettingsGroup("Shortcuts and diagnostics",Ui.Text("The active shortcut is shown in the footer and can be changed in Shortcuts. Diagnostics include the version, model, processing device, thread setting and device details, never transcripts or audio.",14,true),Ui.Row(Ui.Button("Keyboard shortcuts",()=>Navigate("Shortcuts")),Ui.Button("About Klang",()=>Navigate("About")))));
     private void ToggleDevMode()

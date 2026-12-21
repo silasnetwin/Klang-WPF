@@ -287,6 +287,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private bool paused;
     public bool Paused {get=>paused;set{if(paused==value)return;paused=value;Changed();Changed(nameof(PresenceLabel));Changed(nameof(StageLabel));}}
     public string LastSpeechModel {get;private set;}="";
+    /// <summary>Stop-to-recognition seconds of the last dictation, for the Debug Mode line.</summary>
+    public double? LastDictationRecognitionSeconds {get;private set;}
     public string LastRequestedSpeechLanguage {get;private set;}="";
     public string LastReportedSpeechLanguage {get;private set;}="";
     public string LastOriginal {get;private set;}="";
@@ -417,8 +419,14 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     {
         if(!dictationClock.IsRunning)return;
         dictationClock.Stop();
-        string values;
-        lock(timingGate)values=string.Join(" ",dictationTimings.OrderBy(x=>x.Key).Select(x=>$"{x.Key}={x.Value.TotalMilliseconds:F0}ms"));
+        string values; double? recognition;
+        lock(timingGate)
+        {
+            values=string.Join(" ",dictationTimings.OrderBy(x=>x.Key).Select(x=>$"{x.Key}={x.Value.TotalMilliseconds:F0}ms"));
+            recognition=dictationTimings.TryGetValue("T3",out var stopped)&&dictationTimings.TryGetValue("T6",out var recognized)?Math.Max(0,(recognized-stopped).TotalSeconds):null;
+        }
+        LastDictationRecognitionSeconds=recognition;
+        Changed(nameof(LastDictationRecognitionSeconds));
         Debug.WriteLine($"Klang dictation delivered={delivered} {values}");
         if(Settings.DebugLogging)SafeLog.WriteTiming(values+$" audio_received={audioReceived}",delivered);
     }
@@ -1122,7 +1130,17 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             feedback.Play(Settings.Sounds, FeedbackSound.Error);
             SafeLog.Write("Insertion", e);
             if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Delivery",("stage","final"),("result","failed"),("exception",e.GetType().Name));
-            Notify("Could not insert text: " + e.Message + " Your text is saved in the Klang window; use Copy when ready.");
+            // Never leave a transcript only in an invisible field: make it recoverable.
+            try
+            {
+                Clipboard.SetText(text);
+                Notify("Could not insert text: " + e.Message + " The text was copied to the clipboard.");
+            }
+            catch(Exception clipboardError)
+            {
+                SafeLog.Write("ClipboardCopy",clipboardError);
+                Notify("Could not insert text: " + e.Message + " Your text is saved in the Klang window; use Copy when ready.");
+            }
             return false;
         }
     }
