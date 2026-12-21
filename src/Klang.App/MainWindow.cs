@@ -759,7 +759,7 @@ public sealed partial class MainWindow : ThemedWindow
     internal static string HomeFeedBadge(long count) => "Heute · " + count.ToString("N0", HomeCulture) + (count == 1 ? " Diktat" : " Diktate");
     /// <summary>Seconds for the Debug Mode marker, German decimal comma, no fake precision.</summary>
     internal static string FormatDebugSeconds(double? seconds) => seconds is double value && value >= 0
-        ? value < 10 ? value.ToString("0.0", HomeCulture) + " s" : Math.Round(value).ToString("0", HomeCulture) + " s"
+        ? value < 10 ? value.ToString("0.0", HomeCulture) + "s" : Math.Round(value).ToString("0", HomeCulture) + "s"
         : "–";
     private static string FormatHomeSavedTime(double minutes)
     {
@@ -1009,7 +1009,7 @@ public sealed partial class MainWindow : ThemedWindow
         choices.Add(new("Lokal", false, null, null, Header: true));
         if (speechModels.Count > 0)
             foreach (var model in speechModels)
-                choices.Add(new(model.Name + "  ·  " + EstimateSecondsLabel(model, c.Hardware) + "  ·  " + QualityLabel(model.Speed), false, model, null));
+                choices.Add(new(model.Name + "  ·  " + EstimateSecondsLabel(model, c.Hardware, c.MeasuredRealtimeFactor(model.Id)) + "  ·  " + QualityLabel(model.Speed), false, model, null));
         else
             foreach (var quality in Enum.GetValues<SpeechQuality>()) choices.Add(new("Profil: " + quality, false, null, quality));
         var selectedChoice = c.IsCloudActive
@@ -1180,8 +1180,14 @@ public sealed partial class MainWindow : ThemedWindow
     /// A deliberately coarse latency band for a 10 s dictation, from the hardware class and
     /// the catalog speed class. An estimate, never a benchmark claim.
     /// </summary>
-    internal static string EstimateSecondsLabel(ModelDefinition model, HardwareProfile hardware)
+    internal static string EstimateSecondsLabel(ModelDefinition model, HardwareProfile hardware, double? measuredFactor = null)
     {
+        // A factor learned from this PC's own dictations beats any static band.
+        if (measuredFactor is double factor && factor > 0)
+        {
+            var seconds = HardwareCalibration.SecondsFor(factor);
+            return "~" + (seconds < 10 ? seconds.ToString("0.0", HomeCulture) : seconds.ToString("0", HomeCulture)) + " s";
+        }
         var gpu = hardware.CudaRuntime && hardware.GraphicsMemoryBytes >= 6L * 1024 * 1024 * 1024;
         var weak = hardware.LogicalProcessors is > 0 and <= 4 || hardware.TotalMemoryBytes is > 0 and < 8L * 1024 * 1024 * 1024;
         var (low, high) = (gpu, weak, model.Speed) switch
@@ -1649,7 +1655,7 @@ public sealed partial class MainWindow : ThemedWindow
         {
             var debug = new TextBlock
             {
-                Text = "│ SEC " + FormatDebugSeconds(debugSeconds) + " │ ACC –",
+                Text = " | SEC: " + FormatDebugSeconds(debugSeconds) + " | Accuracy: –",
                 FontSize = 9.5, Foreground = HomeStudioTertiary, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 0, 0),
                 ToolTip = "SEC = Stopp bis Erkennung. ACC braucht einen Referenztext und ist pro Diktat nicht messbar."

@@ -3,6 +3,26 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
+## [0.1.6] - 2026-12-21
+
+### Added
+- Optional Groq cloud transcription with a DPAPI-protected key and automatic local fallback.
+- Speaker diarization (WeSpeaker) for meetings, opt-in dictation turns and speaker-labelled file exports.
+- Spoken self-corrections, spoken punctuation, trailing dictation commands, e-mail and chat formatting.
+- Debug Mode metrics in Home and per-PC model speed calibration.
+- Automatic update check with an install/notify prompt.
+
+### Changed
+- Studio dark shell, simplified dictation Home and a four-section settings workspace.
+- Whisper thread cap raised to 16 after a measured sweep; two-pass audio preparation; chunks are transcribed during recording.
+- Model catalog speed classes with a "fast models only" filter.
+
+### Fixed
+- Side pill clipping and seasonal accessory orientation.
+- Selection editor closing race, selection replacement and no-model guidance.
+- Settings write race and in-place recovery.
+- Focus restoration for long dictations; failed insertion now keeps the transcript in the clipboard.
+
 ## [Unreleased]
 
 ### Added

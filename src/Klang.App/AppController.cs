@@ -269,6 +269,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private bool groqKeyLoaded;
     private bool groqKeyInvalid;
     private readonly LocalGrammarService localGrammar;
+    private readonly HardwareCalibration calibration;
     private readonly CliEnhancementEngine cliEnhancement;
     private Task preparationTask=Task.CompletedTask;
     private RecordingOverlay? overlay;
@@ -289,6 +290,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public string LastSpeechModel {get;private set;}="";
     /// <summary>Stop-to-recognition seconds of the last dictation, for the Debug Mode line.</summary>
     public double? LastDictationRecognitionSeconds {get;private set;}
+    /// <summary>Measured realtime factor for a model on this PC, or null before the first dictation.</summary>
+    public double? MeasuredRealtimeFactor(string modelId)=>calibration.FactorFor(modelId);
     public string LastRequestedSpeechLanguage {get;private set;}="";
     public string LastReportedSpeechLanguage {get;private set;}="";
     public string LastOriginal {get;private set;}="";
@@ -299,6 +302,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private readonly Dictionary<string,TimeSpan> dictationTimings=[];
     private readonly Stopwatch dictationClock=new();
     private string? dictationDeliveryId;
+    private double dictationAudioSeconds;
     private readonly object timingGate=new();
     private float pendingLevel;
     private int levelDispatchQueued;
@@ -324,6 +328,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public AppController(AppSettings settings, SettingsStore settingsStore, HistoryRepository history, ModelManager models, AudioCaptureService audio, ITranscriptionEngine speech, IEnhancementEngine enhancement, IClipboardService clipboard, TextInsertionService insertion, GlobalHotkeyService hotkeys, AudioDucker ducker,LocalGrammarService? grammar=null,NoteRepository? notes=null,DiscordPresence? discordPresence=null,ICredentialStore? credentials=null,ICloudTranscriptionProvider? cloud=null)
     {
         localGrammar=grammar??new LocalGrammarService();
+        calibration=new HardwareCalibration(Brand.DataRoot);
         cliEnhancement=new CliEnhancementEngine(settings);
         Settings = settings; SettingsStore = settingsStore; History = history; Notes=notes??new NoteRepository();Models = models; Audio = audio; Speech = speech; Enhancement = enhancement; Clipboard = clipboard; this.insertion = insertion; this.hotkeys = hotkeys; this.ducker = ducker; this.discordPresence = discordPresence;
         this.credentials=credentials??new InMemoryCredentialStore();
@@ -426,6 +431,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             recognition=dictationTimings.TryGetValue("T3",out var stopped)&&dictationTimings.TryGetValue("T6",out var recognized)?Math.Max(0,(recognized-stopped).TotalSeconds):null;
         }
         LastDictationRecognitionSeconds=recognition;
+        // Cloud latency says nothing about this PC's hardware; only local runs calibrate it.
+        if(recognition is double seconds&&seconds>0&&dictationAudioSeconds>0&&!LastSpeechModel.StartsWith("Groq",StringComparison.OrdinalIgnoreCase))
+            calibration.Record(LastSpeechModel,dictationAudioSeconds,seconds);
         Changed(nameof(LastDictationRecognitionSeconds));
         Debug.WriteLine($"Klang dictation delivered={delivered} {values}");
         if(Settings.DebugLogging)SafeLog.WriteTiming(values+$" audio_received={audioReceived}",delivered);
@@ -894,6 +902,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         if (operation is null || recording is null) return;
         // A new dictation owns the speaker badge; a failed or plain run leaves it empty.
         speakerSegments=[];
+        dictationAudioSeconds=0;
         Changed(nameof(LastSpeakerSegments));
         var token = operation.Token;
         string? checkOriginal=null,checkFinal=null;bool checkConfirmed=false;
@@ -920,6 +929,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             var chunked = dictationChunker is null ? null : await dictationChunker.StopAsync();
             MarkTiming("T3b");
             await Audio.StopAsync(); ducker.Dispose();
+            dictationAudioSeconds=AudioFiles.Duration(recording).TotalSeconds;
             feedback.Play(Settings.Sounds, FeedbackSound.Finished);
             try { await speechWarmup; } catch(OperationCanceledException) when(token.IsCancellationRequested) { throw; }
             catch(Exception error) { SafeLog.Write("SpeechWarmup",error); }

@@ -77,9 +77,9 @@ public sealed class HomeViewTests
 
     [Theory]
     [InlineData(null, "–")]
-    [InlineData(0.0, "0,0 s")]
-    [InlineData(1.24, "1,2 s")]
-    [InlineData(12.6, "13 s")]
+    [InlineData(0.0, "0,0s")]
+    [InlineData(1.24, "1,2s")]
+    [InlineData(12.6, "13s")]
     public void DebugSecondsAreHuman(double? seconds, string expected)
         => Assert.Equal(expected, MainWindow.FormatDebugSeconds(seconds));
 
