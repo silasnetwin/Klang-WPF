@@ -17,5 +17,5 @@ internal static class DebugMetrics
         : "–";
 
     internal static string Suffix(double? seconds, double? confidence) =>
-        " | SEC: " + FormatSeconds(seconds) + " | Confidence: " + FormatConfidence(confidence);
+        " [SEC: " + FormatSeconds(seconds) + " | Confidence: " + FormatConfidence(confidence) + "]";
 }

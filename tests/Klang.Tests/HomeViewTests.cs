@@ -92,6 +92,13 @@ public sealed class HomeViewTests
         => Assert.Equal(expected, DebugMetrics.FormatConfidence(value));
 
     [Fact]
+    public void TheDebugSuffixIsBracketedWithALeadingSpace()
+    {
+        Assert.Equal(" [SEC: 0,4s | Confidence: 94%]", DebugMetrics.Suffix(0.4, 0.94));
+        Assert.Equal(" [SEC: – | Confidence: –]", DebugMetrics.Suffix(null, null));
+    }
+
+    [Fact]
     public void TheLatencyBandFollowsTheHardwareClass()
     {
         const long gb = 1024L * 1024 * 1024;
