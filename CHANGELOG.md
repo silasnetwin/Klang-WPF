@@ -9,6 +9,9 @@ All notable changes to Klang are documented here. Versions follow
 - Whisper token confidence in the Debug Mode line (`| SEC: 0,4s | Confidence: 94%`).
 - A small embedded German reference sample: after a model has been used, Klang measures its real word accuracy (100 % − WER) and caches it with the timing data in `hardware-calibration.json`.
 - The Home model picker shows the measured accuracy once available.
+- Groq's segment log-probabilities also become a confidence value.
+- Debug Mode appends its marker to the inserted text; history and the copy button keep the clean transcript.
+- Confidence is stored with the history metadata.
 
 ## [0.1.6] - 2026-12-21
 

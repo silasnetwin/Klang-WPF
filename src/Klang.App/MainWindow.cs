@@ -757,14 +757,6 @@ public sealed partial class MainWindow : ThemedWindow
     }
     internal static string HomeWordCount(long count) => count.ToString("N0", HomeCulture) + (count == 1 ? " Wort" : " Wörter");
     internal static string HomeFeedBadge(long count) => "Heute · " + count.ToString("N0", HomeCulture) + (count == 1 ? " Diktat" : " Diktate");
-    /// <summary>Seconds for the Debug Mode marker, German decimal comma, no fake precision.</summary>
-    internal static string FormatDebugSeconds(double? seconds) => seconds is double value && value >= 0
-        ? value < 10 ? value.ToString("0.0", HomeCulture) + "s" : Math.Round(value).ToString("0", HomeCulture) + "s"
-        : "–";
-    /// <summary>Mean token probability as a whole percentage; never a fake accuracy.</summary>
-    internal static string FormatConfidence(double? value) => value is double confidence && confidence > 0
-        ? (Math.Clamp(confidence, 0, 1) * 100).ToString("0", HomeCulture) + "%"
-        : "–";
     private static string FormatHomeSavedTime(double minutes)
     {
         if (!double.IsFinite(minutes) || minutes <= 0) return "0 Sek";
@@ -1564,7 +1556,7 @@ public sealed partial class MainWindow : ThemedWindow
             var text = item.Text.Trim();
             if (text.Length == 0 || !seen.Add(text)) continue;
             if (any) list.Children.Add(HomeRowSeparator());
-            list.Children.Add(BuildHomeRow(text, item.Timestamp.LocalDateTime.ToString("HH:mm"), string.IsNullOrWhiteSpace(item.Application) ? null : item.Application, false, item.WordCount, debugSeconds: item.RecognitionSeconds));
+            list.Children.Add(BuildHomeRow(text, item.Timestamp.LocalDateTime.ToString("HH:mm"), string.IsNullOrWhiteSpace(item.Application) ? null : item.Application, false, item.WordCount, debugSeconds: item.RecognitionSeconds, confidence: item.Confidence));
             any = true;
             shown++;
         }
@@ -1670,7 +1662,7 @@ public sealed partial class MainWindow : ThemedWindow
         {
             var debug = new TextBlock
             {
-                Text = " | SEC: " + FormatDebugSeconds(debugSeconds) + " | Confidence: " + FormatConfidence(confidence),
+                Text = DebugMetrics.Suffix(debugSeconds, confidence),
                 FontSize = 9.5, Foreground = HomeStudioTertiary, VerticalAlignment = VerticalAlignment.Center,
                 Margin = new Thickness(8, 0, 0, 0),
                 ToolTip = "SEC = Stopp bis Erkennung. ACC braucht einen Referenztext und ist pro Diktat nicht messbar."

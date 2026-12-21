@@ -418,6 +418,15 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     }
     /// <summary>Short stage label for the processing pill; the engine reports no percentage.</summary>
     private void ProcessingStage(string stage,string? detail=null) => overlay?.ShowProcessingStage(stage,detail);
+    /// <summary>The Debug Mode marker: stop → recognition seconds and mean token confidence.</summary>
+    private string DebugSuffix()
+    {
+        double? seconds=null;
+        lock(timingGate)
+            if(dictationTimings.TryGetValue("T3",out var stopped)&&dictationTimings.TryGetValue("T6",out var recognized))
+                seconds=Math.Max(0,(recognized-stopped).TotalSeconds);
+        return DebugMetrics.Suffix(seconds,LastConfidence);
+    }
     private void MarkTiming(string point)
     {
         if(!dictationClock.IsRunning)return;
@@ -1029,7 +1038,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             insertion.ForgetReceipt();LastText = text;
             Machine.Move(OperationState.Inserting); Status = "Inserting text";Readiness=new(ReadinessStage.Inserting);
             MarkTiming("T10");ProcessingStage("Einf.");
-            if(await InsertAsync(target, text, token,point => MarkTiming(point)))
+            // Debug Mode writes the marker into the target too; history and copy keep the clean text.
+            var insertText = Settings.ShowDebugMetrics ? text + DebugSuffix() : text;
+            if(await InsertAsync(target, insertText, token,point => MarkTiming(point)))
             {
                 MarkTiming("T11");CompleteTimings(true);StartReferenceEvaluation();
                 var assumed=insertion.LastDeliveryAssumed;
@@ -1044,7 +1055,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                     processingSeconds=dictationTimings.TryGetValue("T3",out var stoppedAt)&&measuredElapsed.HasValue?(verifiedAt-stoppedAt).TotalSeconds:null;
                 }
                 var historyEntry=new HistoryEntry(0, DateTimeOffset.UtcNow, result.Text, improved, AudioFiles.Duration(recording).TotalSeconds, result.Language, target!.Executable, LastSpeechModel)
-                    {ElapsedSeconds=measuredElapsed,ProcessingSeconds=processingSeconds,RecognitionSeconds=recognitionSeconds,InsertionSeconds=insertionSeconds,DeliveryId=dictationDeliveryId,Segments=speakerSegments};
+                    {ElapsedSeconds=measuredElapsed,ProcessingSeconds=processingSeconds,RecognitionSeconds=recognitionSeconds,InsertionSeconds=insertionSeconds,DeliveryId=dictationDeliveryId,Segments=speakerSegments,Confidence=LastConfidence};
                 if(!assumed)await Task.Run(()=>{try{History.AddDeliveredDictation(historyEntry,DeliveryOutcome.Confirmed,Settings.StoreHistory,Settings.HistoryRetentionDays);}catch(Exception error){SafeLog.Write("History",error);}});
             }
             else CompleteTimings(false);

@@ -448,7 +448,7 @@ public sealed partial class MainWindow
                     var output=format=="PDF"
                         ?await WritePdfAsync(folder,Path.GetFileName(file),result.Text,token)
                         :await WriteExportAsync(folder,Path.GetFileName(file),format,content,token);
-                    c.History.Add(new(0,DateTimeOffset.UtcNow,result.Text,"",AudioFiles.Duration(wave).TotalSeconds,result.Language,"File transcription",c.LastSpeechModel){Segments=result.Segments},c.Settings.StoreHistory,c.Settings.HistoryRetentionDays);
+                    c.History.Add(new(0,DateTimeOffset.UtcNow,result.Text,"",AudioFiles.Duration(wave).TotalSeconds,result.Language,"File transcription",c.LastSpeechModel){Segments=result.Segments,Confidence=result.Confidence},c.Settings.StoreHistory,c.Settings.HistoryRetentionDays);
                     fileResults[file]=new(result,file,output,folder);
                     c.SetResult(result.Text);completed++;fileRows[i]=$"Completed ({completed}/{files.Count}) · "+output;
                     UpdateFileResultActions();

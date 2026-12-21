@@ -176,6 +176,8 @@ public sealed class GroqTranscriptionProvider : ICloudTranscriptionProvider, IDi
             var language = NormalizeLanguage(String(root, "language"), requested);
             var duration = Seconds(Number(root, "duration"));
             var segments = new List<TranscriptSegment>();
+            double logSum = 0;
+            var confidenceCount = 0;
             if (root.TryGetProperty("segments", out var segmentArray) && segmentArray.ValueKind == JsonValueKind.Array)
             {
                 foreach (var segment in segmentArray.EnumerateArray())
@@ -184,13 +186,20 @@ public sealed class GroqTranscriptionProvider : ICloudTranscriptionProvider, IDi
                     var end = Math.Max(start, Seconds(Number(segment, "end")));
                     var segmentText = String(segment, "text") is { } value ? TextProcessing.Clean(value) : "";
                     if (segmentText.Length == 0) continue;
+                    // verbose_json carries the decoder's average log probability.
+                    if (segment.TryGetProperty("avg_logprob", out var logprob) && logprob.ValueKind == JsonValueKind.Number)
+                    {
+                        logSum += logprob.GetDouble();
+                        confidenceCount++;
+                    }
                     segments.Add(new(TimeSpan.FromSeconds(Math.Max(0, start)), TimeSpan.FromSeconds(end), segmentText));
                 }
             }
             if (text.Length == 0 && segments.Count > 0) text = string.Join(" ", segments.Select(segment => segment.Text));
             if (segments.Count == 0 && text.Length > 0) segments.Add(new(TimeSpan.Zero, TimeSpan.FromSeconds(Math.Max(0, duration)), text));
             var total = duration > 0 ? duration : segments.Count > 0 ? segments[^1].End.TotalSeconds : 0;
-            return new(new TranscriptionResult(text, language, TimeSpan.FromSeconds(total), segments), TranscriptionProviderKind.Groq, model, requested);
+            var confidence = confidenceCount > 0 ? Math.Clamp(Math.Exp(logSum / confidenceCount), 0, 1) : (double?)null;
+            return new(new TranscriptionResult(text, language, TimeSpan.FromSeconds(total), segments) { Confidence = confidence }, TranscriptionProviderKind.Groq, model, requested);
         }
         catch (JsonException)
         {

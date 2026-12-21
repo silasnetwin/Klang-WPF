@@ -65,6 +65,22 @@ public sealed class GroqProviderTests
         finally { File.Delete(wave); }
     }
 
+    [Fact]
+    public async Task SegmentLogProbabilitiesBecomeConfidence()
+    {
+        var wave = TempWave();
+        try
+        {
+            using var provider = Provider(new StubHandler(request => Json(request, """
+                {"text":"Hallo Welt.","language":"german","duration":2,
+                 "segments":[{"start":0,"end":1,"text":"Hallo","avg_logprob":-0.1},{"start":1,"end":2,"text":"Welt.","avg_logprob":-0.3}]}
+                """)));
+            var result = await provider.TranscribeAsync(new TranscriptionJob(wave, "de", ""), CancellationToken.None);
+            Assert.Equal(Math.Exp(-0.2), result.Result.Confidence!.Value, 3);
+        }
+        finally { File.Delete(wave); }
+    }
+
     [Theory]
     [InlineData(HttpStatusCode.Unauthorized, ProviderFailureKind.InvalidKey)]
     [InlineData(HttpStatusCode.Forbidden, ProviderFailureKind.InvalidKey)]

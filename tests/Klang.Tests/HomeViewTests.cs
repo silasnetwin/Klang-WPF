@@ -81,7 +81,7 @@ public sealed class HomeViewTests
     [InlineData(1.24, "1,2s")]
     [InlineData(12.6, "13s")]
     public void DebugSecondsAreHuman(double? seconds, string expected)
-        => Assert.Equal(expected, MainWindow.FormatDebugSeconds(seconds));
+        => Assert.Equal(expected, DebugMetrics.FormatSeconds(seconds));
 
     [Theory]
     [InlineData(null, "–")]
@@ -89,7 +89,7 @@ public sealed class HomeViewTests
     [InlineData(0.94, "94%")]
     [InlineData(1.2, "100%")]
     public void ConfidenceIsAWholePercentage(double? value, string expected)
-        => Assert.Equal(expected, MainWindow.FormatConfidence(value));
+        => Assert.Equal(expected, DebugMetrics.FormatConfidence(value));
 
     [Fact]
     public void TheLatencyBandFollowsTheHardwareClass()

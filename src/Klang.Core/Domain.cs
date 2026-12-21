@@ -465,6 +465,8 @@ public sealed record HistoryEntry(long Id, DateTimeOffset Timestamp, string Orig
     public string? DeliveryId {get;init;}
     /// <summary>Speaker-labelled turns kept separately from the inserted text.</summary>
     public IReadOnlyList<TranscriptSegment> Segments {get;init;}=[];
+    /// <summary>Mean token confidence of the engine, when it reported one.</summary>
+    public double? Confidence {get;init;}
     public string Text => string.IsNullOrWhiteSpace(Enhanced) ? Original : Enhanced;
     public int WordCount => InsightsMetrics.WordCount(Text);
     public override string ToString() => $"{Timestamp.LocalDateTime:g}  ·  {Application}\n{Text}";
