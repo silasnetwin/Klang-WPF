@@ -4,7 +4,7 @@ namespace Klang.Core;
 
 public static class Brand
 {
-    public const string Name = "Klang", Publisher = "SilasNet", Version = "0.1.4";
+    public const string Name = "Klang", Publisher = "SilasNet", Version = "0.1.5";
     public const string Website = "https://klang.silasnet.win";
     public const string SourceCode = "https://github.com/silasnetwin/Klang-WPF";
     public static string DataRoot => Environment.GetEnvironmentVariable("KLANG_DATA_ROOT") is string root&&!string.IsNullOrWhiteSpace(root)?Path.GetFullPath(root):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Publisher, Name);
