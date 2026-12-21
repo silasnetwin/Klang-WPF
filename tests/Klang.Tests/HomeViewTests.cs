@@ -76,6 +76,13 @@ public sealed class HomeViewTests
     }
 
     [Theory]
+    [InlineData(ProcessingDevice.Cpu, "cpu")]
+    [InlineData(ProcessingDevice.Gpu, "cuda")]
+    [InlineData(ProcessingDevice.Automatic, "auto")]
+    public void QwenFollowsTheProcessingDevice(ProcessingDevice device, string expected)
+        => Assert.Equal(expected, AppController.QwenDevicePreference(device));
+
+    [Theory]
     [InlineData(TranscriptionProviderKind.Groq, true, true)]
     [InlineData(TranscriptionProviderKind.Groq, false, false)]
     [InlineData(TranscriptionProviderKind.Local, true, false)]

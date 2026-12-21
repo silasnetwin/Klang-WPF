@@ -172,6 +172,21 @@ def verify_proof(secret_base64: str, role: str, nonce: str, value: object) -> bo
         return False
 
 
+def choose_device(torch, dtype) -> str:
+    """Honours KLANG_QWEN_DEVICE and never risks an OOM on a shared GPU."""
+    preference = (os.environ.get("KLANG_QWEN_DEVICE") or "auto").strip().lower()
+    if preference == "cpu":
+        return "cpu"
+    try:
+        if not torch.cuda.is_available():
+            return "cpu"
+        free, _ = torch.cuda.mem_get_info()
+        required = (9 if dtype == torch.float32 else 5) * 1024 ** 3
+        return "cuda" if free >= required else "cpu"
+    except Exception:
+        return "cpu"
+
+
 @dataclass
 class Request:
     id: str
@@ -194,6 +209,7 @@ class Worker:
         self.model = None
         self.torch = None
         self.dtype = None
+        self.device = None
         self.threads = max(1, min(32, int(os.environ.get("KLANG_QWEN_THREADS", "4") or "4")))
 
     def send(self, message: dict) -> None:
@@ -263,31 +279,37 @@ class Worker:
             debug("model already loaded")
             return
         debug("loading model")
-        self.send({"op": "progress", "id": request.id, "stage": "loading", "message": "Loading Qwen3-ASR on the CPU."})
+        self.send({"op": "progress", "id": request.id, "stage": "loading", "message": "Loading Qwen3-ASR…"})
         import torch
         debug("torch imported")
         from transformers import AutoModelForMultimodalLM, AutoProcessor
         debug("transformers imported")
-        torch.set_num_threads(self.threads)
         torch.set_grad_enabled(False)
         dtype_name = (os.environ.get("KLANG_QWEN_DTYPE") or "bfloat16").lower()
         dtype = {"bfloat16": torch.bfloat16, "float32": torch.float32, "float16": torch.float16}.get(dtype_name, torch.bfloat16)
+        device = choose_device(torch, dtype)
+        self.device = device
+        if device == "cpu":
+            torch.set_num_threads(self.threads)
         processor = AutoProcessor.from_pretrained(self.model_dir, local_files_only=True)
         debug("processor loaded")
         model = AutoModelForMultimodalLM.from_pretrained(self.model_dir, dtype=dtype, local_files_only=True)
+        if device != "cpu":
+            model = model.to(device)
         debug("model loaded")
         model.eval()
         self.torch = torch
         self.dtype = dtype
         self.processor = processor
         self.model = model
-        self.send({"op": "progress", "id": request.id, "stage": "ready", "message": "Qwen3-ASR is ready."})
+        self.send({"op": "progress", "id": request.id, "stage": "ready", "message": f"Qwen3-ASR is ready on {device.upper()}."})
 
     def unload_model(self) -> None:
         self.model = None
         self.processor = None
         self.torch = None
         self.dtype = None
+        self.device = None
         gc.collect()
 
     def transcribe(self, request: Request) -> None:
@@ -326,7 +348,7 @@ class Worker:
             audio=audio,
             language=None if language == "auto" else language,
             prompt=prompt or None,
-        ).to("cpu", self.dtype)
+        ).to(self.device or "cpu", self.dtype)
         criteria = [CancellationCriteria(self.cancel_event)]
         with self.torch.inference_mode():
             output_ids = self.model.generate(**inputs, max_new_tokens=max_new_tokens, do_sample=False, stopping_criteria=criteria)

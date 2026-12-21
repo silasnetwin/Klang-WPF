@@ -138,6 +138,16 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         :SpeechSupportsLanguageSelection
             ?"Wähle Deutsch (de) für bessere Erkennung, oder Automatisch für mehrsprachige Sprache. Englische Fachbegriffe werden nicht übersetzt."
             :"Parakeet ist mehrsprachig. Wähle Deutsch (de) als bevorzugte Sprache oder Automatisch für gemischte Sprache. Wenn die Erkennung ins Englische driftet, nutze ein Whisper-Modell mit Deutsch.";
+    /// <summary>
+    /// Qwen device preference for the sidecar. The Python side decides with a VRAM guard;
+    /// the packaged CPU Torch simply resolves "auto"/"cuda" back to the CPU.
+    /// </summary>
+    internal static string QwenDevicePreference(ProcessingDevice device) => device switch
+    {
+        ProcessingDevice.Cpu => "cpu",
+        ProcessingDevice.Gpu => "cuda",
+        _ => "auto"
+    };
     /// <summary>True when the loaded Whisper backend is really on a GPU, never inferred from a label.</summary>
     public bool UsesGpu => Speech switch
     {
@@ -227,6 +237,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         var whisperDevice=Settings.QuietMode?ProcessingDevice.Cpu:Settings.ProcessingDevice;
         var whisperThreads=Settings.QuietMode?Math.Min(2,Settings.CpuThreads==0?2:Settings.CpuThreads):Settings.CpuThreads;
         Speech.ConfigureBackend(whisperDevice,whisperThreads,Settings.FastDecoding);
+        // The Qwen sidecar reads this at model load and falls back to CPU if CUDA/VRAM is missing.
+        Environment.SetEnvironmentVariable("KLANG_QWEN_DEVICE", QwenDevicePreference(whisperDevice));
         LocalEnhancementEngine.ConfigureBackend(Settings.ProcessingDevice);
         var parakeetThreads=Settings.QuietMode?Settings.QuietParakeetThreads:Settings.ParakeetThreads;
         if (Speech is TranscriptionEngineRouter router){router.ConfigureHotwords(Settings.CustomWords);router.ConfigureParakeetThreads(parakeetThreads);}
