@@ -265,6 +265,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private int backgroundWarm;
     private readonly ICredentialStore credentials;
     private readonly ICloudTranscriptionProvider cloud;
+    private readonly GroqTextCleanup groqCleanup;
     private readonly ITranscriptionProvider local;
     private string? groqKey;
     private bool groqKeyLoaded;
@@ -339,6 +340,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         this.credentials=credentials??new InMemoryCredentialStore();
         local=new LocalTranscriptionProvider(Models,Speech,Settings,AvailableSpeechModels);
         this.cloud=cloud??new GroqTranscriptionProvider(CurrentGroqKey,()=>Settings.GroqModel);
+        groqCleanup=new GroqTextCleanup(new HttpClient(new HttpClientHandler{AllowAutoRedirect=false}),CurrentGroqKey);
         hotkeys.ExpandTypedSnippet = snippet =>
         {
             try { return TextProcessing.ExpandSnippet(snippet, DateTime.Now, Clipboard.Text); }
@@ -1681,7 +1683,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         Settings.Validate(); return File.WriteAllTextAsync(Path.Combine(Brand.DataRoot, "smoke-test.json"), System.Text.Json.JsonSerializer.Serialize(result));
     }
     [System.Runtime.InteropServices.DllImport("psapi.dll",SetLastError=true)] private static extern bool EmptyWorkingSet(nint process);
-    public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); referenceEvaluation?.Cancel(); dictationChunker?.Dispose(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); StopLiveStreaming(); (cloud as IDisposable)?.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
+    public void Dispose() { modelUnloadTimer?.Stop(); FlushPendingSettings(); operation?.Cancel(); referenceEvaluation?.Cancel(); dictationChunker?.Dispose(); groqCleanup.Dispose(); preparation?.Cancel(); discordPresence?.Stop(); localGrammar.Dispose(); StopLiveStreaming(); (cloud as IDisposable)?.Dispose(); ducker.Dispose(); feedback.Dispose(); overlay?.Close(); }
     /// <summary>Quits even if a stuck native call never honours cancellation.</summary>
     public async Task StopSafelyAsync()
     {
@@ -1718,6 +1720,19 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     public async Task<string> ProcessOutputAsync(string original,string app,bool forceWritingCleanup,CancellationToken token,string windowTitle="",Action? enhancementStarted=null,Action? enhancementCompleted=null)
     {
         processingNotice=null;
+        var raw=original;
+        // Optional model cleanup: only with a key, the opt-in and a real marker.
+        if(Settings.SmartCleanup&&HasGroqKey&&SpeechCleanup.HasSelfCorrectionMarker(raw))
+        {
+            try
+            {
+                original=await groqCleanup.CleanupAsync(raw,token);
+                // Metadata only: transcripts never enter the logs.
+                if(Settings.DebugLogging)SafeLog.WriteDiagnostic("SmartCleanup",("changed",original!=raw),("raw_chars",raw.Length),("clean_chars",original.Length));
+            }
+            catch(OperationCanceledException) when(token.IsCancellationRequested){throw;}
+            catch(Exception error){SafeLog.Write("SmartCleanup",error);}
+        }
         var text=TextProcessing.Expand(original,Settings.Snippets,DateTime.Now,Clipboard.Text);
         if(text!=original)return OutputPipeline.Format(text,Settings.OutputCasing);
         var surface=WritingContext.Detect(app,windowTitle);

@@ -170,6 +170,39 @@ public sealed class GroqProviderTests
     }
 
     [Fact]
+    public async Task SmartCleanupUsesTheFastChatModelWithZeroTemperature()
+    {
+        var handler = new StubHandler(request => Json(request, """{"choices":[{"message":{"content":"um 12 Uhr"}}]}"""));
+        using var cleanup = new GroqTextCleanup(new HttpClient(handler), () => Secret);
+        var result = await cleanup.CleanupAsync("um 10 nein um 12 Uhr", CancellationToken.None);
+        Assert.Equal("um 12 Uhr", result);
+        Assert.Equal("https://api.groq.com/openai/v1/chat/completions", handler.LastRequest!.RequestUri!.ToString());
+        Assert.Equal("Bearer " + Secret, handler.LastAuthorization);
+        Assert.Contains("llama-3.1-8b-instant", handler.LastBody);
+        Assert.Contains("\"temperature\":0", handler.LastBody);
+        Assert.Contains("Selbstkorrekturen", handler.LastBody);
+        // The key travels in the header only.
+        Assert.DoesNotContain(Secret, handler.LastBody);
+    }
+
+    [Fact]
+    public async Task SmartCleanupKeepsTheSourceOnHttpFailure()
+    {
+        var handler = new StubHandler(request => Json(request, "{}", HttpStatusCode.TooManyRequests));
+        using var cleanup = new GroqTextCleanup(new HttpClient(handler), () => Secret);
+        Assert.Equal("um 10 nein um 12 Uhr", await cleanup.CleanupAsync("um 10 nein um 12 Uhr", CancellationToken.None));
+    }
+
+    [Theory]
+    [InlineData("Hallo Welt", "Hallo Welt", true)]
+    [InlineData("Hallo Welt", "Hier ist der Text: Hallo Welt", false)]
+    [InlineData("Hallo Welt", "\"Hallo Welt\"", false)]
+    [InlineData("Hallo Welt", "```Hallo Welt```", false)]
+    [InlineData("Hallo Welt", "", false)]
+    public void SmartCleanupRejectsUncleanAnswers(string source, string candidate, bool accepted)
+        => Assert.Equal(accepted, GroqTextCleanup.Accept(source, candidate));
+
+    [Fact]
     public void TheRecommendedModelIsTheDefault()
     {
         var resolved = GroqModels.Resolve("");

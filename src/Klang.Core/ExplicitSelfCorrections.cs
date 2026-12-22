@@ -10,14 +10,14 @@ internal static class ExplicitSelfCorrections
     private static readonly TimeSpan Deadline=TimeSpan.FromMilliseconds(25);
     private const string Sep=@"[\s,;:.!–—-]+";
     private const string Mean=@"(?:ich\s+mein(?:e|te)?(?:\s+eigentlich)?|i\s+mean|i\s+meant)";
-    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry|quatsch|falsch|nee)[\s,;]+(?:doch[\s,;]+)?"+Mean+@"|"+Mean+@"|ach\s+ne(?:in|e)|(?:äh|ähm|eh)[\s,;]+nein|nee[\s,;]+doch|nein[\s,;]+doch|nein\s+warte|oder\s+besser|nein|nee|no|sorry|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction)";
+    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry|quatsch|falsch|nee)[\s,;]+(?:doch[\s,;]+)?"+Mean+@"|"+Mean+@"|ach\s+ne(?:in|e)|(?:äh|ähm|eh)[\s,;]+nein|nee[\s,;]+doch|nein[\s,;]+doch|nein\s+warte|oder\s+besser|meinte\s+ich|nein|nee|no|sorry|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction)";
     private const string Strong=@"(?:(?:nein|no|sorry|quatsch|falsch|korrigiere|nochmal)[\s,;]+"+Mean+@"|"+Mean+@"|ach\s+nein|(?:äh|ähm|eh)[\s,;]+nein|nein[\s,;]+doch|nein\s+warte|oder\s+besser|nein|no|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|genauer\s+gesagt|besser\s+gesagt|nochmal|scratch\s+that|correction)";
     private const string Marker=Sep+Mark+Sep;
     private const string StrongMarker=Sep+Strong+Sep;
     private const string Day=@"(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
     private const string Number=@"(?:\d{1,9}(?:[,.]\d{1,3})?|null|eins|ein|eine|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)";
     private const string Clock=@"(?:\d{1,2}(?::\d{2})?|null|eins|ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
-    private const string Unit=@"(?:Stück|Euro|Cent|Dollar|Franken|Pfund|Kilogramm|Gramm|Milligramm|Liter|Milliliter|Meter|Kilometer|Zentimeter|Millimeter|Minuten|Stunden|Sekunden|Tage|Wochen|Monate|Jahre|Prozent|pieces|euros|cents|dollars|kilograms|grams|litres|liters|meters|kilometers|minutes|hours|seconds|days|weeks|months|years|percent)";
+    private const string Unit=@"(?:Stück|Euro|Cent|Dollar|Franken|Pfund|Kilogramm|kg|Gramm|g|Milligramm|Liter|l|Milliliter|ml|Meter|Kilometer|km|Zentimeter|cm|Millimeter|mm|Minuten|min|Stunden|h|Sekunden|Tage|Wochen|Monate|Jahre|Prozent|pieces|euros|cents|dollars|kilograms|grams|litres|liters|meters|kilometers|minutes|hours|seconds|days|weeks|months|years|percent)";
     private const string Month=@"(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)";
     private const string DayPart=@"(?:früh|vormittag|mittag|nachmittag|abend|nacht|nachts)";
     private const string DayPhrase=@"(?:heute|morgen|gestern|vorgestern|übermorgen)(?:\s+"+DayPart+@")?";
@@ -28,7 +28,7 @@ internal static class ExplicitSelfCorrections
     private const string Entity=@"(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\.NET)(?:\s+(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\d{1,2})){0,2}?";
 
     private static Regex Rx(string expression)=>new(expression,Options,Deadline);
-    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|nee|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction|nein\s+warte|oder\s+besser)\b");
+    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|nee|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction|nein\s+warte|oder\s+besser|meinte\s+ich)\b");
     /// <summary>Hesitation sounds are noise around a resolved correction, not content.</summary>
     private static readonly Regex Hesitation=Rx(@"(?:^|(?<=[\s,;:]))(?:äh+m?|ähem|uhm?|hm+)(?=[\s,;:!?.]|$)[\s,;:]*");
     private static readonly Regex UnsafeContext=Rx(@"\b(?:Beispiel|Wort|Ausdruck|phrase|example|sagte|sagt|said|says|fragte|asked|zitiere|quote|nicht|kein|keine|not|never|don['’]t)\b");
@@ -47,8 +47,13 @@ internal static class ExplicitSelfCorrections
     private static readonly Regex Places=Rx(@"\b(?<prefix>(?:nach|in|to)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?:(?:nach|in|to)\s+)?(?<new>"+Entity+@")"+End);
     private static readonly Regex Technology=Rx(@"\b(?<prefix>(?:nutze|benutze|verwende|use|using)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?<new>"+Entity+@")"+End);
     private static readonly Regex CommaSpacing=Rx(@"(?<=[\p{L}]),(?=[\p{L}])");
+    // "Morgen um 12 Uhr, meinte ich, treffen wir uns": the value is already right.
+    private static readonly Regex DanglingMarker=Rx(@"(?<keep>Uhr|\d)\s*[,;]?\s*(?:meinte\s+ich|ich\s+meinte|ach\s+nee|nein\s+warte)\s*[,;]?\s*");
     private static readonly HashSet<string> AmbiguousWords=new(StringComparer.OrdinalIgnoreCase)
     {"und","and","oder","or","aber","but","ich","i","es","it","das","this","that","nein","no","nicht","not","meine","mean","ernst","sorry","actually","stattdessen"};
+
+    /// <summary>Cheap check so an optional model cleanup only runs when a marker is present.</summary>
+    internal static bool HasMarker(string text) => !string.IsNullOrWhiteSpace(text) && Candidate.IsMatch(text);
 
     internal static string Apply(string text)
     {
@@ -89,6 +94,8 @@ internal static class ExplicitSelfCorrections
         });
         foreach(var rule in new[]{People,Places,Technology})
             result=rule.Replace(result,m=>ValidEntity(m.Groups["old"].Value,rule==Technology)&&ValidEntity(m.Groups["new"].Value,rule==Technology)?Guarded(result, m,Replace(m,m.Groups["new"].Value)):m.Value);
+        // "… um 12 Uhr, meinte ich, …": the value is right, only the marker is noise.
+        result=DanglingMarker.Replace(result,"${keep} ");
         return result;
     }
     private static string Replace(Match match,string replacement)=>match.Groups["prefix"].Value+replacement;

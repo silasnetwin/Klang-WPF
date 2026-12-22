@@ -26,6 +26,9 @@ public sealed partial class MainWindow
         var status = Ui.Text("", 12, true);
         status.SetBinding(TextBlock.TextProperty, new Binding(nameof(AppController.ProviderSummary)));
         var timeoutFallback = Ui.Check("", c.Settings.CloudTimeoutFallback, value => { c.Settings.CloudTimeoutFallback = value; c.SaveDesktopPreferences(); });
+        var smartCleanup = Ui.Check("", c.Settings.SmartCleanup, value => { c.Settings.SmartCleanup = value; c.SaveDesktopPreferences(); });
+        smartCleanup.IsEnabled = c.HasGroqKey;
+        if (!smartCleanup.IsEnabled) smartCleanup.ToolTip = "Speichere zuerst einen Groq-Key.";
         timeoutFallback.IsEnabled = c.HasGroqKey;
         if (!timeoutFallback.IsEnabled) timeoutFallback.ToolTip = "Speichere zuerst einen Groq-Key.";
         var connection = Ui.Text("", 12, true);
@@ -76,6 +79,7 @@ public sealed partial class MainWindow
             Ui.SettingsGroup("Transkriptions-Provider",
                 Ui.CompactSettingRow("Aktiver Provider", "Lokal nutzt dein installiertes Modell; Groq transkribiert in der Cloud.", provider),
                 Ui.CompactSettingRow("Bei lokalem Timeout Groq nutzen", "Nach 60 s lokaler Erkennung wird die Aufnahme an Groq übertragen. Nur mit gespeichertem Key und ausdrücklich aktiviert.", timeoutFallback),
+                Ui.CompactSettingRow("Smart Cleanup", "Löst gesprochene Selbstkorrekturen mit llama-3.1-8b-instant auf. Der Text wird dafür an Groq gesendet; die lokalen Regeln laufen zuerst.", smartCleanup),
                 Ui.CompactSettingRow("Aktiver Status", "Unaufdringliche Anzeige in Home, Tray und Diagnose.", status)),
             Ui.SettingsGroup("Groq (Cloud)",
                 Ui.Text("Nur wenn Groq ausgewählt ist, wird die vorbereitete Aufnahme an die Groq-API übertragen. Der Key wird mit Windows DPAPI verschlüsselt gespeichert und weder angezeigt noch protokolliert.", 13, true),

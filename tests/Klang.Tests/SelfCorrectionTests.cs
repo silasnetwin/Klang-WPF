@@ -105,6 +105,10 @@ public class SelfCorrectionTests
     [InlineData("Mein Name ist Simon, ich meinte eigentlich Mara.","Mein Name ist Mara.")]
     [InlineData("Ich komme am Montag, eher am Dienstag.","Ich komme am Dienstag.")]
     [InlineData("Ich komme um 10, nein warte, um 11 Uhr.","Ich komme um 11 Uhr.")]
+    [InlineData("Wir treffen uns um 10 nein um 12 Uhr.","Wir treffen uns um 12 Uhr.")]
+    [InlineData("Wir treffen uns um 10, meinte ich, um 12 Uhr.","Wir treffen uns um 12 Uhr.")]
+    [InlineData("Morgen um 12 Uhr, meinte ich, treffen wir uns.","Morgen um 12 Uhr treffen wir uns.")]
+    [InlineData("Ich habe 5 nein 50 kg.","Ich habe 50 kg.")]
     [InlineData("Ich brauche 5 Stück, oder besser 6 Stück.","Ich brauche 6 Stück.")]
     // A distant "nicht" no longer blocks a clear local correction.
     [InlineData("Ich sage das nicht, um dich zu ärgern, sondern weil ich es wirklich ernst meine und alles weitere später kommt: Ich komme um 10, nein um 11 Uhr.","Ich sage das nicht, um dich zu ärgern, sondern weil ich es wirklich ernst meine und alles weitere später kommt: Ich komme um 11 Uhr.")]
@@ -155,6 +159,12 @@ public class SelfCorrectionTests
         watch.Stop();
         Assert.NotEmpty(result);
         Assert.True(watch.Elapsed < TimeSpan.FromSeconds(2), $"Self-correction took {watch.Elapsed}.");
+    }
+
+    [Fact] public void MarkersAreCheaplyDetectable()
+    {
+        Assert.True(SpeechCleanup.HasSelfCorrectionMarker("um 10 nein um 12"));
+        Assert.False(SpeechCleanup.HasSelfCorrectionMarker("Guten Morgen Anna"));
     }
 
     [Fact] public void ExcessivelyLongInputIsNotPartiallyRewritten()

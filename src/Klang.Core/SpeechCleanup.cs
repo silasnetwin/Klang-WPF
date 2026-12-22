@@ -25,6 +25,9 @@ public static class SpeechCleanup
         catch(RegexMatchTimeoutException){return text;}
     }
 
+    /// <summary>True when the text contains an explicit spoken correction marker.</summary>
+    public static bool HasSelfCorrectionMarker(string text) => ExplicitSelfCorrections.HasMarker(text);
+
     /// <summary>
     /// Explicit German punctuation commands, enabled separately from inferred formatting.
     /// Covers the common marks, including the split spellings a recognizer may produce
