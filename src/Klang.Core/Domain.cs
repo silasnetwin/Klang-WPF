@@ -134,8 +134,8 @@ public sealed class AppSettings
     public TranscriptionProviderKind SpeechProvider { get; set; } = TranscriptionProviderKind.Local;
     /// <summary>Opt-in: a local recognition exceeding the deadline finishes on Groq (needs a key).</summary>
     public bool CloudTimeoutFallback { get; set; }
-    /// <summary>Opt-in: resolve spoken self-corrections with Groq's fast chat model (needs a key).</summary>
-    public bool SmartCleanup { get; set; }
+    /// <summary>Resolve spoken self-corrections with Groq's fast chat model when a key exists.</summary>
+    public bool SmartCleanup { get; set; } = true;
     /// <summary>Groq model id. The recommended fast/cheap model is the default.</summary>
     public string GroqModel { get; set; } = "whisper-large-v3-turbo";
     public SpeechQuality Quality {get;set;} = SpeechQuality.Balanced;

@@ -11,7 +11,7 @@ namespace Klang.Transcription;
 public sealed class GroqTextCleanup(HttpClient http, Func<string?> apiKey) : IDisposable
 {
     public const string DefaultModel = "llama-3.1-8b-instant";
-    public const string SystemPrompt = "Entferne ausschließlich gesprochene Selbstkorrekturen (nein, ich meine, meinte ich, äh, korrigiere): Behalte nur die zuletzt genannte Fassung und streiche Füllwörter. Ändere nichts anderes, füge nichts hinzu und gib nur den Text zurück, ohne Erklärung.";
+    public const string SystemPrompt = "Du bereinigst ausschließlich gesprochene Selbstkorrekturen. Behalte nur die zuletzt genannte Fassung, streiche Füllwörter und korrigiere offensichtliche Groß-/Kleinschreibung mitten im Satz. Ändere sonst nichts, füge nichts hinzu und gib nur den Text zurück, ohne Erklärung.\nBeispiele:\nPinterest, nein ich meinte Instagram -> Instagram\nIch rede gerne, nein eigentlich tue ich das nicht. -> Ich rede nicht gern.\nHallo Morgen Um 11 Uhr, Wiege ich 50, nein 100 Millionen Kilo. -> Hallo, morgen um 11 Uhr wiege ich 100 Millionen Kilo.";
     private static readonly Uri Endpoint = new("https://api.groq.com/openai/v1/chat/completions");
 
     public async Task<string> CleanupAsync(string text, CancellationToken token)

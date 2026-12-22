@@ -10,8 +10,8 @@ internal static class ExplicitSelfCorrections
     private static readonly TimeSpan Deadline=TimeSpan.FromMilliseconds(25);
     private const string Sep=@"[\s,;:.!–—-]+";
     private const string Mean=@"(?:ich\s+mein(?:e|te)?(?:\s+eigentlich)?|i\s+mean|i\s+meant)";
-    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry|quatsch|falsch|nee)[\s,;]+(?:doch[\s,;]+)?"+Mean+@"|"+Mean+@"|ach\s+ne(?:in|e)|(?:äh|ähm|eh)[\s,;]+nein|nee[\s,;]+doch|nein[\s,;]+doch|nein\s+warte|oder\s+besser|meinte\s+ich|nein|nee|no|sorry|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction)";
-    private const string Strong=@"(?:(?:nein|no|sorry|quatsch|falsch|korrigiere|nochmal)[\s,;]+"+Mean+@"|"+Mean+@"|ach\s+nein|(?:äh|ähm|eh)[\s,;]+nein|nein[\s,;]+doch|nein\s+warte|oder\s+besser|nein|no|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|genauer\s+gesagt|besser\s+gesagt|nochmal|scratch\s+that|correction)";
+    private const string Mark=@"(?:(?:ey|ei|ähm?|eh|oh|nein|no|sorry|quatsch|falsch|nee)[\s,;]+(?:doch[\s,;]+)?"+Mean+@"|"+Mean+@"|ach\s+ne(?:in|e)?\b|(?:äh|ähm|eh)[\s,;]+nein|nee[\s,;]+doch|nein[\s,;]+doch|nein\s+warte|oder\s+besser|nein[\s,;]+eigentlich|meinte\s+ich|nein|nee|no|sorry|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|stimmt\s+nicht|anders\s+gesagt|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction)";
+    private const string Strong=@"(?:(?:nein|no|sorry|quatsch|falsch|stimmt\s+nicht|anders\s+gesagt|korrigiere|nochmal)[\s,;]+"+Mean+@"|"+Mean+@"|ach\s+nein|(?:äh|ähm|eh)[\s,;]+nein|nein[\s,;]+doch|nein\s+warte|oder\s+besser|nein|no|stattdessen|actually|quatsch|falsch|bzw\.?|beziehungsweise|korrigiere|genauer\s+gesagt|besser\s+gesagt|nochmal|scratch\s+that|correction)";
     private const string Marker=Sep+Mark+Sep;
     private const string StrongMarker=Sep+Strong+Sep;
     private const string Day=@"(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
@@ -30,7 +30,7 @@ internal static class ExplicitSelfCorrections
     private const string Entity=@"(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\.NET)(?:\s+(?:[\p{L}_][\p{L}\p{N}_+#-]*(?:\.[\p{L}\p{N}_+#-]+)*|\d{1,2})){0,2}?";
 
     private static Regex Rx(string expression)=>new(expression,Options,Deadline);
-    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|nee|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction|nein\s+warte|oder\s+besser|meinte\s+ich)\b");
+    private static readonly Regex Candidate=Rx(@"\b(?:nein(?:en)?|nee|sorry|stattdessen|actually|ich\s+mein(?:e|te)?|i\s+mean|i\s+meant|no|quatsch|falsch|bzw\.?|beziehungsweise|doch|stimmt\s+nicht|anders\s+gesagt|korrigiere|nochmal|genauer\s+gesagt|besser\s+gesagt|eher|scratch\s+that|correction|nein\s+warte|oder\s+besser|nein[\s,;]+eigentlich|meinte\s+ich)\b");
     /// <summary>Hesitation sounds are noise around a resolved correction, not content.</summary>
     private static readonly Regex Hesitation=Rx(@"(?:^|(?<=[\s,;:]))(?:äh+m?|ähem|uhm?|hm+)(?=[\s,;:!?.]|$)[\s,;:]*");
     private static readonly Regex UnsafeContext=Rx(@"\b(?:Beispiel|Wort|Ausdruck|phrase|example|sagte|sagt|said|says|fragte|asked|zitiere|quote|nicht|kein|keine|not|never|don['’]t)\b");
@@ -53,6 +53,11 @@ internal static class ExplicitSelfCorrections
     private static readonly Regex DanglingMarker=Rx(@"(?<keep>Uhr|\d)\s*[,;]?\s*(?:meinte\s+ich|ich\s+meinte|ach\s+nee|nein\s+warte)\s*[,;]?\s*");
     private static readonly HashSet<string> AmbiguousWords=new(StringComparer.OrdinalIgnoreCase)
     {"und","and","oder","or","aber","but","ich","i","es","it","das","this","that","nein","no","nicht","not","meine","mean","ernst","sorry","actually","stattdessen"};
+    // Generic name swap: only a capitalised replacement, so "gerne, nein eigentlich"
+    // is not mangled and stays for the writing model.
+    private static readonly Regex WordCorrection=Rx(@"(?<![\p{L}\p{N}])(?<old>[\p{L}][\p{L}\p{N}_-]*)\s*[,–-]?\s*(?:nein(?:\s+(?:ich\s+meinte?|meinte\s+ich))?|ich\s+meine|meinte\s+ich|oder\s+eher)\s*[,–-]?\s*(?<new>[\p{Lu}][\p{L}\p{N}_-]*)(?![\p{L}\p{N}])(?!\s+(?:und|oder|and|or)\s+\p{L})");
+    private static readonly HashSet<string> NotAnEntity=new(StringComparer.OrdinalIgnoreCase)
+    {"Danke","Bitte","Hallo","Ja","Nein","Aber","Und","Oder","Eigentlich","Genau"};
 
     /// <summary>Cheap check so an optional model cleanup only runs when a marker is present.</summary>
     internal static bool HasMarker(string text) => !string.IsNullOrWhiteSpace(text) && Candidate.IsMatch(text);
@@ -97,6 +102,15 @@ internal static class ExplicitSelfCorrections
         });
         foreach(var rule in new[]{People,Places,Technology})
             result=rule.Replace(result,m=>ValidEntity(m.Groups["old"].Value,rule==Technology)&&ValidEntity(m.Groups["new"].Value,rule==Technology)?Guarded(result, m,Replace(m,m.Groups["new"].Value)):m.Value);
+        // IgnoreCase makes \p{Lu} match lowercase too, so the capital is checked here.
+        result=WordCorrection.Replace(result,m=>
+        {
+            var oldWord=m.Groups["old"].Value;var newWord=m.Groups["new"].Value;
+            if(!char.IsUpper(newWord[0])||NotAnEntity.Contains(newWord))return m.Value;
+            // A unit swap across families stays unreadable ("5 Euro, nein Meter").
+            if(UnitFamily(oldWord) is {} oldFamily&&UnitFamily(newWord) is {} newFamily&&oldFamily!=newFamily)return m.Value;
+            return Guarded(result, m,newWord);
+        });
         // "… um 12 Uhr, meinte ich, …": the value is right, only the marker is noise.
         result=DanglingMarker.Replace(result,"${keep} ");
         return result;

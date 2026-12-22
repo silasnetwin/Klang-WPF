@@ -320,6 +320,7 @@ public static class OutputPipeline
         if (email) text = EmailCleanup.Prepare(text);
         if (settings.SpokenPunctuation)text=SpeechCleanup.ExpandSpokenPunctuation(text);
         if (prose && settings.AutomaticPunctuation) text = SpeechCleanup.AddSentencePunctuation(text);
+        if (prose) text = SpeechCleanup.FixCommaCapitalization(text);
         if (prose) text = MessageFormatting.Format(MessageFormatting.CapitalizeDayParts(text), email ? WritingSurface.Email : surface);
         // Snippets are expanded last so their exact text (addresses, signatures, links) survives.
         return VoiceSnippetExpander.Expand(text, settings.VoiceSnippets);

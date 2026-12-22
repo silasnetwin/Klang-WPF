@@ -124,6 +124,11 @@ public static class SpeechCleanup
     }
     public static string Correct(string text)=>ExplicitSelfCorrections.Apply(text);
 
+    private static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(20);
+    // After a comma German continues the sentence: these are never nouns or names.
+    private static readonly Regex CommaConjunction = new(@",\s+(?<word>Dass|Weil|Wenn|Aber|Oder|Und|Denn|Sondern|Obwohl|Während|Damit|Da|Eigentlich)\b", RegexOptions.CultureInvariant, Quick);
+    private static readonly Regex CommaVerbPronoun = new(@",\s+(?<word>Wiege|Habe|Hab|Bin|Komme|Gehe|Mache|Brauche|Schicke|Treffe|Warte|Kann|Muss|Will|Werde)\s+(?<pronoun>ich|du|er|sie|es|wir|ihr)\b", RegexOptions.CultureInvariant, Quick);
+
     private static readonly HashSet<string> EmphasisWords = new(StringComparer.OrdinalIgnoreCase)
     {
         "sehr","wirklich","gar","erst","nur","immer","noch","viel","recht","ziemlich","gerade"
@@ -187,5 +192,21 @@ public static class SpeechCleanup
         // colon at the end must survive instead of being rewritten to a period.
         if (char.IsLetterOrDigit(text[^1])) text += ".";
         return text;
+    }
+
+    /// <summary>
+    /// After a comma German continues the sentence: conjunctions and a finite verb before
+    /// a pronoun are lowercase. Nouns and names are never touched.
+    /// </summary>
+    public static string FixCommaCapitalization(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return text;
+        try
+        {
+            text = CommaConjunction.Replace(text, match => ", " + match.Groups["word"].Value.ToLowerInvariant());
+            text = CommaVerbPronoun.Replace(text, match => ", " + match.Groups["word"].Value.ToLowerInvariant() + " " + match.Groups["pronoun"].Value);
+            return text;
+        }
+        catch (RegexMatchTimeoutException) { return text; }
     }
 }

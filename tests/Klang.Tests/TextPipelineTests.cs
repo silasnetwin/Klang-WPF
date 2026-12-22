@@ -66,6 +66,13 @@ public class TextPipelineTests
     public void ChunkFragmentsJoinWithoutInventingCapitals(string left, string right, string expected)
         => Assert.Equal(expected, TextProcessing.JoinContinuation(left, right));
 
+    [Theory]
+    [InlineData("Um 11 Uhr, Wiege ich 50", "Um 11 Uhr, wiege ich 50")]
+    [InlineData("Hallo, Anna", "Hallo, Anna")]
+    [InlineData("Hallo, Dass du kommst", "Hallo, dass du kommst")]
+    public void CommaContinuationsAreLowercaseWithoutTouchingNames(string input, string expected)
+        => Assert.Equal(expected, SpeechCleanup.FixCommaCapitalization(input));
+
     [Fact]
     public void TranslationPromptTranslatesCourtesyTitles()
     {
