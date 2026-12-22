@@ -22,25 +22,31 @@ public sealed partial class MainWindow
         return template;
     }
 
+    /// <summary>The Stitch lockup: small app mark plus a calm wordmark.</summary>
+    private FrameworkElement BrandLockup()
+    {
+        var stack=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        stack.Children.Add(Ui.Logo(26));
+        var wordmark=new TextBlock{Text="Klang",FontSize=18,FontWeight=FontWeights.SemiBold,Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+        wordmark.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
+        stack.Children.Add(wordmark);
+        return stack;
+    }
+
     private UIElement BuildNavigationRail()
     {
         Button NavButton(string label,string key,string path)
         {
             var button=Ui.Button("",()=>Navigate(key));
-            var labelBlock=new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(10,0,0,0),FontSize=12.5};
+            var labelBlock=new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0),FontSize=13.5};
             button.Tag=labelBlock;
-            // The accent bar makes the current destination visible even without colour.
-            var indicator=new Border{Width=3,Height=15,CornerRadius=new CornerRadius(2),Margin=new Thickness(0,0,9,0),VerticalAlignment=VerticalAlignment.Center,Visibility=Visibility.Collapsed};
-            indicator.SetResourceReference(Border.BackgroundProperty,"Accent");
-            railIndicators[key]=indicator;
             button.Content=new StackPanel
             {
                 Orientation=Orientation.Horizontal,
                 VerticalAlignment=VerticalAlignment.Center,
                 Children=
                 {
-                    indicator,
-                    Ui.Icon(path,16),
+                    Ui.Icon(path,17),
                     labelBlock
                 }
             };
@@ -48,7 +54,7 @@ public sealed partial class MainWindow
             button.HorizontalContentAlignment=HorizontalAlignment.Left;
             button.Style=(Style)FindResource("SidebarNavigationButton");
             // Inset rows read as one quiet list instead of a full-width block.
-            button.MinHeight=38;button.Height=38;button.Padding=new Thickness(14,4,12,4);button.Margin=new Thickness(10,2,10,2);button.BorderThickness=new Thickness(0);
+            button.MinHeight=40;button.Height=40;button.Padding=new Thickness(12,4,12,4);button.Margin=new Thickness(0,0,0,4);button.BorderThickness=new Thickness(0);
             // A real transparent brush, not a resource lookup: a null background is not
             // hit-testable, which made the whole row (except its text) dead.
             button.Background = Brushes.Transparent;
@@ -60,7 +66,7 @@ public sealed partial class MainWindow
         }
 
         // Align the mark with the navigation rows instead of pinning it to the rail edge.
-        var brand=new Border{Child=Ui.BrandLogoTrimmed(30),Margin=new Thickness(16,16,4,18),HorizontalAlignment=HorizontalAlignment.Left,Cursor=System.Windows.Input.Cursors.Hand,ToolTip="Doppelklick: Sidebar ein- oder ausklappen",Background=Brushes.Transparent};
+        var brand=new Border{Child=BrandLockup(),Margin=new Thickness(12,18,8,24),HorizontalAlignment=HorizontalAlignment.Left,Cursor=System.Windows.Input.Cursors.Hand,ToolTip="Doppelklick: Sidebar ein- oder ausklappen",Background=Brushes.Transparent};
         // The brand sits inside the 38 px caption area. Without this flag Windows treats
         // a double-click as "maximize" before the WPF handler ever sees it.
         System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(brand,true);
@@ -73,18 +79,17 @@ public sealed partial class MainWindow
             ("Diktat","DictationHome",Ui.MicSvgIcon),
             ("Dateien","Files",Ui.FilesSvgIcon),
             ("Verlauf","History",Ui.HistorySvgIcon),
-            ("Insights","Insights",Ui.BarChartSvgIcon)
+            ("Insights","Insights",Ui.BarChartSvgIcon),
+            ("Einstellungen","Settings",Ui.SettingsSvgIcon)
         }) main.Children.Add(NavButton(label,key,path));
-        // Footer: a compact engine status above Settings, pinned to the bottom.
-        var settings=NavButton("Einstellungen","Settings",Ui.SettingsSvgIcon);
-        settings.Margin=new Thickness(8,0,8,10);
-        var statusDot=new System.Windows.Shapes.Ellipse{Width=7,Height=7,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,4,8,0)};
+        // Footer: one quiet status line, no boxed badges.
+        var statusDot=new System.Windows.Shapes.Ellipse{Width=6,Height=6,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,4,8,0)};
         sidebarStatusDot=statusDot;
-        var modelText=new TextBlock{Text="",FontSize=10.5,FontWeight=FontWeights.SemiBold,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=118};
-        modelText.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
+        var modelText=new TextBlock{Text="",FontSize=10.5,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=150};
+        modelText.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
         sidebarModelText=modelText;
         var backendText=new TextBlock{Text="",FontSize=9.5,Margin=new Thickness(0,1,0,0)};
-        backendText.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+        backendText.SetResourceReference(TextBlock.ForegroundProperty,"TextTertiary");
         sidebarBackendText=backendText;
         var textPanel=new StackPanel();
         textPanel.Children.Add(modelText);
@@ -94,20 +99,17 @@ public sealed partial class MainWindow
         statusContent.Children.Add(statusDot);
         statusContent.Children.Add(textPanel);
         sidebarStatusContent=statusContent;
-        var statusBadge=new Border{Child=statusContent,CornerRadius=new CornerRadius(8),BorderThickness=new Thickness(1),Padding=new Thickness(9,6,9,6),Margin=new Thickness(8,0,8,6)};
-        statusBadge.SetResourceReference(Border.BackgroundProperty,"Surface");
-        statusBadge.SetResourceReference(Border.BorderBrushProperty,"Line");
+        var statusBadge=new Border{Child=statusContent,CornerRadius=new CornerRadius(0),BorderThickness=new Thickness(0),Padding=new Thickness(10,6,10,10),Margin=new Thickness(0)};
         sidebarStatusBadge=statusBadge;
         var footer=new StackPanel();
         footer.Children.Add(statusBadge);
-        footer.Children.Add(settings);
         var panel=new DockPanel();
         DockPanel.SetDock(brand,Dock.Top);panel.Children.Add(brand);
         DockPanel.SetDock(footer,Dock.Bottom);panel.Children.Add(footer);
         panel.Children.Add(main);
         var rail=new Border
         {
-            Width=176,
+            Width=224,
             Child=panel,
             BorderThickness=new Thickness(0,0,1,0),
             Padding=new Thickness(0)

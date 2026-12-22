@@ -5,12 +5,12 @@
    theme and calm near-white surfaces in the light theme, with one blue accent. Shared
    control templates use those resources for focus, hover, selection and recording actions.
  -->
- <CornerRadius x:Key="RadiusSmall">8</CornerRadius>
+ <CornerRadius x:Key="RadiusSmall">10</CornerRadius>
  <sys:Double x:Key="BodySize">14</sys:Double>
  <sys:Double x:Key="TitleSize">26</sys:Double>
 
  <Style x:Key="AppWindow" TargetType="Window">
-  <Setter Property="FontFamily" Value="Segoe UI Variable Display, Segoe UI Variable Text, Segoe UI"/>
+  <Setter Property="FontFamily" Value="{DynamicResource Stitch.Font.Ui}"/>
   <Setter Property="FontSize" Value="{StaticResource BodySize}"/>
   <Setter Property="Background" Value="{DynamicResource WindowBackground}"/>
   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
@@ -38,11 +38,11 @@
   <Setter Property="Foreground" Value="{DynamicResource TextPrimary}"/>
   <Setter Property="BorderBrush" Value="{DynamicResource BorderStrong}"/>
   <Setter Property="BorderThickness" Value="1"/>
-  <Setter Property="Padding" Value="12,7"/>
-  <Setter Property="Margin" Value="0,2,7,2"/>
+  <Setter Property="Padding" Value="14,8"/>
+  <Setter Property="Margin" Value="0,2,8,2"/>
   <Setter Property="Cursor" Value="Hand"/>
-  <Setter Property="MinHeight" Value="32"/>
-  <Setter Property="FontSize" Value="13"/>
+  <Setter Property="MinHeight" Value="36"/>
+  <Setter Property="FontSize" Value="13.5"/>
   <Setter Property="FontWeight" Value="SemiBold"/>
   <Setter Property="HorizontalContentAlignment" Value="Center"/>
   <Setter Property="VerticalContentAlignment" Value="Center"/>
@@ -125,6 +125,36 @@
 
  <!-- The danger label sits on a card, so the hover only adds a hairline instead of
        lightening the background and lowering the red's contrast. -->
+ <!-- Fully rounded primary action (the Stitch hero button). -->
+ <Style x:Key="PillButton" TargetType="Button">
+  <Setter Property="Background" Value="{DynamicResource Action}"/>
+  <Setter Property="Foreground" Value="{DynamicResource ActionInk}"/>
+  <Setter Property="BorderBrush" Value="Transparent"/>
+  <Setter Property="BorderThickness" Value="0"/>
+  <Setter Property="FontWeight" Value="SemiBold"/>
+  <Setter Property="Cursor" Value="Hand"/>
+  <Setter Property="FocusVisualStyle" Value="{x:Null}"/>
+  <Setter Property="Template">
+   <Setter.Value>
+    <ControlTemplate TargetType="Button">
+     <Grid>
+      <Border x:Name="Box" Background="{TemplateBinding Background}" CornerRadius="999"/>
+      <Border x:Name="Hover" Background="{DynamicResource TextPrimary}" CornerRadius="999" Opacity="0" IsHitTestVisible="False"/>
+      <ContentPresenter Margin="{TemplateBinding Padding}" HorizontalAlignment="Center" VerticalAlignment="Center"/>
+     </Grid>
+     <ControlTemplate.Triggers>
+      <Trigger Property="IsMouseOver" Value="True">
+       <Trigger.EnterActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0.10" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.EnterActions>
+       <Trigger.ExitActions><BeginStoryboard><Storyboard><DoubleAnimation Storyboard.TargetName="Hover" Storyboard.TargetProperty="Opacity" To="0" Duration="0:0:0.12"/></Storyboard></BeginStoryboard></Trigger.ExitActions>
+      </Trigger>
+      <Trigger Property="IsPressed" Value="True"><Setter TargetName="Box" Property="Opacity" Value="0.85"/></Trigger>
+      <Trigger Property="IsEnabled" Value="False"><Setter Property="Opacity" Value="0.5"/></Trigger>
+     </ControlTemplate.Triggers>
+    </ControlTemplate>
+   </Setter.Value>
+  </Setter>
+ </Style>
+
  <Style x:Key="DangerButton" TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
   <Setter Property="Background" Value="{DynamicResource Card}"/>
   <Setter Property="Foreground" Value="{DynamicResource Danger}"/>
@@ -367,10 +397,10 @@
  </Style>
 
  <Style TargetType="TextBox">
-  <Setter Property="FontSize" Value="13"/>
-  <Setter Property="Padding" Value="12,8"/>
+  <Setter Property="FontSize" Value="13.5"/>
+  <Setter Property="Padding" Value="12,9"/>
   <Setter Property="Margin" Value="0,4,0,10"/>
-  <Setter Property="MinHeight" Value="34"/>
+  <Setter Property="MinHeight" Value="36"/>
   <Setter Property="Background" Value="{DynamicResource SurfaceElevated}"/>
   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
   <Setter Property="CaretBrush" Value="{DynamicResource Ink}"/>
@@ -436,11 +466,11 @@
  </Style>
 
  <Style TargetType="ComboBox">
-  <Setter Property="FontSize" Value="13"/>
-  <Setter Property="Padding" Value="10,7,34,7"/>
+  <Setter Property="FontSize" Value="13.5"/>
+  <Setter Property="Padding" Value="12,9,34,9"/>
   <Setter Property="Margin" Value="0,4,0,10"/>
   <Setter Property="MinWidth" Value="150"/>
-  <Setter Property="MinHeight" Value="34"/>
+  <Setter Property="MinHeight" Value="36"/>
   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>
   <Setter Property="Background" Value="{DynamicResource SurfaceElevated}"/>
   <Setter Property="BorderBrush" Value="{DynamicResource BorderStrong}"/>
@@ -514,7 +544,7 @@
  </Style>
 
  <Style TargetType="CheckBox">
-  <Setter Property="FontSize" Value="13"/>
+  <Setter Property="FontSize" Value="13.5"/>
   <Setter Property="Margin" Value="0,4"/>
   <Setter Property="MinHeight" Value="32"/>
   <Setter Property="Foreground" Value="{DynamicResource Ink}"/>

@@ -11,16 +11,17 @@ internal static class Ui
         internal const double SpaceLg = 16;
         internal const double SpaceXl = 24;
         internal const double SpaceXxl = 32;
-        internal const double RadiusControl = 8;
-        internal const double RadiusCard = 10;
-        internal const double FontPageTitle = 30;
-        internal const double FontSectionTitle = 16;
-        internal const double FontBody = 13;
-        internal const double FontMeta = 11.5;
-        internal const double FontLabel = 10;
-        internal static readonly Thickness CardPadding = new(20, 18, 20, 18);
-        internal static readonly Thickness PagePadding = new(28, 24, 28, 0);
-        internal static readonly Thickness CompactPagePadding = new(16, 18, 16, 0);
+        internal const double RadiusControl = 10;
+        internal const double RadiusCard = 14;
+        internal const double RadiusHero = 28;
+        internal const double FontPageTitle = 28;
+        internal const double FontSectionTitle = 18;
+        internal const double FontBody = 14;
+        internal const double FontMeta = 12;
+        internal const double FontLabel = 12;
+        internal static readonly Thickness CardPadding = new(24, 20, 24, 20);
+        internal static readonly Thickness PagePadding = new(36, 28, 36, 0);
+        internal static readonly Thickness CompactPagePadding = new(20, 20, 20, 0);
     }
 
     internal const string BarChartSvgIcon = "bar-chart";

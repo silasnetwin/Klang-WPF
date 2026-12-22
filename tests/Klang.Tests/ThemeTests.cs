@@ -233,11 +233,11 @@ public class ThemeTests
                     // Plain settings keep the same picker at every width.
                     Assert.Equal(Visibility.Visible,wideSectionPicker.Visibility);
                     // Double-click on the brand toggles the rail both ways.
-                    Assert.Equal(176d,window.NavigationRailWidth);
+                    Assert.Equal(224d,window.NavigationRailWidth);
                     window.ToggleNavigationRail();
-                    Assert.Equal(60d,window.NavigationRailWidth);
+                    Assert.Equal(64d,window.NavigationRailWidth);
                     window.ToggleNavigationRail();
-                    Assert.Equal(176d,window.NavigationRailWidth);
+                    Assert.Equal(224d,window.NavigationRailWidth);
                     window.ClearNavigationOverride();
                     // A null background makes the row dead to hit testing (the icon itself
                     // is not hit-testable), so every nav row needs a real transparent brush.
