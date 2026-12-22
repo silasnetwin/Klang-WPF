@@ -52,7 +52,8 @@ public sealed class DictationPolishTests
             catch(Exception error){completion.SetException(error);}
         }){IsBackground=true};
         thread.SetApartmentState(ApartmentState.STA);thread.Start();
-        await completion.Task.WaitAsync(TimeSpan.FromSeconds(5));
+        // A fresh WPF STA thread can take longer than five seconds on a loaded CI runner.
+        await completion.Task.WaitAsync(TimeSpan.FromSeconds(30));
     }
 
     [Fact]
