@@ -765,7 +765,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         if (model is null || model.Engine is not ("Whisper" or "NeMo-Speech.cpp")) return;
         try
         {
-            dictationChunker = new DictationChunker(capturePath + ".mic.wav", Speech, Models.PathFor(model), Languages.SpeechCode(Settings.Language), token);
+            dictationChunker = new DictationChunker(capturePath + ".mic.wav", Speech, Models.PathFor(model), Languages.SpeechCode(Settings.Language), KlangDictionary.StyleAnchor(Settings.Language), token);
             dictationChunker.Start();
         }
         catch (Exception error) { SafeLog.Write("Chunking", error); dictationChunker = null; }
@@ -783,6 +783,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             if (!await Task.Run(() => WriteTail(recording, tail, chunks.ConsumedSamples, token), token))
                 return new TranscriptionResult(chunks.Text, Settings.Language, AudioFiles.Duration(recording), []);
             var result = await TranscribeAsync(tail, token, preprocessed, recognitionStarted, surface);
+            // The merged text is only as trustworthy as its weakest chunk.
+            if (chunks.MinConfidence is double chunkConfidence && (LastConfidence is not double tailConfidence || chunkConfidence < tailConfidence))
+                LastConfidence = chunkConfidence;
             return result with { Text = (chunks.Text + " " + result.Text).Trim(), Duration = AudioFiles.Duration(recording) };
         }
         catch (OperationCanceledException) { throw; }

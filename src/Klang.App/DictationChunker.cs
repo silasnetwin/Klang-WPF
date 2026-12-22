@@ -15,7 +15,7 @@ namespace Klang.App;
 /// </summary>
 internal sealed class DictationChunker : IDisposable
 {
-    internal sealed record ChunkResult(string Text, long ConsumedSamples, int Chunks, bool Usable);
+    internal sealed record ChunkResult(string Text, long ConsumedSamples, int Chunks, bool Usable, double? MinConfidence);
 
     private const int SampleRate = 16_000;
     private const int FrameSamples = 320;      // 20 ms
@@ -28,6 +28,7 @@ internal sealed class DictationChunker : IDisposable
     private readonly ITranscriptionEngine speech;
     private readonly string modelPath;
     private readonly string language;
+    private readonly string prompt;
     private readonly CancellationToken lifetime;
     private readonly CancellationTokenSource stopReading = new();
     private readonly List<float> pending = [];
@@ -36,15 +37,17 @@ internal sealed class DictationChunker : IDisposable
     private Task loop = Task.CompletedTask;
     private long consumed;
     private int chunks;
+    private double? minConfidence;
     private bool failed;
     private bool started;
 
-    internal DictationChunker(string capturePath, ITranscriptionEngine speech, string modelPath, string language, CancellationToken lifetime)
+    internal DictationChunker(string capturePath, ITranscriptionEngine speech, string modelPath, string language, string prompt, CancellationToken lifetime)
     {
         this.capturePath = capturePath;
         this.speech = speech;
         this.modelPath = modelPath;
         this.language = language;
+        this.prompt = prompt;
         this.lifetime = lifetime;
     }
 
@@ -64,7 +67,7 @@ internal sealed class DictationChunker : IDisposable
         try { await loop.ConfigureAwait(false); }
         catch (OperationCanceledException) { }
         lock (gate)
-            return failed ? new("", 0, chunks, false) : new(text.ToString().Trim(), consumed, chunks, true);
+            return failed ? new("", 0, chunks, false, null) : new(text.ToString().Trim(), consumed, chunks, true, minConfidence);
     }
 
     private async Task ReadLoopAsync()
@@ -142,11 +145,27 @@ internal sealed class DictationChunker : IDisposable
             WaveFileWriter.CreateWaveFile16(path, new FloatProvider(data, SampleRate));
             // The window lifetime, not the read token: a chunk already running when the
             // user stops must finish so its text counts.
-            var result = await speech.TranscribeAsync(path, modelPath, language, "", true, lifetime).ConfigureAwait(false);
+            // The same language anchor as the final pass keeps chunks from drifting.
+            var result = await speech.TranscribeAsync(path, modelPath, language, prompt, true, lifetime).ConfigureAwait(false);
+            // A chunk in another language or with very low confidence is a hallucination:
+            // discard all chunk work and let the caller redo the full recording.
+            var reported = result.Language ?? "";
+            if (language != "auto" && reported.Length > 0 && reported != "auto" && !reported.Equals(language, StringComparison.OrdinalIgnoreCase))
+            {
+                lock (gate) failed = true;
+                return;
+            }
+            if (result.Confidence is double confidence && confidence < .40)
+            {
+                lock (gate) failed = true;
+                return;
+            }
             lock (gate)
             {
                 consumed += cut;
                 chunks++;
+                if (result.Confidence is double measured)
+                    minConfidence = minConfidence is double old ? Math.Min(old, measured) : measured;
                 if (!string.IsNullOrWhiteSpace(result.Text)) text.Append(result.Text.Trim()).Append(' ');
             }
         }

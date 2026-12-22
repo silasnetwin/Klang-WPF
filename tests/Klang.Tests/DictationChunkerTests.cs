@@ -12,11 +12,13 @@ public sealed class DictationChunkerTests
         private int calls;
         public int Calls => Volatile.Read(ref calls);
         public bool Fail { get; init; }
+        public double? Confidence { get; init; }
+        public string? ReportedLanguage { get; init; }
         public Task<TranscriptionResult> TranscribeAsync(string waveFile, string modelPath, string language, string prompt, bool keepLoaded, CancellationToken token)
         {
             var index = Interlocked.Increment(ref calls);
             if (Fail) throw new InvalidOperationException("engine failed");
-            return Task.FromResult(new TranscriptionResult("teil" + index, language, TimeSpan.FromSeconds(1), []));
+            return Task.FromResult(new TranscriptionResult("teil" + index, ReportedLanguage ?? language, TimeSpan.FromSeconds(1), []) { Confidence = Confidence });
         }
         public void Dispose() { }
     }
@@ -63,9 +65,9 @@ public sealed class DictationChunkerTests
         var directory = NewDirectory();
         try
         {
-            var engine = new FakeEngine();
+            var engine = new FakeEngine { Confidence = .8 };
             using var lifetime = new CancellationTokenSource();
-            var chunker = new DictationChunker(WriteWave(directory, 30, toneOnly: false), engine, "model", "de", lifetime.Token);
+            var chunker = new DictationChunker(WriteWave(directory, 30, toneOnly: false), engine, "model", "de", "Testprompt", lifetime.Token);
             chunker.Start();
             var deadline = DateTime.UtcNow.AddSeconds(10);
             while (chunker.Chunks == 0 && DateTime.UtcNow < deadline) await Task.Delay(50);
@@ -75,6 +77,39 @@ public sealed class DictationChunkerTests
             Assert.True(result.ConsumedSamples > 0);
             Assert.Contains("teil", result.Text);
             Assert.True(engine.Calls > 0);
+            Assert.Equal(.8, result.MinConfidence!.Value, 3);
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
+    public async Task LowConfidenceChunksAreDiscarded()
+    {
+        var directory = NewDirectory();
+        try
+        {
+            using var lifetime = new CancellationTokenSource();
+            var chunker = new DictationChunker(WriteWave(directory, 30, toneOnly: false), new FakeEngine { Confidence = .1 }, "model", "de", "Testprompt", lifetime.Token);
+            chunker.Start();
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!chunker.HasFailed && DateTime.UtcNow < deadline) await Task.Delay(50);
+            Assert.False((await chunker.StopAsync()).Usable);
+        }
+        finally { Directory.Delete(directory, true); }
+    }
+
+    [Fact]
+    public async Task ChunksInAnotherLanguageAreDiscarded()
+    {
+        var directory = NewDirectory();
+        try
+        {
+            using var lifetime = new CancellationTokenSource();
+            var chunker = new DictationChunker(WriteWave(directory, 30, toneOnly: false), new FakeEngine { ReportedLanguage = "en" }, "model", "de", "Testprompt", lifetime.Token);
+            chunker.Start();
+            var deadline = DateTime.UtcNow.AddSeconds(10);
+            while (!chunker.HasFailed && DateTime.UtcNow < deadline) await Task.Delay(50);
+            Assert.False((await chunker.StopAsync()).Usable);
         }
         finally { Directory.Delete(directory, true); }
     }
@@ -86,7 +121,7 @@ public sealed class DictationChunkerTests
         try
         {
             using var lifetime = new CancellationTokenSource();
-            var chunker = new DictationChunker(WriteWave(directory, 60, toneOnly: true), new FakeEngine(), "model", "de", lifetime.Token);
+            var chunker = new DictationChunker(WriteWave(directory, 60, toneOnly: true), new FakeEngine(), "model", "de", "Testprompt", lifetime.Token);
             chunker.Start();
             var result = await chunker.StopAsync();
             Assert.True(result.Usable);
@@ -103,7 +138,7 @@ public sealed class DictationChunkerTests
         try
         {
             using var lifetime = new CancellationTokenSource();
-            var chunker = new DictationChunker(WriteWave(directory, 30, toneOnly: false), new FakeEngine { Fail = true }, "model", "de", lifetime.Token);
+            var chunker = new DictationChunker(WriteWave(directory, 30, toneOnly: false), new FakeEngine { Fail = true }, "model", "de", "Testprompt", lifetime.Token);
             chunker.Start();
             var deadline = DateTime.UtcNow.AddSeconds(10);
             while (!chunker.HasFailed && DateTime.UtcNow < deadline) await Task.Delay(50);

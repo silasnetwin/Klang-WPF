@@ -108,7 +108,7 @@ extern "C" __declspec(dllexport) int sf_whisper_transcribe(sf_whisper_context* h
     // Only encode the audio that is there (plus two seconds of margin) instead of always
     // padding to the full 30 second window. Short dictations get a much smaller encoder.
     parameters.audio_ctx = std::min(1500, std::max(256, sample_count / 320 + 100));
-    parameters.initial_prompt = prompt && *prompt ? prompt : nullptr; parameters.no_speech_thold = 0.5f; parameters.temperature = 0.0f; parameters.temperature_inc = 0.2f; parameters.print_progress = false; parameters.print_realtime = false; parameters.print_timestamps = false; parameters.abort_callback = should_abort; parameters.abort_callback_user_data = &abort_data;
+    parameters.initial_prompt = prompt && *prompt ? prompt : nullptr; parameters.suppress_nst = true; parameters.no_speech_thold = 0.5f; parameters.temperature = 0.0f; parameters.temperature_inc = 0.2f; parameters.print_progress = false; parameters.print_realtime = false; parameters.print_timestamps = false; parameters.abort_callback = should_abort; parameters.abort_callback_user_data = &abort_data;
     std::string resolved_language;
     if (language && std::strcmp(language, "auto") != 0) resolved_language = language;
     else resolved_language = "auto";
