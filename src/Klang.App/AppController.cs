@@ -790,7 +790,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             // The merged text is only as trustworthy as its weakest chunk.
             if (chunks.MinConfidence is double chunkConfidence && (LastConfidence is not double tailConfidence || chunkConfidence < tailConfidence))
                 LastConfidence = chunkConfidence;
-            return result with { Text = (chunks.Text + " " + result.Text).Trim(), Duration = AudioFiles.Duration(recording) };
+            return result with { Text = TextProcessing.JoinContinuation(chunks.Text, result.Text), Duration = AudioFiles.Duration(recording) };
         }
         catch (OperationCanceledException) { throw; }
         catch (Exception error)

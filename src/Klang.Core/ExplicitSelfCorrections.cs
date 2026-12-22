@@ -17,7 +17,9 @@ internal static class ExplicitSelfCorrections
     private const string Day=@"(?:Montag|Dienstag|Mittwoch|Donnerstag|Freitag|Samstag|Sonntag|Monday|Tuesday|Wednesday|Thursday|Friday|Saturday|Sunday)";
     private const string Number=@"(?:\d{1,9}(?:[,.]\d{1,3})?|null|eins|ein|eine|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen|twenty)";
     private const string Clock=@"(?:\d{1,2}(?::\d{2})?|null|eins|ein|zwei|drei|vier|fünf|sechs|sieben|acht|neun|zehn|elf|zwölf|dreizehn|vierzehn|fünfzehn|sechzehn|siebzehn|achtzehn|neunzehn|zwanzig|zero|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve)";
-    private const string Unit=@"(?:Stück|Euro|Cent|Dollar|Franken|Pfund|Kilogramm|kg|Gramm|g|Milligramm|Liter|l|Milliliter|ml|Meter|Kilometer|km|Zentimeter|cm|Millimeter|mm|Minuten|min|Stunden|h|Sekunden|Tage|Wochen|Monate|Jahre|Prozent|pieces|euros|cents|dollars|kilograms|grams|litres|liters|meters|kilometers|minutes|hours|seconds|days|weeks|months|years|percent)";
+    private const string Unit=@"(?:Stück|Euro|Cent|Dollar|Franken|Pfund|Kilogramm|kg|Kilo|Gramm|g|Milligramm|Liter|l|Milliliter|ml|Meter|Kilometer|km|Zentimeter|cm|Millimeter|mm|Minuten|min|Stunden|h|Sekunden|Tage|Wochen|Monate|Jahre|Prozent|%|pieces|euros|cents|dollars|kilograms|grams|litres|liters|meters|kilometers|minutes|hours|seconds|days|weeks|months|years|percent)";
+    /// <summary>Magnitude words between a number and its unit ("100 Millionen Kilo").</summary>
+    private const string Multiplier=@"(?:tausend|millionen?|milliarden?|mio|mrd)";
     private const string Month=@"(?:Januar|Februar|März|April|Mai|Juni|Juli|August|September|Oktober|November|Dezember)";
     private const string DayPart=@"(?:früh|vormittag|mittag|nachmittag|abend|nacht|nachts)";
     private const string DayPhrase=@"(?:heute|morgen|gestern|vorgestern|übermorgen)(?:\s+"+DayPart+@")?";
@@ -42,7 +44,7 @@ internal static class ExplicitSelfCorrections
     // The correction may repeat only the unit ("10 Kilometer, ich meine Meter") or the
     // whole value ("5 Euro, nein 6 Euro"). A bare number is not inherited into a unit:
     // "5 Euro, nein 6 Bananen" must not become "6 Euro".
-    private static readonly Regex Quantities=Rx(@"\b(?<old>"+Number+@")(?:\s*(?<oldunit>"+Unit+@"))?"+Marker+@"(?:(?<new>"+Number+@")\s*(?<newunit>"+Unit+@")|(?<newunitonly>"+Unit+@"))\b");
+    private static readonly Regex Quantities=Rx(@"\b(?<old>"+Number+@")(?:\s*(?<oldmult>"+Multiplier+@"))?(?:\s*(?<oldunit>"+Unit+@"))?"+Marker+@"(?:(?<new>"+Number+@")(?:\s*(?<newmult>"+Multiplier+@"))?\s*(?<newunit>"+Unit+@")|(?<newunitonly>"+Unit+@"))(?![\p{L}\p{N}])");
     private static readonly Regex People=Rx(@"\b(?<prefix>(?:mein\s+Name\s+ist|ich\s+heiße|my\s+name\s+is)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?<new>"+Entity+@")"+End);
     private static readonly Regex Places=Rx(@"\b(?<prefix>(?:nach|in|to)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?:(?:nach|in|to)\s+)?(?<new>"+Entity+@")"+End);
     private static readonly Regex Technology=Rx(@"\b(?<prefix>(?:nutze|benutze|verwende|use|using)\s+)(?<old>"+Entity+@")"+StrongMarker+@"(?<new>"+Entity+@")"+End);
@@ -90,7 +92,8 @@ internal static class ExplicitSelfCorrections
             var newUnit=m.Groups["newunit"].Success?m.Groups["newunit"]:m.Groups["newunitonly"];
             if(!CompatibleUnit(m.Groups["oldunit"],newUnit))return m.Value;
             var number=m.Groups["new"].Success?m.Groups["new"].Value:m.Groups["old"].Value;
-            return Guarded(result, m, number+" "+newUnit.Value);
+            var multiplier=m.Groups["newmult"].Success?" "+m.Groups["newmult"].Value:"";
+            return Guarded(result, m, number+multiplier+" "+newUnit.Value);
         });
         foreach(var rule in new[]{People,Places,Technology})
             result=rule.Replace(result,m=>ValidEntity(m.Groups["old"].Value,rule==Technology)&&ValidEntity(m.Groups["new"].Value,rule==Technology)?Guarded(result, m,Replace(m,m.Groups["new"].Value)):m.Value);
@@ -132,11 +135,11 @@ internal static class ExplicitSelfCorrections
     {
         "stück" or "pieces"=>"count",
         "euro" or "cent" or "dollar" or "franken" or "pfund" or "euros" or "cents" or "dollars"=>"money",
-        "kilogramm" or "gramm" or "milligramm" or "kilograms" or "grams"=>"mass",
+        "kilogramm" or "kilo" or "gramm" or "milligramm" or "kilograms" or "grams"=>"mass",
         "liter" or "milliliter" or "litres" or "liters"=>"volume",
         "meter" or "kilometer" or "zentimeter" or "millimeter" or "meters" or "kilometers"=>"length",
         "minuten" or "stunden" or "sekunden" or "tage" or "wochen" or "monate" or "jahre" or "minutes" or "hours" or "seconds" or "days" or "weeks" or "months" or "years"=>"duration",
-        "prozent" or "percent"=>"percent",
+        "prozent" or "percent" or "%"=>"percent",
         _=>null
     };
 

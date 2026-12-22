@@ -1,4 +1,3 @@
-using System.Text;
 using Klang.Audio;
 using Klang.Core;
 using Klang.Storage;
@@ -32,7 +31,7 @@ internal sealed class DictationChunker : IDisposable
     private readonly CancellationToken lifetime;
     private readonly CancellationTokenSource stopReading = new();
     private readonly List<float> pending = [];
-    private readonly StringBuilder text = new();
+    private string mergedText = "";
     private readonly object gate = new();
     private Task loop = Task.CompletedTask;
     private long consumed;
@@ -67,7 +66,7 @@ internal sealed class DictationChunker : IDisposable
         try { await loop.ConfigureAwait(false); }
         catch (OperationCanceledException) { }
         lock (gate)
-            return failed ? new("", 0, chunks, false, null) : new(text.ToString().Trim(), consumed, chunks, true, minConfidence);
+            return failed ? new("", 0, chunks, false, null) : new(mergedText.Trim(), consumed, chunks, true, minConfidence);
     }
 
     private async Task ReadLoopAsync()
@@ -166,7 +165,7 @@ internal sealed class DictationChunker : IDisposable
                 chunks++;
                 if (result.Confidence is double measured)
                     minConfidence = minConfidence is double old ? Math.Min(old, measured) : measured;
-                if (!string.IsNullOrWhiteSpace(result.Text)) text.Append(result.Text.Trim()).Append(' ');
+                mergedText = TextProcessing.JoinContinuation(mergedText, result.Text);
             }
         }
         catch (OperationCanceledException) when (lifetime.IsCancellationRequested) { throw; }

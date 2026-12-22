@@ -109,6 +109,10 @@ public class SelfCorrectionTests
     [InlineData("Wir treffen uns um 10, meinte ich, um 12 Uhr.","Wir treffen uns um 12 Uhr.")]
     [InlineData("Morgen um 12 Uhr, meinte ich, treffen wir uns.","Morgen um 12 Uhr treffen wir uns.")]
     [InlineData("Ich habe 5 nein 50 kg.","Ich habe 50 kg.")]
+    [InlineData("50, nein 100 Millionen Kilo","100 Millionen Kilo")]
+    [InlineData("Ich wiege 50, nein 100 Millionen Kilo.","Ich wiege 100 Millionen Kilo.")]
+    [InlineData("Ich wiege 50 – nein – 100 kg.","Ich wiege 100 kg.")]
+    [InlineData("Ich habe 5, ich meine 6 Stück.","Ich habe 6 Stück.")]
     [InlineData("Ich brauche 5 Stück, oder besser 6 Stück.","Ich brauche 6 Stück.")]
     // A distant "nicht" no longer blocks a clear local correction.
     [InlineData("Ich sage das nicht, um dich zu ärgern, sondern weil ich es wirklich ernst meine und alles weitere später kommt: Ich komme um 10, nein um 11 Uhr.","Ich sage das nicht, um dich zu ärgern, sondern weil ich es wirklich ernst meine und alles weitere später kommt: Ich komme um 11 Uhr.")]

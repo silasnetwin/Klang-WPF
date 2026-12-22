@@ -57,6 +57,15 @@ public class TextPipelineTests
     [InlineData("Ich bin Mara und bin 16.", "I am Mara and I am 17.", false)]
     public void TransformationGuardsRejectChangedDetails(string source, string result, bool expected) => Assert.Equal(expected, OutputPipeline.PreservesProtectedDetails(source, result));
 
+    [Theory]
+    [InlineData("Um 11 Uhr,", "Wiege ich 50", "Um 11 Uhr, wiege ich 50")]
+    [InlineData("Erster Satz.", "Neuer Satz", "Erster Satz. Neuer Satz")]
+    [InlineData("Hallo", "Welt", "Hallo Welt")]
+    [InlineData("", "Hallo", "Hallo")]
+    [InlineData("Hallo", "", "Hallo")]
+    public void ChunkFragmentsJoinWithoutInventingCapitals(string left, string right, string expected)
+        => Assert.Equal(expected, TextProcessing.JoinContinuation(left, right));
+
     [Fact]
     public void TranslationPromptTranslatesCourtesyTitles()
     {

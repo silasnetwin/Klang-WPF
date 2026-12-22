@@ -543,6 +543,18 @@ public static class TextProcessing
         text = Regex.Replace(text, @" +\n", "\n");
         return Regex.Replace(text, @"\n{3,}", "\n\n").Trim();
     }
+    /// <summary>
+    /// Joins two ASR fragments. A capital after a comma is a chunk artifact, so it is
+    /// lowered; after a sentence end the capital stays.
+    /// </summary>
+    public static string JoinContinuation(string? left,string? right)
+    {
+        var first=(left??"").Trim(); var second=(right??"").Trim();
+        if(first.Length==0)return second;
+        if(second.Length==0)return first;
+        if(first[^1] is ',' or ';' or ':' or '–' or '-') second=char.ToLowerInvariant(second[0])+second[1..];
+        return first+" "+second;
+    }
     public static string Expand(string text, IEnumerable<Snippet> snippets, DateTime now, Func<string> clipboard)
     {
         var snippet = snippets.FirstOrDefault(s => s.Trigger.Split('|', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries).Any(t => t.Equals(text.Trim().TrimEnd('.', '!', '?'), StringComparison.OrdinalIgnoreCase)));
