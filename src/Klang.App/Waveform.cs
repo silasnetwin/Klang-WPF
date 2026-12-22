@@ -5,7 +5,7 @@ namespace Klang.App;
 /// <summary>Compact audio meter used by the recording pill and the footer.</summary>
 public sealed class Waveform : FrameworkElement
 {
-    internal const double BarWidth=2,BarGap=3,MinBarHeight=3,IdleBarOpacity=.35;
+    internal const double BarWidth=2.5,BarGap=3,MinBarHeight=3,IdleBarOpacity=.35;
     private const float OpacityFloor=(float)IdleBarOpacity,OpacityRange=1f-OpacityFloor;
     private const int HistorySize=16,HistoryMask=HistorySize-1,MaxBars=256,InitialCapacity=16;
     private const float NoiseFloor=.012f,FullScale=.65f,Power=.68f;
@@ -14,6 +14,7 @@ public sealed class Waveform : FrameworkElement
     private const double ProcessingPassSeconds=1.2;
     private enum Mode{Idle,Listening,Demo,Processing}
     private static readonly System.Windows.Media.Brush InkBrush=CreateInkBrush();
+    private static readonly System.Windows.Media.Brush PausedBrush=CreatePausedBrush();
     private readonly float[] history=new float[HistorySize];
     private readonly EventHandler rendering;
     private float[] heights=new float[InitialCapacity];
@@ -32,7 +33,7 @@ public sealed class Waveform : FrameworkElement
     internal static int BarCountFor(double width)
     {
         if(double.IsNaN(width)||double.IsInfinity(width)||width<=0)return 0;
-        // n bars occupy n*2+(n-1)*3 = 5n-3 DIP, so n = floor((width+3)/5).
+        // n bars occupy n*2.5+(n-1)*3 DIP, so n is the largest count that still fits.
         var estimate=(width+BarGap)/(BarWidth+BarGap);
         if(estimate>=int.MaxValue)return int.MaxValue;
         var count=(int)estimate;
@@ -50,7 +51,10 @@ public sealed class Waveform : FrameworkElement
     }
     public void BeginPaused()
     {
-        paused=true;dim=.45f;
+        // A paused meter is a calm, equal baseline: every bar stays visible at its
+        // minimum height in muted grey, never a frozen or empty row.
+        paused=true;dim=1f;
+        for(var i=0;i<heights.Length;i++){heights[i]=0f;opacities[i]=OpacityFloor;}
         SetActive(false);
         InvalidateVisual();
     }
@@ -78,6 +82,12 @@ public sealed class Waveform : FrameworkElement
         brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(Palette.Dark.AccentHover),0));
         brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(Palette.Dark.Accent),.55));
         brush.GradientStops.Add(new GradientStop((Color)ColorConverter.ConvertFromString(Palette.Dark.AccentPressed),1));
+        brush.Freeze();
+        return brush;
+    }
+    private static System.Windows.Media.Brush CreatePausedBrush()
+    {
+        var brush=new SolidColorBrush((Color)ColorConverter.ConvertFromString(Palette.Dark.TextSecondary));
         brush.Freeze();
         return brush;
     }
@@ -192,7 +202,8 @@ public sealed class Waveform : FrameworkElement
         {
             var position=CenterPosition(i,count);
             var center=1f-position*position;
-            var envelope=.55f+.45f*center;
+            // Centre-weighted: the middle bars swing widest, the edges stay gentle.
+            var envelope=.38f+.62f*center;
             // Edge bars read older samples, so the row ripples instead of pumping in unison.
             var delay=2+(int)((1f-center)*7f);
             var texture=history[(historyCursor-1-delay)&HistoryMask];
@@ -265,7 +276,7 @@ public sealed class Waveform : FrameworkElement
             {
                 var barHeight=Math.Min(height,MinBarHeight+energy*span);
                 context.PushOpacity(opacity);
-                context.DrawRoundedRectangle(InkBrush,null,new Rect(left,center-barHeight/2,BarWidth,barHeight),1,1);
+                context.DrawRoundedRectangle(paused?PausedBrush:InkBrush,null,new Rect(left,center-barHeight/2,BarWidth,barHeight),1,1);
                 context.Pop();
             }
             left+=BarWidth+BarGap;

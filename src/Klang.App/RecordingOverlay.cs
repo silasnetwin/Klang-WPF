@@ -20,8 +20,8 @@ public sealed class RecordingOverlay : ThemedWindow
     internal const double SafeWidth=OverlaySnapGeometry.HorizontalWindowWidth, SafeHeight=OverlaySnapGeometry.HorizontalWindowHeight;
     internal const double VerticalSafeWidth=OverlaySnapGeometry.VerticalWindowWidth, VerticalSafeHeight=OverlaySnapGeometry.VerticalWindowHeight;
     internal const double IdleWidth=46, IdleHeight=9;
-    internal const double ActiveWidth=168, ActiveHeight=36;
-    internal const double ErrorWidth=168, ErrorHeight=36;
+    internal const double ActiveWidth=204, ActiveHeight=36;
+    internal const double ErrorWidth=204, ErrorHeight=36;
     internal const double StopButtonSize=24;
     // Live partial text: the window widens and grows, the pill becomes a two-line card.
     internal const double LivePillMaxWidth=420;
@@ -48,14 +48,14 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly AppController controller;
     private readonly TextBlock caption=new(){FontSize=11,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap};
     private readonly TextBlock detail=new(){FontSize=10,VerticalAlignment=VerticalAlignment.Center,TextTrimming=TextTrimming.CharacterEllipsis,TextWrapping=TextWrapping.NoWrap,Margin=new Thickness(4,0,8,0),Visibility=Visibility.Collapsed};
-    private readonly Waveform waveform=new(){Width=51,Height=22};
+    private readonly Waveform waveform=new(){Width=44,Height=20};
     private readonly ContentControl statusIcon=new(){Width=13,Height=14,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0,0,5,0)};
     private readonly System.Windows.Shapes.Ellipse recDot=new(){Width=8,Height=8,Fill=new SolidColorBrush(RecRed),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,RenderTransformOrigin=new System.Windows.Point(.5,.5)};
-    private readonly System.Windows.Shapes.Ellipse recHalo=new(){Width=14,Height=14,Fill=new SolidColorBrush(Alpha(Palette.Dark.Error,0x38)),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,RenderTransformOrigin=new System.Windows.Point(.5,.5)};
+    private readonly System.Windows.Shapes.Ellipse recHalo=new(){Width=16,Height=16,Fill=new SolidColorBrush(Alpha(Palette.Dark.Error,0x38)),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,RenderTransformOrigin=new System.Windows.Point(.5,.5)};
     private readonly ScaleTransform recDotScale=new(1,1);
     private readonly ScaleTransform recHaloScale=new(1,1);
     private readonly Grid recBadge;
-    private readonly TextBlock timerText=new(){FontSize=10,FontWeight=FontWeights.SemiBold,Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary)),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(6,0,0,0),MinWidth=24,Text="0:00"};
+    private readonly TextBlock timerText=new(){FontSize=12,FontFamily=Ui.Tokens.MonoFont,FontWeight=FontWeights.Medium,Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary)),VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(4,0,2,0),MinWidth=26,Text="0:00"};
     private readonly SolidColorBrush stopFill=new(StopBase);
     private readonly Button cancelButton;
     private readonly Button stopButton;
@@ -116,6 +116,10 @@ public sealed class RecordingOverlay : ThemedWindow
     internal string StatusDetail=>detail.Text;
     internal double PillOpacity=>pill.Opacity;
     internal PillVisualState VisualState=>pillState;
+    /// <summary>True while the waveform is part of the capsule (recording, processing, paused).</summary>
+    internal bool WaveformVisible=>waveform.Visibility==Visibility.Visible;
+    /// <summary>The capsule's target layout width: it must not jump between recording and paused.</summary>
+    internal double PillTargetWidth=>PillTarget(livePartialActive).Width;
     internal SolidColorBrush StopButtonFill=>stopFill;
     internal int DecorZIndex=>System.Windows.Controls.Panel.GetZIndex(decorHost);
     internal int ControlsZIndex=>System.Windows.Controls.Panel.GetZIndex(compact);
@@ -170,16 +174,16 @@ public sealed class RecordingOverlay : ThemedWindow
         Grid.SetRow(liveRow,0);compact.Children.Add(liveRow);
 
         recDot.RenderTransform=recDotScale;recHalo.RenderTransform=recHaloScale;
-        recBadge=new Grid{Width=14,Height=14,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        recBadge=new Grid{Width=16,Height=16,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         recBadge.Children.Add(recHalo);recBadge.Children.Add(recDot);
         recCluster.Children.Add(recBadge);recCluster.Children.Add(timerText);
 
         cancelButton=new Button
         {
-            Width=18,Height=18,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
+            Width=20,Height=20,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
             Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary)),Background=Brushes.Transparent,BorderThickness=new Thickness(0),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,2,0),
-            Content=Ui.Icon(Ui.CloseSvgIcon,9),ToolTip="Abbrechen (Esc)",Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),5,Brushes.White)
+            Content=Ui.Icon(Ui.CloseSvgIcon,10),ToolTip="Abbrechen (Esc)",Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),10,Brushes.White)
         };
         System.Windows.Automation.AutomationProperties.SetName(cancelButton,"Abbrechen");
         ToolTipService.SetShowOnDisabled(cancelButton,true);
@@ -209,17 +213,17 @@ public sealed class RecordingOverlay : ThemedWindow
 
         finishButton=new Button
         {
-            Width=18,Height=18,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
+            Width=20,Height=20,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
             Background=Brushes.Transparent,BorderThickness=new Thickness(0),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,2,0),
             Content=CheckGlyph(),
-            ToolTip="Aufnahme beenden und transkribieren",Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),5,Brushes.White),
+            ToolTip="Aufnahme beenden und transkribieren",Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),10,Brushes.White),
             Visibility=Visibility.Collapsed
         };
         System.Windows.Automation.AutomationProperties.SetName(finishButton,"Aufnahme beenden und transkribieren");
         finishButton.Click+=(_,_)=>
         {
             if(simulation){controller.SimulateOverlayState("idle");return;}
-            if(controller.Machine.State!=OperationState.Paused)return;
+            if(controller.Machine.State is not (OperationState.Recording or OperationState.Paused))return;
             Dispatcher.BeginInvoke(()=>controller.ToggleDictation(),DispatcherPriority.Input);
         };
 
@@ -345,7 +349,9 @@ public sealed class RecordingOverlay : ThemedWindow
         pillState=PillVisualState.Paused;timerText.Text="0:04";timerText.Visibility=Visibility.Visible;
         UseCompact();SetExpanded(true);ShowRecordingLayout(true);
         UpdateRecIndicator();UpdateActionAvailability();
-        stopButton.Content=ResumeGlyph();waveform.Visibility=Visibility.Collapsed;
+        stopButton.Content=ResumeGlyph();
+        // A dim flat baseline instead of an empty hole: the pill keeps its width.
+        waveform.Visibility=Visibility.Visible;
         caption.Text="";pill.ToolTip="Demo · Aufnahme pausiert";
         waveform.BeginPaused();
         Reveal();
@@ -353,7 +359,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private void PresentSimulatedProcessing()
     {
         pillState=PillVisualState.Processing;timerText.Text="Audio";timerText.Visibility=Visibility.Visible;
-        UseCompact();SetExpanded(true);ShowRecordingLayout(true);waveform.Width=44;
+        UseCompact();SetExpanded(true);ShowRecordingLayout(true);waveform.Width=46;
         UpdateRecIndicator();UpdateActionAvailability();
         caption.Text="";pill.ToolTip="Demo · Wird transkribiert";
         waveform.BeginProcessing();
@@ -468,7 +474,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(height,duration){EasingFunction=ease});
         compact.BeginAnimation(OpacityProperty,new DoubleAnimation(value?1:0,duration){EasingFunction=ease});
         pill.CornerRadius=new CornerRadius(value?18:IdleHeight/2);
-        pill.Padding=value?new Thickness(10,4,10,4):new Thickness(0);
+        pill.Padding=value?new Thickness(12,7,12,7):new Thickness(0);
         // The pill size changed: anchor it again so the window always contains it.
         SeatPillInWindow();
         SeatSeasonalDecor();
@@ -731,7 +737,7 @@ public sealed class RecordingOverlay : ThemedWindow
             pillState=PillVisualState.Recording;paused=false;
             ShowRecordingLayout(true);
             UpdateRecIndicator();UpdateActionAvailability();
-            waveform.Width=51;waveform.Visibility=Visibility.Visible;
+            waveform.Width=54;waveform.Visibility=Visibility.Visible;
             stopButton.Content=PauseGlyph();
             System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme pausieren");stopButton.ToolTip="Aufnahme pausieren";
             if(resuming)clock.Start();
@@ -749,7 +755,9 @@ public sealed class RecordingOverlay : ThemedWindow
             pillState=PillVisualState.Paused;paused=true;
             ShowRecordingLayout(true);
             timer.Stop();clock.Stop();
-            waveform.BeginPaused();waveform.Visibility=Visibility.Collapsed;
+            // Keep the waveform in place while paused: a dim, flat baseline keeps the
+            // pill's width stable and avoids an empty black hole between timer and actions.
+            waveform.BeginPaused();waveform.Visibility=Visibility.Visible;
             stopButton.Content=ResumeGlyph();
             System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme fortsetzen");stopButton.ToolTip="Aufnahme fortsetzen";
             timerText.Visibility=Visibility.Visible;
@@ -762,7 +770,7 @@ public sealed class RecordingOverlay : ThemedWindow
             pillState=PillVisualState.Processing;paused=false;timer.Stop();ShowRecordingLayout(true);
             // The stage label replaces the stopped recording clock. It names what is
             // happening now without inventing a percentage the engine cannot report.
-            waveform.Width=44;waveform.Visibility=Visibility.Visible;
+            waveform.Width=46;waveform.Visibility=Visibility.Visible;
             timerText.Text=value switch{OperationState.Enhancing=>"Text",OperationState.Inserting=>"Einfügen",_=>"Audio"};
             timerText.Visibility=Visibility.Visible;
             UpdateRecIndicator();UpdateActionAvailability();
@@ -807,8 +815,8 @@ public sealed class RecordingOverlay : ThemedWindow
         rotate.Angle=IsVerticalLayout?-90:0;
         SeatPillInWindow();
         // The processing stage label shares the clock slot; give it the extra room.
-        waveform.Width=pillState==PillVisualState.Processing?44:51;
-        waveform.Height=22;
+        waveform.Width=pillState==PillVisualState.Processing?46:54;
+        waveform.Height=20;
         ConfigureRecordingRow();
         ConfigureStatusRow();
     }
@@ -860,7 +868,8 @@ public sealed class RecordingOverlay : ThemedWindow
         Grid.SetRow(finishButton,0);Grid.SetColumn(finishButton,3);Grid.SetColumnSpan(finishButton,1);
         Grid.SetRow(stopButton,0);Grid.SetColumn(stopButton,4);Grid.SetColumnSpan(stopButton,1);
         recCluster.HorizontalAlignment=HorizontalAlignment.Left;
-        waveform.Margin=new Thickness(3,0,3,0);
+        recCluster.Margin=new Thickness(0,0,4,0);
+        waveform.Margin=new Thickness(0);
         cancelButton.Margin=new Thickness(2,0,2,0);
         stopButton.Margin=new Thickness(0);
     }
@@ -902,8 +911,8 @@ public sealed class RecordingOverlay : ThemedWindow
         stopButton.Opacity=canStop?1:.4;
         cancelButton.IsEnabled=canCancel;
         cancelButton.Opacity=canCancel?1:.4;
-        // Finishing is only offered while paused; the hotkey also finishes from recording.
-        var canFinish=pillState==PillVisualState.Paused;
+        // Finishing is offered while recording or paused, like the Stitch check action.
+        var canFinish=pillState is PillVisualState.Recording or PillVisualState.Paused;
         finishButton.IsEnabled=canFinish;
         finishButton.Visibility=canFinish?Visibility.Visible:Visibility.Collapsed;
     }
@@ -995,18 +1004,18 @@ public sealed class RecordingOverlay : ThemedWindow
         caption.Foreground=Brushes.White;detail.Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary));
         if(IsVisible&&!pointerDown)PositionOverlay();
     }
-    private static System.Windows.Media.Effects.DropShadowEffect CreateShadow()=>new(){Color=Colors.Black,BlurRadius=14,ShadowDepth=0,Direction=270,Opacity=.5};
-    /// <summary>Glass surface: a soft sheen at the top-left over the dark studio base.</summary>
+    private static System.Windows.Media.Effects.DropShadowEffect CreateShadow()=>new(){Color=Colors.Black,BlurRadius=24,ShadowDepth=6,Direction=270,Opacity=.45};
+    /// <summary>Glass surface: the Stitch capsule, a near-opaque low surface over the desktop.</summary>
     private static LinearGradientBrush CreateGlassSurface()
     {
-        var brush=new LinearGradientBrush(Alpha(Palette.Dark.SurfaceElevated,0xE8),Alpha(Palette.Dark.WindowBackground,0xCE),new Point(0,0),new Point(1,1));
+        var brush=new LinearGradientBrush(Alpha(Palette.Dark.Surface,0xF2),Alpha(Palette.Dark.WindowBackground,0xE6),new Point(0,0),new Point(1,1));
         brush.Freeze();
         return brush;
     }
-    /// <summary>Bright top rim that fades to nothing at the bottom, like a glass edge.</summary>
+    /// <summary>Hairline edge at 10% ink, like the Stitch outline on dark glass.</summary>
     private static LinearGradientBrush CreateGlassEdge()
     {
-        var brush=new LinearGradientBrush(Alpha(Palette.Dark.TextPrimary,0x78),Alpha(Palette.Dark.TextPrimary,0x10),new Point(0,0),new Point(0,1));
+        var brush=new LinearGradientBrush(Alpha(Palette.Dark.TextPrimary,0x1F),Alpha(Palette.Dark.TextPrimary,0x0D),new Point(0,0),new Point(0,1));
         brush.Freeze();
         return brush;
     }
@@ -1146,8 +1155,8 @@ public sealed class RecordingOverlay : ThemedWindow
         var animated=IsVisible&&SystemParameters.ClientAreaAnimation;
         var duration=animated?TimeSpan.FromMilliseconds(200):TimeSpan.Zero;
         var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
-        pill.CornerRadius=new CornerRadius(24);
-        pill.Padding=new Thickness(12,5,12,5);
+        pill.CornerRadius=new CornerRadius(20);
+        pill.Padding=new Thickness(14,8,14,8);
         liveText.MaxWidth=LiveTextMaxWidth;
         liveText.Width=double.NaN;
         liveScroll.Padding=new Thickness(LiveTextPaddingX,LiveTextPaddingTop,LiveTextPaddingX,LiveTextPaddingBottom);

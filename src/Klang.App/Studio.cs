@@ -45,7 +45,7 @@ internal static class Studio
         var chip = new Border
         {
             Child = label,
-            CornerRadius = new CornerRadius(999),
+            CornerRadius = new CornerRadius(10),
             Padding = new Thickness(8, 2, 8, 2),
             Margin = new Thickness(0, 0, 4, 4),
             BorderThickness = new Thickness(1)

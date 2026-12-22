@@ -58,10 +58,11 @@ public sealed partial class MainWindow
         var resetOutput=Ui.Button("Standardordner",()=>{c.Settings.FileOutputFolder="";c.SaveSettings();UpdateOutputSummary();});
         var speakerModel=c.Models.Catalog.FirstOrDefault(model=>model.Id=="wespeaker");
         var speakerReady=speakerModel is not null&&c.Models.IsInstalled(speakerModel);
-        var diarizeToggle=new CheckBox{Content="Sprecher im Export kennzeichnen",IsChecked=c.Settings.DiarizeFileExports,IsEnabled=speakerReady,Margin=new Thickness(0,8,0,0)};
+        var diarizeToggle=new CheckBox{Content="Sprecher im Export kennzeichnen",IsChecked=c.Settings.DiarizeFileExports,IsEnabled=speakerReady,Margin=new Thickness(0,14,0,0)};
         diarizeToggle.Checked+=(_,_)=>{c.Settings.DiarizeFileExports=true;c.SaveDesktopPreferences();};
         diarizeToggle.Unchecked+=(_,_)=>{c.Settings.DiarizeFileExports=false;c.SaveDesktopPreferences();};
         var speakerHint=Studio.Text(speakerReady?"WeSpeaker erkennt Sprecher in TXT, SRT und VTT.":"WeSpeaker ist nicht installiert – unter Modelle herunterladen.",12,"TextSecondary",lineHeight:16);
+        speakerHint.Margin=new Thickness(0,6,0,4);
         if(!fileRowsHandlerAttached){fileRowsHandlerAttached=true;fileRows.CollectionChanged+=(_,_)=>UpdateFileQueueEmptyState();}
 
         // Drop stage: the whole dashed area accepts files and the buttons stay real actions.
@@ -111,6 +112,9 @@ public sealed partial class MainWindow
             outputSummary,
             Ui.Row(chooseOutput,resetOutput),
             diarizeToggle,speakerHint);
+        // The export options are the bottom of the right column: keep breathing room
+        // below the speaker toggle instead of letting it sit on the card edge.
+        outputCard.Padding=new Thickness(28,24,28,28);
 
         var top=new Grid();
         top.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(2,GridUnitType.Star)});

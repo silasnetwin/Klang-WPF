@@ -14,7 +14,7 @@ public static class OverlaySnapGeometry
     /// <summary>Extra top distance while a seasonal icon sits above the pill.</summary>
     public const double SeasonalTopBuffer = 28;
     /// <summary>Transparent window around the horizontal pill.</summary>
-    public const double HorizontalWindowWidth = 208;
+    public const double HorizontalWindowWidth = 232;
     public const double HorizontalWindowHeight = 84;
     /// <summary>Transparent window while the live card is shown above the controls.</summary>
     public const double HorizontalLiveWindowWidth = 440;

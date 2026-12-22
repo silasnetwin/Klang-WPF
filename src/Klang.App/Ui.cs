@@ -5,21 +5,44 @@ internal static class Ui
 {
     internal static class Tokens
     {
+        // Stitch ramp: a strict 4/8 px grid with generous desktop whitespace.
+        internal const double StitchSpace4 = 4;
+        internal const double StitchSpace8 = 8;
+        internal const double StitchSpace16 = 16;
+        internal const double StitchSpace24 = 24;
+        internal const double StitchSpace28 = 28;
+        internal const double StitchSpace32 = 32;
+        internal const double StitchSpace36 = 36;
+        internal const double StitchSpace40 = 40;
+        // Kept for existing layouts; the Stitch constants above are the new reference.
         internal const double SpaceXs = 4;
         internal const double SpaceSm = 8;
         internal const double SpaceMd = 12;
         internal const double SpaceLg = 16;
         internal const double SpaceXl = 24;
         internal const double SpaceXxl = 32;
+        internal const double RadiusBadge = 6;
         internal const double RadiusControl = 10;
         internal const double RadiusCard = 14;
+        internal const double RadiusCardLarge = 20;
         internal const double RadiusHero = 28;
+        internal const double RadiusFull = 9999;
+        // Type ramp from the Klang design system (Alata · Instrument Sans · Red Hat Mono).
+        internal const double FontDisplay = 40;
         internal const double FontPageTitle = 28;
+        internal const double FontHeadline = 22;
         internal const double FontSectionTitle = 18;
+        internal const double FontTitle = 15;
+        internal const double FontBodyLarge = 16;
         internal const double FontBody = 14;
         internal const double FontMeta = 12;
         internal const double FontLabel = 12;
-        internal static readonly Thickness CardPadding = new(24, 20, 24, 20);
+        internal const double FontMono = 13;
+        internal const double FontMonoSmall = 12;
+        internal static readonly FontFamily DisplayFont = new("Alata, Segoe UI Variable Display, Segoe UI");
+        internal static readonly FontFamily UiFont = new("Instrument Sans, Segoe UI Variable Text, Segoe UI");
+        internal static readonly FontFamily MonoFont = new("Red Hat Mono, Cascadia Mono, Consolas");
+        internal static readonly Thickness CardPadding = new(28, 24, 28, 24);
         internal static readonly Thickness PagePadding = new(36, 28, 36, 0);
         internal static readonly Thickness CompactPagePadding = new(20, 20, 20, 0);
     }
@@ -199,7 +222,7 @@ internal static class Ui
     internal static Border Panel(params UIElement[] elements)
     {
         // A clear but fine contour keeps content from floating in the background.
-        var panel = new Border { BorderThickness = new Thickness(0), Padding = Tokens.CardPadding, Margin = new Thickness(0,0,0,12), Child = Stack(elements), CornerRadius = new CornerRadius(Tokens.RadiusCard) };
+        var panel = new Border { BorderThickness = new Thickness(1), Padding = Tokens.CardPadding, Margin = new Thickness(0,0,0,16), Child = Stack(elements), CornerRadius = new CornerRadius(Tokens.RadiusCardLarge) };
         panel.SetResourceReference(Border.BackgroundProperty,"Card");
         panel.SetResourceReference(Border.BorderBrushProperty,"Border");
         return panel;
@@ -208,8 +231,8 @@ internal static class Ui
     internal static Border CompactCard(params UIElement[] elements)
     {
         var panel = Panel(elements);
-        panel.Padding = new Thickness(18,14,18,14);
-        panel.Margin = new Thickness(0,0,0,10);
+        panel.Padding = new Thickness(24,20,24,20);
+        panel.Margin = new Thickness(0,0,0,16);
         return panel;
     }
     /// <summary>
@@ -218,14 +241,14 @@ internal static class Ui
     /// </summary>
     internal static StackPanel SettingsGroup(string? title, params UIElement[] rows)
     {
-        var group = new StackPanel { Margin = new Thickness(0,0,0,18) };
+        var group = new StackPanel { Margin = new Thickness(0,0,0,24) };
         if (!string.IsNullOrWhiteSpace(title))
         {
-            var label = new TextBlock { Text = title, FontSize = 14, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4,0,0,8) };
+            var label = new TextBlock { Text = title, FontSize = Ui.Tokens.FontSectionTitle, FontWeight = FontWeights.SemiBold, Margin = new Thickness(4,0,0,12) };
             label.SetResourceReference(TextBlock.ForegroundProperty, "TextPrimary");
             group.Children.Add(label);
         }
-        var card = new Border { CornerRadius = new CornerRadius(Tokens.RadiusCard), BorderThickness = new Thickness(0) };
+        var card = new Border { CornerRadius = new CornerRadius(Ui.Tokens.RadiusHero), BorderThickness = new Thickness(1) };
         card.SetResourceReference(Border.BackgroundProperty, "Card");
         card.SetResourceReference(Border.BorderBrushProperty, "Border");
         var stack = new StackPanel();
@@ -234,7 +257,7 @@ internal static class Ui
             if (index > 0)
             {
                 var line = new Border { Height = 1, Margin = new Thickness(16,0,16,0) };
-                line.SetResourceReference(Border.BackgroundProperty, "Line");
+                line.SetResourceReference(Border.BackgroundProperty, "Border");
                 stack.Children.Add(line);
             }
             stack.Children.Add(rows[index]);

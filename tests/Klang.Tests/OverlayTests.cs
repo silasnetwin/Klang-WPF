@@ -45,13 +45,13 @@ public sealed class OverlayTests
     [Fact]
     public void WaveformBarsAreThinAndAiry()
     {
-        Assert.Equal(2, Waveform.BarWidth);
+        Assert.Equal(2.5, Waveform.BarWidth);
         Assert.Equal(3, Waveform.BarGap);
         Assert.Equal(3, Waveform.MinBarHeight);
         Assert.Equal(.35, Waveform.IdleBarOpacity);
-        Assert.Equal(10, Waveform.BarCountFor(51));
-        Assert.Equal(12, Waveform.BarCountFor(58));
-        Assert.Equal(1, Waveform.BarCountFor(2));
+        Assert.Equal(9, Waveform.BarCountFor(51));
+        Assert.Equal(11, Waveform.BarCountFor(58));
+        Assert.Equal(0, Waveform.BarCountFor(2));
         Assert.Equal(0, Waveform.BarCountFor(1));
     }
 }

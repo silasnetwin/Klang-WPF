@@ -7,18 +7,22 @@ public sealed partial class MainWindow
 {
     private readonly Dictionary<string,Button> railButtons=new();
     private readonly Dictionary<string,Border> railIndicators=new();
-    private readonly Dictionary<string,(ComboBox Section,ComboBox Page)> settingsPickers=new();
-    private bool syncingSettingsPickers;
+    private DockPanel? navigationPanel;
     private string settingsSearchText="";
     private string? settingsSearchTargetKey;
     private static ControlTemplate RailTemplate()
     {
         var template=new ControlTemplate(typeof(Button));
-        var border=new FrameworkElementFactory(typeof(Border));border.SetValue(Border.CornerRadiusProperty,new CornerRadius(6));
+        var border=new FrameworkElementFactory(typeof(Border));border.SetValue(Border.CornerRadiusProperty,new CornerRadius(10));
         border.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});
         var presenter=new FrameworkElementFactory(typeof(ContentPresenter));presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);presenter.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);border.AppendChild(presenter);template.VisualTree=border;
         foreach(var property in new[]{UIElement.IsMouseOverProperty,UIElement.IsKeyboardFocusedProperty})
-        {var trigger=new Trigger{Property=property,Value=true};trigger.Setters.Add(new Setter(Control.BackgroundProperty,new DynamicResourceExtension("Border")));template.Triggers.Add(trigger);}
+        {
+            var trigger=new Trigger{Property=property,Value=true};
+            var wash=new SolidColorBrush(Color.FromArgb(0x0F,0xFF,0xFF,0xFF));wash.Freeze();
+            trigger.Setters.Add(new Setter(Control.BackgroundProperty,wash));
+            template.Triggers.Add(trigger);
+        }
         return template;
     }
 
@@ -26,8 +30,8 @@ public sealed partial class MainWindow
     private FrameworkElement BrandLockup()
     {
         var stack=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-        stack.Children.Add(Ui.Logo(26));
-        var wordmark=new TextBlock{Text="Klang",FontSize=18,FontWeight=FontWeights.SemiBold,Margin=new Thickness(10,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+        stack.Children.Add(Ui.Logo(32));
+        var wordmark=new TextBlock{Text="Klang",FontSize=Ui.Tokens.FontHeadline,FontFamily=Ui.Tokens.DisplayFont,FontWeight=FontWeights.Normal,Margin=new Thickness(12,0,0,0),VerticalAlignment=VerticalAlignment.Center};
         wordmark.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
         stack.Children.Add(wordmark);
         return stack;
@@ -38,7 +42,7 @@ public sealed partial class MainWindow
         Button NavButton(string label,string key,string path)
         {
             var button=Ui.Button("",()=>Navigate(key));
-            var labelBlock=new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(12,0,0,0),FontSize=13.5};
+            var labelBlock=new TextBlock{Text=label,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(16,0,0,0),FontSize=Ui.Tokens.FontBody,FontWeight=FontWeights.SemiBold,FontFamily=Ui.Tokens.UiFont};
             button.Tag=labelBlock;
             button.Content=new StackPanel
             {
@@ -46,15 +50,15 @@ public sealed partial class MainWindow
                 VerticalAlignment=VerticalAlignment.Center,
                 Children=
                 {
-                    Ui.Icon(path,17),
+                    Ui.Icon(path,18),
                     labelBlock
                 }
             };
             button.HorizontalAlignment=HorizontalAlignment.Stretch;
             button.HorizontalContentAlignment=HorizontalAlignment.Left;
             button.Style=(Style)FindResource("SidebarNavigationButton");
-            // Inset rows read as one quiet list instead of a full-width block.
-            button.MinHeight=40;button.Height=40;button.Padding=new Thickness(12,4,12,4);button.Margin=new Thickness(0,0,0,4);button.BorderThickness=new Thickness(0);
+            // Stitch nav row: 40 px tall, 10 px rounding, 16/8 padding.
+            button.MinHeight=40;button.Height=40;button.Padding=new Thickness(16,4,12,4);button.Margin=new Thickness(0,0,0,4);button.BorderThickness=new Thickness(0);
             // A real transparent brush, not a resource lookup: a null background is not
             // hit-testable, which made the whole row (except its text) dead.
             button.Background = Brushes.Transparent;
@@ -66,7 +70,7 @@ public sealed partial class MainWindow
         }
 
         // Align the mark with the navigation rows instead of pinning it to the rail edge.
-        var brand=new Border{Child=BrandLockup(),Margin=new Thickness(12,18,8,24),HorizontalAlignment=HorizontalAlignment.Left,Cursor=System.Windows.Input.Cursors.Hand,ToolTip="Doppelklick: Sidebar ein- oder ausklappen",Background=Brushes.Transparent};
+        var brand=new Border{Child=BrandLockup(),Margin=new Thickness(0,18,0,36),HorizontalAlignment=HorizontalAlignment.Left,Cursor=System.Windows.Input.Cursors.Hand,ToolTip="Doppelklick: Sidebar ein- oder ausklappen",Background=Brushes.Transparent};
         // The brand sits inside the 38 px caption area. Without this flag Windows treats
         // a double-click as "maximize" before the WPF handler ever sees it.
         System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(brand,true);
@@ -85,10 +89,10 @@ public sealed partial class MainWindow
         // Footer: one quiet status line, no boxed badges.
         var statusDot=new System.Windows.Shapes.Ellipse{Width=6,Height=6,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,4,8,0)};
         sidebarStatusDot=statusDot;
-        var modelText=new TextBlock{Text="",FontSize=10.5,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=150};
+        var modelText=new TextBlock{Text="",FontSize=11,FontFamily=Ui.Tokens.MonoFont,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=150};
         modelText.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
         sidebarModelText=modelText;
-        var backendText=new TextBlock{Text="",FontSize=9.5,Margin=new Thickness(0,1,0,0)};
+        var backendText=new TextBlock{Text="",FontSize=10,FontFamily=Ui.Tokens.MonoFont,Margin=new Thickness(0,1,0,0)};
         backendText.SetResourceReference(TextBlock.ForegroundProperty,"TextTertiary");
         sidebarBackendText=backendText;
         var textPanel=new StackPanel();
@@ -102,8 +106,11 @@ public sealed partial class MainWindow
         var statusBadge=new Border{Child=statusContent,CornerRadius=new CornerRadius(0),BorderThickness=new Thickness(0),Padding=new Thickness(10,6,10,10),Margin=new Thickness(0)};
         sidebarStatusBadge=statusBadge;
         var footer=new StackPanel();
+        var systemLine=new TextBlock{Text="Windows · Lokal bereit",FontSize=12,FontFamily=Ui.Tokens.MonoFont,Margin=new Thickness(0,0,0,8)};
+        systemLine.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+        footer.Children.Add(systemLine);
         footer.Children.Add(statusBadge);
-        var panel=new DockPanel();
+        var panel=new DockPanel{Margin=new Thickness(24,0,24,0)};navigationPanel=panel;
         DockPanel.SetDock(brand,Dock.Top);panel.Children.Add(brand);
         DockPanel.SetDock(footer,Dock.Bottom);panel.Children.Add(footer);
         panel.Children.Add(main);
@@ -115,8 +122,8 @@ public sealed partial class MainWindow
             Padding=new Thickness(0)
         };
         mainNavigationRail=rail;
-        // Same tone as the window with a hairline: a black slab beside the content reads heavy.
-        rail.SetResourceReference(Border.BackgroundProperty,"WindowBackground");rail.SetResourceReference(Border.BorderBrushProperty,"Line");
+        // Stitch rail: the low surface tone with one hairline, never a black slab.
+        rail.SetResourceReference(Border.BackgroundProperty,"Surface");rail.SetResourceReference(Border.BorderBrushProperty,"Border");
         RefreshSidebarStatus();
         return rail;
     }
@@ -167,164 +174,34 @@ public sealed partial class MainWindow
     /// <summary>Every settings page key, exposed so the route table can be tested exhaustively.</summary>
     internal static IReadOnlyList<string> SettingsPageKeys {get;} = SettingsSections.SelectMany(section => section.Pages).Select(page => page.Key).ToArray();
 
-    /// <summary>Keeps the compact pickers of a cached settings page in step with the route.</summary>
-    private void SyncSettingsPickers(string name)
-    {
-        if(!settingsPickers.TryGetValue(name,out var pickers))return;
-        var section=SettingsSectionFor(name);
-        var page=SettingsPage(name);
-        if(section is null||page is null)return;
-        syncingSettingsPickers=true;
-        try
-        {
-            pickers.Section.SelectedItem=section.Label;
-            pickers.Page.ItemsSource=section.Pages.Select(x=>x.Label).ToArray();
-            pickers.Page.SelectedItem=page.Label;
-        }
-        finally{syncingSettingsPickers=false;}
-    }
-
-    private sealed record SettingsSearchResult(string Section,string Page,string Key,string Match)
-    {
-        public string Description=>$"{Section} · {Page} · Passende Einstellung: {Match}";
-        public string AutomationName=>$"{Page} - {Description}";
-    }
-
     /// <summary>
-    /// Plain settings: native WPF controls, one search field and two pickers.
-    /// No pills, no studio cards and no second responsive navigation.
+    /// The settings shell no longer nests section/page pickers. General is the
+    /// Stitch hub; every other route opens its detail page under a quiet back link.
     /// </summary>
     private UIElement SettingsWorkspace(string selected,UIElement content)
     {
+        if(selected=="General")return content;
         var selectedPage=SettingsPage(selected) ?? SettingsSections[0].Pages[0];
-        var selectedSection=SettingsSectionFor(selectedPage.Key)!;
-        var root=new Grid();
-        // Native controls inside settings, and no decorative card fill.
-
-        var searchBox=Ui.Input(settingsSearchText);
-        searchBox.ToolTip="Nach Einstellung suchen";
-        searchBox.Margin=new Thickness(0,0,0,8);
-        AutomationProperties.SetName(searchBox,"Einstellungen durchsuchen");
-        var noMatches=Ui.Text("Keine passenden Einstellungen gefunden.",12);
-        noMatches.Margin=new Thickness(0,4,0,0);
-        noMatches.Visibility=Visibility.Collapsed;
-        var searchResults=new ListBox{MaxHeight=176,Margin=new Thickness(0,4,0,8),Visibility=Visibility.Collapsed};
-        AutomationProperties.SetName(searchResults,"Matching settings");
-        var resultTemplate=new DataTemplate(typeof(SettingsSearchResult));
-        var resultStack=new FrameworkElementFactory(typeof(StackPanel));
-        resultStack.SetBinding(AutomationProperties.NameProperty,new System.Windows.Data.Binding(nameof(SettingsSearchResult.AutomationName)));
-        var resultLabel=new FrameworkElementFactory(typeof(TextBlock));
-        resultLabel.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(SettingsSearchResult.Page)));
-        resultLabel.SetValue(TextBlock.FontWeightProperty,FontWeights.SemiBold);
-        var resultDescription=new FrameworkElementFactory(typeof(TextBlock));
-        resultDescription.SetBinding(TextBlock.TextProperty,new System.Windows.Data.Binding(nameof(SettingsSearchResult.Description)));
-        resultDescription.SetValue(TextBlock.FontSizeProperty,12d);
-        resultDescription.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        resultStack.AppendChild(resultLabel);resultStack.AppendChild(resultDescription);
-        resultTemplate.VisualTree=resultStack;
-        searchResults.ItemTemplate=resultTemplate;
-
-        var sectionChoice=Ui.Choice(SettingsSections.Select(x=>x.Label),selectedSection.Label,label=>
+        var stack=new StackPanel{MaxWidth=1080,HorizontalAlignment=HorizontalAlignment.Stretch,Margin=new Thickness(0,0,0,36)};
+        var back=new Button
         {
-            if(syncingSettingsPickers)return;
-            var target=SettingsSections.First(x=>x.Label==label);
-            if(target.Key!=SettingsSectionFor(currentPage)?.Key){settingsSearchTargetKey=null;Navigate(target.Pages[0].Key);}
-        });
-        sectionChoice.Width=220;sectionChoice.Margin=new Thickness(0,0,8,0);
-        AutomationProperties.SetName(sectionChoice,"Settings section");
-        var pageChoice=Ui.Choice(selectedSection.Pages.Select(x=>x.Label),selectedPage.Label,label=>
-        {
-            if(syncingSettingsPickers)return;
-            var target=selectedSection.Pages.First(x=>x.Label==label);
-            if(target.Key!=currentPage){settingsSearchTargetKey=null;Navigate(target.Key);}
-        });
-        pageChoice.Width=240;pageChoice.Margin=new Thickness(0);
-        AutomationProperties.SetName(pageChoice,"Settings page");
-        settingsPickers[selectedPage.Key]=(sectionChoice,pageChoice);
-
-        var pickers=new WrapPanel{Margin=new Thickness(0,0,0,10)};
-        pickers.Children.Add(Labeled("Bereich",sectionChoice));
-        pickers.Children.Add(Labeled("Seite",pageChoice));
-        var toolbar=new StackPanel{Margin=new Thickness(0,0,0,10),MaxWidth=920,HorizontalAlignment=HorizontalAlignment.Left};
-        toolbar.Children.Add(searchBox);toolbar.Children.Add(searchResults);toolbar.Children.Add(noMatches);toolbar.Children.Add(pickers);
-        root.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
-        root.RowDefinitions.Add(new RowDefinition());
-        root.Children.Add(toolbar);
-
-        var bodyHost=new Grid{HorizontalAlignment=HorizontalAlignment.Stretch,MaxWidth=920};
-        bodyHost.Children.Add(content);
-        var bodyScroll=new ScrollViewer
-        {
-            Content=bodyHost,
-            VerticalScrollBarVisibility=ScrollBarVisibility.Auto,
-            HorizontalScrollBarVisibility=ScrollBarVisibility.Disabled,
-            HorizontalContentAlignment=HorizontalAlignment.Stretch,
-            Padding=new Thickness(0,0,4,16)
+            Content="← Einstellungen",
+            FontSize=Ui.Tokens.FontMeta,
+            FontWeight=FontWeights.SemiBold,
+            HorizontalAlignment=HorizontalAlignment.Left,
+            Background=Brushes.Transparent,
+            BorderThickness=new Thickness(0),
+            Padding=new Thickness(0),
+            MinHeight=0,
+            Margin=new Thickness(0,0,0,14),
+            Cursor=System.Windows.Input.Cursors.Hand,
+            FocusVisualStyle=null,
+            ToolTip="Zurück zur Einstellungsübersicht"
         };
-        AutomationProperties.SetName(bodyScroll,"Settings content");
-        Grid.SetRow(bodyScroll,1);
-        root.Children.Add(bodyScroll);
-
-        static StackPanel Labeled(string text,ComboBox combo)
-        {
-            var stack=new StackPanel{Margin=new Thickness(0,0,12,0)};
-            var label=new TextBlock{Text=text,FontSize=11,Margin=new Thickness(0,0,0,4)};
-            label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-            combo.Margin=new Thickness(0);
-            stack.Children.Add(label);stack.Children.Add(combo);
-            return stack;
-        }
-
-        void UpdateSearchResults(bool restoreTarget)
-        {
-            var query=searchBox.Text.Trim();
-            settingsSearchText=query;
-            if(query.Length==0)
-            {
-                searchResults.ItemsSource=null;
-                searchResults.Visibility=Visibility.Collapsed;
-                noMatches.Visibility=Visibility.Collapsed;
-                return;
-            }
-            var queryTerms=query.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
-            var matches=SettingsSections
-                .SelectMany(section=>section.Pages.Select(page=>(Section:section,Page:page)))
-                .Select(pair=>
-                {
-                    var terms=pair.Page.SearchTerms.Split(';',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries);
-                    var searchText=$"{pair.Section.Label} {pair.Section.Description} {pair.Page.Label} {pair.Page.Description} {pair.Page.Key} {pair.Page.SearchTerms}";
-                    return new
-                    {
-                        Pair=pair,
-                        Match=terms.FirstOrDefault(term=>queryTerms.All(queryTerm=>term.Contains(queryTerm,StringComparison.OrdinalIgnoreCase)))
-                            ??(queryTerms.All(queryTerm=>pair.Page.Label.Contains(queryTerm,StringComparison.OrdinalIgnoreCase))?pair.Page.Label:null),
-                        Matches=queryTerms.All(queryTerm=>searchText.Contains(queryTerm,StringComparison.OrdinalIgnoreCase))
-                    };
-                })
-                .Where(result=>result.Matches)
-                .Select(result=>new SettingsSearchResult(result.Pair.Section.Label,result.Pair.Page.Label,result.Pair.Page.Key,result.Match??result.Pair.Page.Label))
-                .ToArray();
-            searchResults.ItemsSource=matches;
-            searchResults.SelectedItem=restoreTarget&&settingsSearchTargetKey is not null
-                ?matches.FirstOrDefault(result=>result.Key==settingsSearchTargetKey)
-                :null;
-            searchResults.Visibility=matches.Length>0?Visibility.Visible:Visibility.Collapsed;
-            noMatches.Visibility=matches.Length==0?Visibility.Visible:Visibility.Collapsed;
-        }
-
-        UpdateSearchResults(restoreTarget:true);
-        searchBox.TextChanged+=(_,_)=>
-        {
-            settingsSearchTargetKey=null;
-            UpdateSearchResults(restoreTarget:false);
-        };
-        searchResults.SelectionChanged+=(_,_)=>
-        {
-            if(searchResults.SelectedItem is not SettingsSearchResult result)return;
-            settingsSearchText=searchBox.Text;
-            settingsSearchTargetKey=result.Key;
-            Navigate(result.Key);
-        };
-        return root;
-    }
-}
+        back.SetResourceReference(Control.ForegroundProperty,"Accent");
+        System.Windows.Automation.AutomationProperties.SetName(back,"Zurück zu Einstellungen");
+        back.Click+=(_,_)=>Navigate("General");
+        stack.Children.Add(back);
+        stack.Children.Add(content);
+        return stack;
+    }}

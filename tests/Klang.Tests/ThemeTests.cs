@@ -166,47 +166,7 @@ public class ThemeTests
                                 var standardBitmap=new RenderTargetBitmap(1080,780,96,96,PixelFormats.Pbgra32);standardBitmap.Render(content);
                                 var standardEncoder=new PngBitmapEncoder();standardEncoder.Frames.Add(BitmapFrame.Create(standardBitmap));
                                 using var standardFile=File.Create(Path.Combine(artifactDirectory,$"{theme}-{page}-standard.png"));standardEncoder.Save(standardFile);
-                                if(page=="Insights")
-                                {
-                                    var insightsPeriodInSnapshot=Descendants(content).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Insights activity period");
-                                    insightsPeriodInSnapshot.SelectedItem="Letzte 30 Tage";content.UpdateLayout();
-                                    var thirtyDayChart=Descendants(content).OfType<Grid>().Single(grid=>AutomationProperties.GetName(grid)=="Saved dictation words by day or week with measured average speaking speed");
-                                    Assert.InRange(thirtyDayChart.ColumnDefinitions.Count,5,6);
-                                    var periodScroll=Descendants(content).OfType<ScrollViewer>().FirstOrDefault(scroll=>scroll.ScrollableHeight>0);
-                                    Assert.NotNull(periodScroll);
-                                    periodScroll.ScrollToEnd();content.UpdateLayout();
-                                    var thirtyDayBitmap=new RenderTargetBitmap(1080,780,96,96,PixelFormats.Pbgra32);thirtyDayBitmap.Render(content);
-                                    var thirtyDayEncoder=new PngBitmapEncoder();thirtyDayEncoder.Frames.Add(BitmapFrame.Create(thirtyDayBitmap));
-                                    using var thirtyDayFile=File.Create(Path.Combine(artifactDirectory,$"{theme}-Insights-30days-standard.png"));thirtyDayEncoder.Save(thirtyDayFile);
-                                    periodScroll.ScrollToTop();content.UpdateLayout();
-                                    insightsPeriodInSnapshot.SelectedItem="Letzte 7 Tage";content.UpdateLayout();
-                                    var insightsScroll=Descendants(content).OfType<ScrollViewer>().FirstOrDefault(scroll=>scroll.ScrollableHeight>0);
-                                    Assert.NotNull(insightsScroll);
-                                    insightsScroll.ScrollToEnd();content.UpdateLayout();
-                                    var scrolledChart=Descendants(content).OfType<Grid>().Single(grid=>AutomationProperties.GetName(grid)=="Saved dictation words by day or week with measured average speaking speed");
-                                    Assert.True(scrolledChart.ActualHeight>0);
-                                    var activityBitmap=new RenderTargetBitmap(1080,780,96,96,PixelFormats.Pbgra32);activityBitmap.Render(content);
-                                    var activityEncoder=new PngBitmapEncoder();activityEncoder.Frames.Add(BitmapFrame.Create(activityBitmap));
-                                    using var activityFile=File.Create(Path.Combine(artifactDirectory,$"{theme}-Insights-activity-standard.png"));activityEncoder.Save(activityFile);
-                                    insightsScroll.ScrollToTop();content.UpdateLayout();
-                                }
                                 content.Measure(new System.Windows.Size(760,660));content.Arrange(new Rect(0,0,760,660));content.UpdateLayout();
-                                if(page=="Insights")
-                                {
-                                    var insightsPeriodInSnapshot=Descendants(content).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Insights activity period");
-                                    insightsPeriodInSnapshot.SelectedItem="Letzte 30 Tage";content.UpdateLayout();
-                                    var insightsScroll=Descendants(content).OfType<ScrollViewer>().FirstOrDefault(scroll=>scroll.ScrollableHeight>0);
-                                    Assert.NotNull(insightsScroll);
-                                    insightsScroll.ScrollToEnd();content.UpdateLayout();
-                                    var thirtyDayBitmap=new RenderTargetBitmap(760,660,96,96,PixelFormats.Pbgra32);thirtyDayBitmap.Render(content);
-                                    var thirtyDayEncoder=new PngBitmapEncoder();thirtyDayEncoder.Frames.Add(BitmapFrame.Create(thirtyDayBitmap));
-                                    using var thirtyDayFile=File.Create(Path.Combine(artifactDirectory,$"{theme}-Insights-30days-compact.png"));thirtyDayEncoder.Save(thirtyDayFile);
-                                    insightsPeriodInSnapshot.SelectedItem="Letzte 7 Tage";content.UpdateLayout();
-                                    var activityBitmap=new RenderTargetBitmap(760,660,96,96,PixelFormats.Pbgra32);activityBitmap.Render(content);
-                                    var activityEncoder=new PngBitmapEncoder();activityEncoder.Frames.Add(BitmapFrame.Create(activityBitmap));
-                                    using var activityFile=File.Create(Path.Combine(artifactDirectory,$"{theme}-Insights-activity-compact.png"));activityEncoder.Save(activityFile);
-                                    insightsScroll.ScrollToTop();content.UpdateLayout();
-                                }
                             }
                         }
                         if (page is "DictationHome" or "Meetings" or "General")
@@ -221,17 +181,16 @@ public class ThemeTests
                     }
                     window.Navigate("General");
                     windowContent.UpdateLayout();
-                    var sectionPicker=Descendants(window).OfType<ComboBox>().FirstOrDefault(combo=>AutomationProperties.GetName(combo)=="Settings section");
-                    Assert.True(sectionPicker is {Visibility:Visibility.Visible,ActualWidth:>200});
-                    var compactSettingsContent=Descendants(window).OfType<ScrollViewer>().Single(scroll=>AutomationProperties.GetName(scroll)=="Settings content");
-                    Assert.True(compactSettingsContent.ActualWidth>400,$"{theme}: compact settings content width={compactSettingsContent.ActualWidth}");
+                    // The Stitch hub replaced the nested section/page pickers entirely.
+                    Assert.DoesNotContain(Descendants(window).OfType<ComboBox>(), combo => AutomationProperties.GetName(combo) is "Settings section" or "Settings page");
                     var settingsGroups=Descendants(window).OfType<TextBlock>().Select(text=>text.Text).ToHashSet(StringComparer.Ordinal);
-                    Assert.Contains("Start & Hintergrund",settingsGroups);
-                    Assert.Contains("Integrationen",settingsGroups);
+                    Assert.Contains("Mikrofon",settingsGroups);
+                    Assert.Contains("KI-Modelle",settingsGroups);
+                    Assert.Contains("Smart Cleanup",settingsGroups);
+                    Assert.Contains("Shortcuts",settingsGroups);
+                    Assert.Contains("App & Start",settingsGroups);
+                    Assert.Contains("Daten & Datenschutz",settingsGroups);
                     windowContent.Measure(new System.Windows.Size(1080,780));windowContent.Arrange(new Rect(0,0,1080,780));windowContent.UpdateLayout();
-                    var wideSectionPicker=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings section");
-                    // Plain settings keep the same picker at every width.
-                    Assert.Equal(Visibility.Visible,wideSectionPicker.Visibility);
                     // Double-click on the brand toggles the rail both ways.
                     Assert.Equal(224d,window.NavigationRailWidth);
                     window.ToggleNavigationRail();
@@ -243,9 +202,6 @@ public class ThemeTests
                     // is not hit-testable), so every nav row needs a real transparent brush.
                     var filesNav=Descendants(window).OfType<Button>().Single(button=>AutomationProperties.GetName(button)=="Dateien");
                     Assert.NotNull(filesNav.Background);
-                    // The seven top-level destinations live in one plain picker.
-                    var sections=new[]{"Shortcuts & Overlay","Spracherkennung","Textveredelung & CLI","Audio & Datenschutz"};
-                    Assert.All(sections,section=>Assert.Contains(section,wideSectionPicker.Items.Cast<string>()));
                     // Every page still renders and is reachable by its stable route.
                     var settingsPages=new[]
                     {
@@ -258,18 +214,12 @@ public class ThemeTests
                         window.Navigate(key);windowContent.UpdateLayout();
                         Assert.Equal(key,window.CurrentPage);
                     }
-                    // The two-level picker navigates for real.
+                    // A hub card link navigates for real.
                     window.Navigate("General");windowContent.UpdateLayout();
-                    var sectionChoice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings section");
-                    sectionChoice.SelectedItem="Spracherkennung";windowContent.UpdateLayout();
+                    var dictationLink=Descendants(window).OfType<Button>().FirstOrDefault(button=>AutomationProperties.GetName(button)=="Alle Textoptionen");
+                    Assert.NotNull(dictationLink);
+                    dictationLink.RaiseEvent(new RoutedEventArgs(Button.ClickEvent));windowContent.UpdateLayout();
                     Assert.Equal("Dictation",window.CurrentPage);
-                    var pageChoice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings page");
-                    Assert.Equal(Visibility.Visible,pageChoice.Visibility);
-                    pageChoice.SelectedItem="Lokale Modelle";windowContent.UpdateLayout();
-                    Assert.Equal("Models",window.CurrentPage);
-                    sectionChoice=Descendants(window).OfType<ComboBox>().Single(combo=>AutomationProperties.GetName(combo)=="Settings section");
-                    sectionChoice.SelectedItem="Shortcuts & Overlay";windowContent.UpdateLayout();
-                    Assert.Equal("General",window.CurrentPage);
                     // The header save button only appears for unsaved changes. A real routed
                     // input event marks the document dirty, exactly like a user interaction.
                     window.Navigate("General");windowContent.UpdateLayout();
@@ -348,7 +298,7 @@ public class ThemeTests
                     }
                     overlay.ShowPreparing();DrainDispatcher();overlay.UpdateLayout();
                     Assert.True(overlay.IsVisible);
-                    Assert.Equal(208,overlay.ActualWidth);
+                    Assert.Equal(232,overlay.ActualWidth);
                     Assert.Equal(84,overlay.ActualHeight);
                     Assert.Equal("Wird vorbereitet",overlay.StatusCaption);
                     Assert.Equal("Auf diesem PC",overlay.StatusDetail);
@@ -366,8 +316,8 @@ public class ThemeTests
                     Assert.Equal(1,overlay.PillOpacity);
                     overlay.SetState(OperationState.Recording);
                     overlay.UpdateLayout();
-                    Assert.Equal(208,overlay.Width);
-                    Assert.Equal(208,overlay.ActualWidth);
+                    Assert.Equal(232,overlay.Width);
+                    Assert.Equal(232,overlay.ActualWidth);
                     // The active pill is icon + waveform + record action, without status text.
                     Assert.Equal("",overlay.StatusCaption);
                     var stopButton=Descendants(overlay).OfType<Button>().Single(button=>AutomationProperties.GetAutomationId(button)=="KlangRecordAction");
@@ -401,17 +351,17 @@ public class ThemeTests
                     Assert.Contains(recordingMenu.Items.OfType<MenuItem>(),item=>item.Header?.ToString()=="Diktat abbrechen");
                     overlay.ShowLivePreview("A locally recorded phrase preview.");
                     DrainDispatcher();
-                    Assert.Equal(208,overlay.Width);
+                    Assert.Equal(232,overlay.Width);
                     Assert.Equal(84,overlay.Height);
                     overlay.UpdateLayout();
-                    Assert.Equal(208,overlay.ActualWidth);
+                    Assert.Equal(232,overlay.ActualWidth);
                     Assert.Equal(84,overlay.ActualHeight);
                     
                     
                     CaptureOverlayArtifact("recording");
                     overlay.ShowLivePreview(null);
                     DrainDispatcher();
-                    Assert.Equal(208,overlay.Width);
+                    Assert.Equal(232,overlay.Width);
                     overlay.SetState(OperationState.Transcribing);
                     overlay.UpdateLayout();
                     Assert.Equal("",overlay.StatusCaption);
@@ -428,7 +378,7 @@ public class ThemeTests
                     overlay.SetState(OperationState.Transcribing);
                     var processingMenu=Assert.IsType<ContextMenu>(overlay.CreateOverlayContextMenu());
                     Assert.Contains(processingMenu.Items.OfType<MenuItem>(),item=>item.Header?.ToString()=="Diktat abbrechen");
-                    Assert.Equal(208,overlay.Width);
+                    Assert.Equal(232,overlay.Width);
                     overlay.SetState(OperationState.Idle);
                     var idleMenu=Assert.IsType<ContextMenu>(overlay.CreateOverlayContextMenu());
                     Assert.Equal("Bereit",overlay.StatusCaption);
@@ -439,7 +389,7 @@ public class ThemeTests
                     settings.ShowSuccessConfirmation=true;
                     overlay.ShowNotice("Test success",false);DrainDispatcher();overlay.UpdateLayout();
                     Assert.True(overlay.IsVisible);
-                    Assert.Equal(208,overlay.ActualWidth);
+                    Assert.Equal(232,overlay.ActualWidth);
                     Assert.Equal(84,overlay.ActualHeight);
                     Assert.Equal("Text eingefügt",overlay.StatusCaption);
                     Assert.Equal("Bereit zum Diktieren",overlay.StatusDetail);
@@ -448,8 +398,8 @@ public class ThemeTests
                     overlay.Dismiss();
                     overlay.ShowNotice("Test error details",true);
                     DrainDispatcher();overlay.UpdateLayout();
-                    Assert.Equal(208,overlay.Width);
-                    Assert.Equal(208,overlay.ActualWidth);
+                    Assert.Equal(232,overlay.Width);
+                    Assert.Equal(232,overlay.ActualWidth);
                     Assert.Equal(84,overlay.ActualHeight);
                     Assert.Equal("Achtung",overlay.StatusCaption);
                     Assert.Equal("Test error details",overlay.StatusDetail);
@@ -459,6 +409,11 @@ public class ThemeTests
                     CaptureOverlayArtifact("error");
                     overlay.SimulateState("paused");overlay.UpdateLayout();
                     Assert.Equal(PillVisualState.Paused,overlay.VisualState);
+                    // Pausing keeps the waveform as a dim baseline and never changes the
+                    // capsule width, so the pill does not jump between the two states.
+                    Assert.True(overlay.WaveformVisible);
+                    Assert.Equal(RecordingOverlay.ActiveWidth,overlay.PillTargetWidth);
+                    CaptureOverlayArtifact("paused");
                     overlay.SimulateState("processing");overlay.UpdateLayout();
                     Assert.Equal(PillVisualState.Processing,overlay.VisualState);
                     overlay.SimulateState("success");overlay.UpdateLayout();

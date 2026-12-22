@@ -68,8 +68,8 @@ public sealed class OverlayLayoutTests
     }
 
     [Theory]
-    [InlineData(OverlaySnapPosition.BottomCenter, 856.0, 940.0)]
-    [InlineData(OverlaySnapPosition.TopCenter, 856.0, 16.0)]
+    [InlineData(OverlaySnapPosition.BottomCenter, 844.0, 940.0)]
+    [InlineData(OverlaySnapPosition.TopCenter, 844.0, 16.0)]
     [InlineData(OverlaySnapPosition.LeftCenter, 16.0, 422.0)]
     [InlineData(OverlaySnapPosition.RightCenter, 1844.0, 422.0)]
     public void TargetOriginPlacesEachZoneAgainstItsEdge(OverlaySnapPosition position, double x, double y)
@@ -82,8 +82,8 @@ public sealed class OverlayLayoutTests
         var plainTop = OverlaySnapGeometry.TargetOrigin(OverlaySnapPosition.TopCenter, Screen, size, seasonalIcon: false);
         var seasonalTop = OverlaySnapGeometry.TargetOrigin(OverlaySnapPosition.TopCenter, Screen, size, seasonalIcon: true);
 
-        Assert.Equal(new Point(856, 16), plainTop);
-        Assert.Equal(new Point(856, 44), seasonalTop);
+        Assert.Equal(new Point(844, 16), plainTop);
+        Assert.Equal(new Point(844, 44), seasonalTop);
         Assert.Equal(OverlaySnapGeometry.SeasonalTopBuffer, seasonalTop.Y - plainTop.Y);
         Assert.Equal(plainTop.X, seasonalTop.X);
 

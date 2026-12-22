@@ -1,16 +1,23 @@
 <ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation" xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml" xmlns:sys="clr-namespace:System;assembly=System.Runtime">
  <!-- Klang · Stitch type ramp. The Google fonts fall back to Windows UI fonts. -->
- <FontFamily x:Key="Stitch.Font.Display">Instrument Sans, Segoe UI Variable Display, Segoe UI</FontFamily>
+ <FontFamily x:Key="Stitch.Font.Display">Alata, Segoe UI Variable Display, Segoe UI</FontFamily>
  <FontFamily x:Key="Stitch.Font.Ui">Instrument Sans, Segoe UI Variable Text, Segoe UI</FontFamily>
  <FontFamily x:Key="Stitch.Font.Mono">Red Hat Mono, Cascadia Mono, Consolas</FontFamily>
  <sys:Double x:Key="Stitch.Text.Display">40</sys:Double>
+ <sys:Double x:Key="Stitch.Text.DisplayMobile">30</sys:Double>
  <sys:Double x:Key="Stitch.Text.Headline">28</sys:Double>
+ <sys:Double x:Key="Stitch.Text.HeadlineMd">22</sys:Double>
  <sys:Double x:Key="Stitch.Text.Title">18</sys:Double>
+ <sys:Double x:Key="Stitch.Text.TitleMd">15</sys:Double>
+ <sys:Double x:Key="Stitch.Text.BodyLg">16</sys:Double>
  <sys:Double x:Key="Stitch.Text.Body">14</sys:Double>
  <sys:Double x:Key="Stitch.Text.Small">12</sys:Double>
+ <sys:Double x:Key="Stitch.Text.LabelLg">14</sys:Double>
+ <sys:Double x:Key="Stitch.Text.LabelSm">12</sys:Double>
  <sys:Double x:Key="Stitch.Text.Mono">13</sys:Double>
  <sys:Double x:Key="Stitch.Text.MonoSmall">12</sys:Double>
  <FontWeight x:Key="Stitch.Weight.Regular">Normal</FontWeight>
  <FontWeight x:Key="Stitch.Weight.Medium">Medium</FontWeight>
  <FontWeight x:Key="Stitch.Weight.SemiBold">SemiBold</FontWeight>
+ <FontWeight x:Key="Stitch.Weight.Bold">Bold</FontWeight>
 </ResourceDictionary>
