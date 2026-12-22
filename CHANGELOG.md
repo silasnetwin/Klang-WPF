@@ -3,6 +3,19 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
+## [0.1.8] - 2026-12-22
+
+### Added
+- Debug Mode appends its bracketed marker to the inserted text (`[SEC: 0,4s | Confidence: 94%]`) and stores seconds and confidence with each history entry.
+- Smart Cleanup resolves spoken self-corrections through Groq (enabled by default with a key) with an extended offline fallback for numbers, units, names and sentences.
+
+### Fixed
+- Foreign-language hallucinations from background dictation chunks with local Whisper models.
+- Capitalization at chunk boundaries and after commas.
+
+### Changed
+- The model picker shows per-model latency and measured reference accuracy.
+
 ## [0.1.7] - 2026-12-21
 
 ### Added
