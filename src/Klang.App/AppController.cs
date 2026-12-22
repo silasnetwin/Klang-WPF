@@ -543,6 +543,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         {
             await Models.EnsureVerifiedAsync(model, CancellationToken.None);
             Readiness = new Readiness(ReadinessStage.Ready, "");
+            if(Settings.DebugLogging)SafeLog.WriteDiagnostic("SpeechBackend",("configured",Settings.ProcessingDevice),("language",Settings.Language),("fast",Settings.FastDecoding),("logical_processors",Environment.ProcessorCount),("summary",ProcessingSummary));
             // When the user asked to keep the model loaded, warm it now in the background:
             // the first dictation must not pay the load. The tray stays RAM-friendly for
             // anyone who unchecked the option.
@@ -698,6 +699,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
             if(model is null)return;
             await Models.EnsureVerifiedAsync(model,CancellationToken.None);
             await Speech.WarmAsync(Models.PathFor(model),CancellationToken.None);
+            if(Settings.DebugLogging)SafeLog.WriteDiagnostic("SpeechBackend",("loaded","true"),("gpu",UsesGpu),("device",Settings.ProcessingDevice),("threads",Settings.CpuThreads));
         }
         catch(Exception error){SafeLog.Write("SpeechWarmupBackground",error);}
         finally{Interlocked.Exchange(ref backgroundWarm,0);}
@@ -1139,6 +1141,13 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
                 ? await ProviderFallback.RunAsync(local, cloud, job, true, notice, token, failed)
                 : await ProviderFallback.RunWithLocalTimeoutAsync(local, cloud, job, Settings.CloudTimeoutFallback, TimeSpan.FromSeconds(60), notice, token, failed);
             LastConfidence=outcome.Result.Confidence;
+            // A near-zero token confidence is noise or a hallucination, not text.
+            if(IsUnusableConfidence(outcome.Result.Confidence))
+            {
+                SafeLog.WriteDiagnostic("Dictation",("stage","low_confidence"),("confidence_percent",Math.Round(outcome.Result.Confidence!.Value*100)));
+                if(Settings.ShowDebugMetrics)ProcessingStage("Stille",$"[Stille / Ungültig – Confidence: {Math.Round(outcome.Result.Confidence!.Value*100)}%]");
+                return new TranscriptionResult("",outcome.Result.Language,outcome.Result.Duration,[]){Confidence=outcome.Result.Confidence};
+            }
             if(!string.IsNullOrWhiteSpace(outcome.Result.Text))
             {
                 LastSpeechModel=outcome.Provider==TranscriptionProviderKind.Groq?"Groq · "+outcome.ModelId:outcome.ModelId;
@@ -1258,6 +1267,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     /// The fast final only applies when explicitly enabled, the streaming model produced
     /// enough words and the recording is short enough that its accuracy is acceptable.
     /// </summary>
+    /// <summary>Below 15 % mean token probability the transcript is noise, not speech.</summary>
+    internal static bool IsUnusableConfidence(double? confidence) => confidence is double value && value < .15;
     internal static bool ShouldUseLiveFinal(bool enabled,string? text,double seconds,int minimumWords=3,double maximumSeconds=12)
     {
         if(!enabled||string.IsNullOrWhiteSpace(text)||seconds<=0||seconds>maximumSeconds)return false;

@@ -28,6 +28,19 @@ public sealed class MultilingualDictationTests
         Assert.Equal(input,OutputPipeline.Prepare(input,settings));
     }
     [Fact]
+    public void GermanIsPassedToEveryEngineAndNeverBecomesAutomatic()
+    {
+        Assert.Equal("de", Languages.SpeechCode("de"));
+        Assert.Equal("de", Languages.SpeechCode("gsw"));
+        Assert.True(ParakeetEngine.SupportsLanguage("de"));
+        Assert.True(QwenLanguages.IsSupported("de"));
+        using var router = new TranscriptionEngineRouter(new WhisperEngine(), new ParakeetEngine(), new QwenEngine());
+        Assert.Equal("de", router.LanguageFor("small.bin", "de"));
+        Assert.Equal("de", router.LanguageFor("parakeet-tdt-0.6b-v3", "de"));
+        Assert.Equal("de", router.LanguageFor("qwen3-asr-1.7b", "de"));
+    }
+
+    [Fact]
     public void EveryEngineExposesItsDocumentedLanguageSet()
     {
         // Whisper keeps the broad list, Parakeet exactly the 25 European languages,

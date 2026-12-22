@@ -113,6 +113,15 @@ public sealed class HomeViewTests
     }
 
     [Theory]
+    [InlineData(null, false)]
+    [InlineData(0.0, true)]
+    [InlineData(0.14, true)]
+    [InlineData(0.15, false)]
+    [InlineData(0.9, false)]
+    public void VeryLowConfidenceIsUnusable(double? confidence, bool unusable)
+        => Assert.Equal(unusable, AppController.IsUnusableConfidence(confidence));
+
+    [Theory]
     [InlineData(false, "Hallo liebe Welt", 5, false)]
     [InlineData(true, "", 5, false)]
     [InlineData(true, "Hallo Welt", 5, false)]
