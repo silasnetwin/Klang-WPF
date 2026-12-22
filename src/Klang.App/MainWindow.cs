@@ -312,20 +312,22 @@ public sealed partial class MainWindow : ThemedWindow
         var bar = new Grid { Height = 38, Background = Brushes.Transparent };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
 
-        System.Windows.Shapes.Path Glyph(string data)
+        System.Windows.Shapes.Path Glyph(string data, double size = 10, double thickness = 1.0)
         {
             var path = new System.Windows.Shapes.Path
             {
                 Data = Geometry.Parse(data),
-                StrokeThickness = 1.2,
-                Width = 10,
-                Height = 10,
+                StrokeThickness = thickness,
+                Width = size,
+                Height = size,
                 Stretch = Stretch.Uniform,
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
-                StrokeStartLineCap = PenLineCap.Round,
-                StrokeEndLineCap = PenLineCap.Round,
-                StrokeLineJoin = PenLineJoin.Round
+                // Crisp Windows-style glyphs: flat ends and no rounded pixel smear.
+                StrokeStartLineCap = PenLineCap.Flat,
+                StrokeEndLineCap = PenLineCap.Flat,
+                StrokeLineJoin = PenLineJoin.Miter,
+                SnapsToDevicePixels = true
             };
             path.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextPrimary");
             return path;
@@ -357,17 +359,23 @@ public sealed partial class MainWindow : ThemedWindow
             return button;
         }
 
-        var minimize = Caption("Minimieren", Glyph("M1,5 H9"), () => WindowState = WindowState.Minimized, "Hover", "TextPrimary");
-        var maximizeGlyph = Glyph("M1.5,1.5 H8.5 V8.5 H1.5 Z");
-        var maximize = Caption("Maximieren", maximizeGlyph, () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, "Hover", "TextPrimary");
-        var close = Caption("Schließen", Glyph("M1.5,1.5 L8.5,8.5 M8.5,1.5 L1.5,8.5"), Close, "Error", "OverlayInk");
+        // One extra brand action to the left of the caption group.
+        var coffee = Caption("Buy me a Coffee · coming soon",
+            Glyph("M2,4 H10 V8.5 A3,3 0 0 1 4,8.5 V4 M10,5 H11.5 A2,2 0 0 1 11.5,9 H10 M1.5,12.5 H11 M5,1.5 V2.8 M8,1.5 V2.8", 14, 1.1),
+            () => c.Notify("Buy me a Coffee – coming soon. Danke!"), "Hover", "Accent");
+        var minimize = Caption("Minimieren", Glyph("M0,5 H10"), () => WindowState = WindowState.Minimized, "Hover", "Accent");
+        var maximizeGlyph = Glyph("M0.5,0.5 H9.5 V9.5 H0.5 Z");
+        var maximize = Caption("Maximieren", maximizeGlyph, () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, "Hover", "Accent");
+        // AccentInk adapts: white on the dark-red light theme, near-black on the pale-red dark theme.
+        var close = Caption("Schließen", Glyph("M0.5,0.5 L9.5,9.5 M9.5,0.5 L0.5,9.5"), Close, "Error", "AccentInk");
         StateChanged += (_, _) =>
         {
             var restored = WindowState == WindowState.Maximized;
-            maximizeGlyph.Data = Geometry.Parse(restored ? "M3,1.5 H8.5 V7 M1.5,3.5 H7 V9 H1.5 Z" : "M1.5,1.5 H8.5 V8.5 H1.5 Z");
+            maximizeGlyph.Data = Geometry.Parse(restored ? "M2.5,0.5 H9.5 V7.5 M0.5,2.5 H7.5 V9.5 H0.5 Z" : "M0.5,0.5 H9.5 V9.5 H0.5 Z");
             AutomationProperties.SetName(maximize, restored ? "Wiederherstellen" : "Maximieren");
             maximize.ToolTip = restored ? "Wiederherstellen" : "Maximieren";
         };
+        buttons.Children.Add(coffee);
         buttons.Children.Add(minimize);
         buttons.Children.Add(maximize);
         buttons.Children.Add(close);
