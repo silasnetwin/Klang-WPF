@@ -241,7 +241,7 @@ public sealed partial class MainWindow : ThemedWindow
     private void DictationAction()
     {
         if(c.Readiness.Stage==ReadinessStage.NeedsModel&&!c.Busy){Navigate("Models");return;}
-        if(c.Machine.State==OperationState.Recording)c.ToggleDictation();
+        if(c.Machine.State is OperationState.Recording or OperationState.Paused)c.ToggleDictation();
         else if(c.Busy)c.Cancel();
         else if(!c.Paused)c.ToggleDictation();
     }
@@ -1283,12 +1283,14 @@ public sealed partial class MainWindow : ThemedWindow
         {
             var state = c.Machine.State;
             var recording = state == OperationState.Recording;
+            var paused = state == OperationState.Paused;
             var error = state == OperationState.Failed || c.Readiness.Stage == ReadinessStage.Error;
             var preparing = !c.Busy && c.Readiness.Stage is ReadinessStage.CheckingModels or ReadinessStage.PreparingModel;
             pill.IsEnabled = !c.Paused && !preparing;
             var action = c.Readiness.Stage == ReadinessStage.NeedsModel && !c.Busy ? "Modell wählen"
                 : preparing ? "Vorbereitung…"
                 : recording ? "Aufnahme stoppen"
+                : paused ? "Transkribieren"
                 : c.Busy ? "Abbrechen"
                 : "Aufnahme starten";
             label.Text = action;
@@ -1401,6 +1403,7 @@ public sealed partial class MainWindow : ThemedWindow
     {
         var state = c.Machine.State;
         if (c.Paused && state != OperationState.Recording) return "Pausiert";
+        if (state == OperationState.Paused) return "Aufnahme pausiert";
         if (state == OperationState.Recording) return "Hört zu…";
         if (state is OperationState.Transcribing or OperationState.Enhancing or OperationState.Inserting) return "Verarbeitet…";
         if (state == OperationState.Failed || c.Readiness.Stage == ReadinessStage.Error) return "Fehler";

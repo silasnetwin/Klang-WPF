@@ -65,7 +65,7 @@ public static class Brand
         catch (UnauthorizedAccessException) { }
     }
 }
-public enum OperationState { Idle, Recording, Transcribing, Enhancing, Inserting, Cancelled, Failed }
+public enum OperationState { Idle, Recording, Paused, Transcribing, Enhancing, Inserting, Cancelled, Failed }
 /// <summary>Where speech recognition and the local writing model may run.</summary>
 public enum ProcessingDevice { Automatic, Cpu, Gpu }
 public static class ProcessingDeviceInfo
@@ -92,7 +92,9 @@ public sealed class OperationMachine
         var valid = next is OperationState.Cancelled or OperationState.Failed || (State, next) switch
         {
             (OperationState.Idle, OperationState.Recording or OperationState.Transcribing or OperationState.Enhancing) => true,
-            (OperationState.Recording, OperationState.Transcribing) => true,
+            (OperationState.Recording, OperationState.Paused or OperationState.Transcribing) => true,
+            // Resume, finish, or give up from the paused state.
+            (OperationState.Paused, OperationState.Recording or OperationState.Transcribing) => true,
             (OperationState.Transcribing, OperationState.Enhancing or OperationState.Inserting or OperationState.Idle) => true,
             (OperationState.Enhancing, OperationState.Inserting or OperationState.Idle) => true,
             (OperationState.Inserting or OperationState.Cancelled or OperationState.Failed, OperationState.Idle) => true,

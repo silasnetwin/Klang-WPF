@@ -30,6 +30,23 @@ public class CoreTests
         Assert.Equal("Please add my signature",TextProcessing.Expand("Please add my signature",[snippet],DateTime.Now,()=>throw new Exception()));
     }
     [Fact] public void InvalidTransitionIsRejected(){var state=new OperationMachine();Assert.Throws<InvalidOperationException>(()=>state.Move(OperationState.Inserting));Assert.Equal(OperationState.Idle,state.State);}
+    [Fact] public void PauseResumeFinishAndCancelAreValidTransitions()
+    {
+        var machine=new OperationMachine();
+        machine.Move(OperationState.Recording);
+        machine.Move(OperationState.Paused);
+        machine.Move(OperationState.Recording);
+        machine.Move(OperationState.Transcribing);
+        machine.Move(OperationState.Idle);
+        machine.Move(OperationState.Recording);
+        machine.Move(OperationState.Paused);
+        machine.Move(OperationState.Cancelled);
+        machine.Move(OperationState.Idle);
+        Assert.Equal(OperationState.Idle,machine.State);
+        machine.Move(OperationState.Recording);
+        machine.Move(OperationState.Paused);
+        Assert.Throws<InvalidOperationException>(()=>machine.Move(OperationState.Inserting));
+    }
     [Fact] public void DictationCanBeCancelledAtEveryStage()
     {
         foreach(var stopAt in new[]{OperationState.Recording,OperationState.Transcribing,OperationState.Enhancing,OperationState.Inserting})

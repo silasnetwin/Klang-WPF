@@ -931,7 +931,8 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         referenceEvaluation?.Cancel();
         if(selectionWindow?.IsVisible==true){selectionWindow.ToggleVoice();return;}
         if(starting){finishAfterStart=true;return;}
-        if (Machine.State == OperationState.Recording) { await FinishDictationAsync(); return; }
+        // From the paused state the same hotkey finishes and transcribes.
+        if (Machine.State is OperationState.Recording or OperationState.Paused) { await FinishDictationAsync(); return; }
         if (Busy || Paused) return;
         if(Audio.IsCapturing){Notify("The microphone is in use by another Klang operation.");return;}
         try
@@ -1387,6 +1388,27 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         finally { Reset(); }
     }
     public void SetResult(string text) { insertion.ForgetReceipt();target=null;LastOriginal=text;LastText=text;LastSpeechModel="";LastRequestedSpeechLanguage="";LastReportedSpeechLanguage="";Changed(nameof(CanUndo)); }
+    /// <summary>
+    /// Pause keeps the capture device open but discards incoming samples; resume appends to
+    /// the same file, so no audio is lost or padded with silence.
+    /// </summary>
+    public void PauseOrResumeDictation()
+    {
+        if (Machine.State == OperationState.Recording)
+        {
+            Audio.Pause();
+            Machine.Move(OperationState.Paused);
+            Status = "Paused";
+            Readiness = new(ReadinessStage.Recording, "Pausiert");
+        }
+        else if (Machine.State == OperationState.Paused)
+        {
+            Audio.Resume();
+            Machine.Move(OperationState.Recording);
+            Status = "Listening";
+            Readiness = new(ReadinessStage.Recording);
+        }
+    }
     public async void Cancel()
     {
 #if KLANG_DEVELOPMENT
@@ -1394,7 +1416,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
 #endif
         operation?.Cancel();
         if (instructionStop is not null) { instructionStop.TrySetResult(); return; }
-        if (Machine.State == OperationState.Recording)
+        if (Machine.State is OperationState.Recording or OperationState.Paused)
         {
             Machine.Move(OperationState.Cancelled);
             try { await recordingStart;await Audio.StopAsync();await speechWarmup; } catch (OperationCanceledException) { } catch (Exception e) { SafeLog.Write("Cancel", e); }
@@ -1408,7 +1430,7 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     }
     internal static bool IsTooShortPushToTalk(bool pushToTalk, bool released, int minHoldMs, long heldMs) =>
         pushToTalk && released && minHoldMs > 0 && heldMs < minHoldMs;
-    private void Reset() { pushToTalkRelease=false; pushToTalkHeldMs=0; if (Machine.State != OperationState.Idle) { if(Machine.State==OperationState.Recording)Machine.Move(OperationState.Cancelled); Machine.Move(OperationState.Idle); } operation?.Dispose(); operation = null; }
+    private void Reset() { pushToTalkRelease=false; pushToTalkHeldMs=0; if (Machine.State != OperationState.Idle) { if(Machine.State is OperationState.Recording or OperationState.Paused)Machine.Move(OperationState.Cancelled); Machine.Move(OperationState.Idle); } operation?.Dispose(); operation = null; }
     private void StartLivePreview(string sourcePath, CancellationToken token)
     {
         StopLivePreview();

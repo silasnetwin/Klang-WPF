@@ -59,6 +59,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly SolidColorBrush stopFill=new(StopBase);
     private readonly Button cancelButton;
     private readonly Button stopButton;
+    private readonly Button finishButton;
     private readonly Grid statusRow=new();
     private readonly Grid recordingRow=new();
     private readonly Grid liveRow=new();
@@ -193,27 +194,42 @@ public sealed class RecordingOverlay : ThemedWindow
         {
             Width=StopButtonSize,Height=StopButtonSize,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
             Background=Brushes.Transparent,BorderThickness=new Thickness(0),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
-            Content=new Border{Width=8,Height=8,CornerRadius=new CornerRadius(2),Background=new SolidColorBrush(From(Palette.Dark.TextPrimary))},
-            ToolTip="Aufnahme stoppen",Template=FlatButtonTemplate(stopFill,new SolidColorBrush(StopHover),StopButtonSize/2)
+            Content=PauseGlyph(),
+            ToolTip="Aufnahme pausieren",Template=FlatButtonTemplate(stopFill,new SolidColorBrush(StopHover),StopButtonSize/2)
         };
-        System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme stoppen");
+        System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme pausieren");
+        System.Windows.Automation.AutomationProperties.SetAutomationId(stopButton,"KlangRecordAction");
         ToolTipService.SetShowOnDisabled(stopButton,true);
         stopButton.Click+=(_,_)=>
         {
+            if(simulation){controller.SimulateOverlayState(pillState==PillVisualState.Paused?"recording":"paused");return;}
+            if(controller.Machine.State is OperationState.Recording or OperationState.Paused)
+                controller.PauseOrResumeDictation();
+        };
+
+        finishButton=new Button
+        {
+            Width=18,Height=18,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
+            Background=Brushes.Transparent,BorderThickness=new Thickness(0),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,2,0),
+            Content=CheckGlyph(),
+            ToolTip="Aufnahme beenden und transkribieren",Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),5,Brushes.White),
+            Visibility=Visibility.Collapsed
+        };
+        System.Windows.Automation.AutomationProperties.SetName(finishButton,"Aufnahme beenden und transkribieren");
+        finishButton.Click+=(_,_)=>
+        {
             if(simulation){controller.SimulateOverlayState("idle");return;}
-            if(controller.Machine.State!=OperationState.Recording)return;
-            SetState(OperationState.Transcribing);
+            if(controller.Machine.State!=OperationState.Paused)return;
             Dispatcher.BeginInvoke(()=>controller.ToggleDictation(),DispatcherPriority.Input);
         };
 
-        recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=new GridLength(1,GridUnitType.Star)});
-        recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-        recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+        for(var column=0;column<5;column++)
+            recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=column==1?new GridLength(1,GridUnitType.Star):GridLength.Auto});
         Grid.SetColumn(recCluster,0);recordingRow.Children.Add(recCluster);
         Grid.SetColumn(waveform,1);recordingRow.Children.Add(waveform);
         Grid.SetColumn(cancelButton,2);recordingRow.Children.Add(cancelButton);
-        Grid.SetColumn(stopButton,3);recordingRow.Children.Add(stopButton);
+        Grid.SetColumn(finishButton,3);recordingRow.Children.Add(finishButton);
+        Grid.SetColumn(stopButton,4);recordingRow.Children.Add(stopButton);
         recordingRow.Visibility=Visibility.Collapsed;
         Grid.SetRow(recordingRow,2);compact.Children.Add(recordingRow);
 
@@ -261,6 +277,24 @@ public sealed class RecordingOverlay : ThemedWindow
         MaybePlaySeasonalSparkle();
     }
 
+    private static UIElement PauseGlyph()
+    {
+        var panel=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+        for(var index=0;index<2;index++)
+            panel.Children.Add(new Border{Width=2.5,Height=9,CornerRadius=new CornerRadius(1),Margin=new Thickness(index==0?0:3,0,0,0),Background=new SolidColorBrush(From(Palette.Dark.TextPrimary))});
+        return panel;
+    }
+    private static UIElement ResumeGlyph() => new System.Windows.Shapes.Path
+    {
+        Data=Geometry.Parse("M0,0 L8.5,5 L0,10 Z"),Fill=new SolidColorBrush(From(Palette.Dark.TextPrimary)),
+        Width=9,Height=10,Stretch=Stretch.Uniform,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center
+    };
+    private static UIElement CheckGlyph() => new System.Windows.Shapes.Path
+    {
+        Data=Geometry.Parse("M1,5.5 L3.8,8.2 L9,1.5"),Stroke=new SolidColorBrush(From(Palette.Dark.TextPrimary)),
+        StrokeThickness=1.5,Width=10,Height=10,Stretch=Stretch.Uniform,
+        StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round
+    };
     public void RefreshIdle(){if(!controller.Busy&&!demoMode){Dismiss();}}
     internal bool IsWaveformAnimating=>waveform.IsAnimating;
     public void AddLevel(float value){if(!paused&&state==OperationState.Recording&&pillState==PillVisualState.Recording)waveform.Add(value);}
@@ -301,6 +335,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pillState=PillVisualState.Recording;timerText.Text="0:04";timerText.Visibility=Visibility.Visible;
         UseCompact();SetExpanded(true);ShowRecordingLayout(true);
         UpdateRecIndicator();UpdateActionAvailability();
+        stopButton.Content=PauseGlyph();waveform.Visibility=Visibility.Visible;
         caption.Text="";pill.ToolTip="Demo · Aufnahme läuft";
         waveform.BeginDemo();
         Reveal();
@@ -310,6 +345,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pillState=PillVisualState.Paused;timerText.Text="0:04";timerText.Visibility=Visibility.Visible;
         UseCompact();SetExpanded(true);ShowRecordingLayout(true);
         UpdateRecIndicator();UpdateActionAvailability();
+        stopButton.Content=ResumeGlyph();waveform.Visibility=Visibility.Collapsed;
         caption.Text="";pill.ToolTip="Demo · Aufnahme pausiert";
         waveform.BeginPaused();
         Reveal();
@@ -691,24 +727,42 @@ public sealed class RecordingOverlay : ThemedWindow
         dismiss.Stop();notice=false;UseCompact();SetExpanded(true);
         if(value==OperationState.Recording)
         {
+            var resuming=pillState==PillVisualState.Paused;
             pillState=PillVisualState.Recording;paused=false;
             ShowRecordingLayout(true);
             UpdateRecIndicator();UpdateActionAvailability();
-            waveform.Width=51;
-            clock.Restart();lastTimerText="0:00";timerText.Text="0:00";timerText.Visibility=Visibility.Visible;
-            // The ticking timer is what turns the frozen 0:00 into the recording time.
+            waveform.Width=51;waveform.Visibility=Visibility.Visible;
+            stopButton.Content=PauseGlyph();
+            System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme pausieren");stopButton.ToolTip="Aufnahme pausieren";
+            if(resuming)clock.Start();
+            else{clock.Restart();lastTimerText="0:00";timerText.Text="0:00";}
+            timerText.Visibility=Visibility.Visible;
+            // The ticking timer is what turns the frozen time into the recording time.
             timer.Start();
             waveform.BeginListening();
-            caption.Text="";pill.ToolTip="Aufnahme läuft · 0:00";
-            System.Windows.Automation.AutomationProperties.SetName(pill,"Aufnahme läuft 0:00");
-            TriggerBirthdayConfetti();
+            caption.Text="";pill.ToolTip="Aufnahme läuft · "+timerText.Text;
+            System.Windows.Automation.AutomationProperties.SetName(pill,"Aufnahme läuft "+timerText.Text);
+            if(!resuming)TriggerBirthdayConfetti();
+        }
+        else if(value==OperationState.Paused)
+        {
+            pillState=PillVisualState.Paused;paused=true;
+            ShowRecordingLayout(true);
+            timer.Stop();clock.Stop();
+            waveform.BeginPaused();waveform.Visibility=Visibility.Collapsed;
+            stopButton.Content=ResumeGlyph();
+            System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme fortsetzen");stopButton.ToolTip="Aufnahme fortsetzen";
+            timerText.Visibility=Visibility.Visible;
+            UpdateRecIndicator();UpdateActionAvailability();
+            caption.Text="";pill.ToolTip="Aufnahme pausiert · "+timerText.Text;
+            System.Windows.Automation.AutomationProperties.SetName(pill,"Aufnahme pausiert");
         }
         else if(value is OperationState.Transcribing or OperationState.Enhancing or OperationState.Inserting)
         {
             pillState=PillVisualState.Processing;paused=false;timer.Stop();ShowRecordingLayout(true);
             // The stage label replaces the stopped recording clock. It names what is
             // happening now without inventing a percentage the engine cannot report.
-            waveform.Width=44;
+            waveform.Width=44;waveform.Visibility=Visibility.Visible;
             timerText.Text=value switch{OperationState.Enhancing=>"Text",OperationState.Inserting=>"Einfügen",_=>"Audio"};
             timerText.Visibility=Visibility.Visible;
             UpdateRecIndicator();UpdateActionAvailability();
@@ -797,13 +851,14 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         recordingRow.RowDefinitions.Clear();
         recordingRow.ColumnDefinitions.Clear();
-        for(var column=0;column<4;column++)
+        for(var column=0;column<5;column++)
             recordingRow.ColumnDefinitions.Add(new ColumnDefinition{Width=column==1?new GridLength(1,GridUnitType.Star):GridLength.Auto});
         recordingRow.RowDefinitions.Add(new RowDefinition{Height=GridLength.Auto});
         Grid.SetRow(recCluster,0);Grid.SetColumn(recCluster,0);Grid.SetColumnSpan(recCluster,1);
         Grid.SetRow(waveform,0);Grid.SetColumn(waveform,1);Grid.SetColumnSpan(waveform,1);
         Grid.SetRow(cancelButton,0);Grid.SetColumn(cancelButton,2);Grid.SetColumnSpan(cancelButton,1);
-        Grid.SetRow(stopButton,0);Grid.SetColumn(stopButton,3);Grid.SetColumnSpan(stopButton,1);
+        Grid.SetRow(finishButton,0);Grid.SetColumn(finishButton,3);Grid.SetColumnSpan(finishButton,1);
+        Grid.SetRow(stopButton,0);Grid.SetColumn(stopButton,4);Grid.SetColumnSpan(stopButton,1);
         recCluster.HorizontalAlignment=HorizontalAlignment.Left;
         waveform.Margin=new Thickness(3,0,3,0);
         cancelButton.Margin=new Thickness(2,0,2,0);
@@ -847,6 +902,10 @@ public sealed class RecordingOverlay : ThemedWindow
         stopButton.Opacity=canStop?1:.4;
         cancelButton.IsEnabled=canCancel;
         cancelButton.Opacity=canCancel?1:.4;
+        // Finishing is only offered while paused; the hotkey also finishes from recording.
+        var canFinish=pillState==PillVisualState.Paused;
+        finishButton.IsEnabled=canFinish;
+        finishButton.Visibility=canFinish?Visibility.Visible:Visibility.Collapsed;
     }
     private void StartPulse()
     {
@@ -1284,8 +1343,10 @@ public sealed class RecordingOverlay : ThemedWindow
         menu.Items.Add(standardMenu);
         menu.Items.Add(new Separator());
 
-        if (controller.Busy || state is OperationState.Recording or OperationState.Transcribing or OperationState.Enhancing or OperationState.Inserting)
+        if (controller.Busy || state is OperationState.Recording or OperationState.Paused or OperationState.Transcribing or OperationState.Enhancing or OperationState.Inserting)
         {
+            if (state is OperationState.Recording or OperationState.Paused)
+                AddImmediate(state == OperationState.Paused ? "Diktat fortsetzen" : "Diktat pausieren", state == OperationState.Paused ? Ui.MicSvgIcon : Ui.StopSvgIcon, controller.PauseOrResumeDictation);
             AddImmediate("Diktat abbrechen",Ui.CloseSvgIcon,controller.Cancel);
         }
         else

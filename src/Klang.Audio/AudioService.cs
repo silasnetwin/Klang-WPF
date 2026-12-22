@@ -13,6 +13,11 @@ public sealed class AudioCaptureService : IAudioCaptureService, IMMNotificationC
     private readonly List<(WasapiCapture Capture, WaveFileWriter Writer, string Path, TaskCompletionSource Done)> active = [];
     private string? destination;
     private volatile bool stopping;
+    private volatile bool paused;
+    /// <summary>While paused the device keeps running but incoming samples are discarded.</summary>
+    public bool IsPaused => paused;
+    public void Pause() => paused = true;
+    public void Resume() => paused = false;
     private Task? stopTask;
     public bool IsCapturing=>active.Count!=0;
     public event Action<float>? Level;
@@ -23,7 +28,7 @@ public sealed class AudioCaptureService : IAudioCaptureService, IMMNotificationC
     public void Start(string path, CaptureMode mode, string? microphoneId)
     {
         if (active.Count != 0) throw new InvalidOperationException("Recording is already running.");
-        destination = path; stopping = false;stopTask=null;
+        destination = path; stopping = false; paused = false; stopTask=null;
         try
         {
             if (mode is CaptureMode.Microphone or CaptureMode.Both)
@@ -63,6 +68,8 @@ public sealed class AudioCaptureService : IAudioCaptureService, IMMNotificationC
         active.Add((capture, writer, path, done));
         capture.DataAvailable += (_, e) =>
         {
+            // A paused dictation must not grow the file with silence.
+            if (paused) return;
             lock (writer)
             {
                 if (done.Task.IsCompleted) return;
@@ -92,7 +99,8 @@ public sealed class AudioCaptureService : IAudioCaptureService, IMMNotificationC
     public Task StopAsync()=>stopTask??=StopCoreAsync();
     private async Task StopCoreAsync()
     {
-        if (active.Count == 0) return;
+        if (active.Count == 0) { paused = false; return; }
+        paused = false;
         stopping = true;
         foreach (var item in active) item.Capture.StopRecording();
         var captured=active.ToArray();var finalPath=destination;

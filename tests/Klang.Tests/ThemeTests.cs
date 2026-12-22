@@ -368,9 +368,9 @@ public class ThemeTests
                     overlay.UpdateLayout();
                     Assert.Equal(208,overlay.Width);
                     Assert.Equal(208,overlay.ActualWidth);
-                    // The active pill is icon + waveform + stop square, without status text.
+                    // The active pill is icon + waveform + record action, without status text.
                     Assert.Equal("",overlay.StatusCaption);
-                    var stopButton=Descendants(overlay).OfType<Button>().Single(button=>AutomationProperties.GetName(button)=="Aufnahme stoppen");
+                    var stopButton=Descendants(overlay).OfType<Button>().Single(button=>AutomationProperties.GetAutomationId(button)=="KlangRecordAction");
                     Assert.True(stopButton.IsEnabled);
                     Assert.Equal(24,stopButton.Width);
                     Assert.Equal(24,stopButton.Height);

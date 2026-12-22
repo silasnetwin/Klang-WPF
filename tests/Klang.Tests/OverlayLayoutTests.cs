@@ -299,9 +299,9 @@ public sealed class OverlayLayoutTests
             Assert.True(viewportOrigin.Y >= -0.5, $"{context}: viewport top {viewportOrigin.Y:0.#}");
             Assert.True(viewportOrigin.Y + viewport.ActualHeight <= pill.ActualHeight + 0.5, $"{context}: viewport bottom {viewportOrigin.Y + viewport.ActualHeight:0.#} > pill {pill.ActualHeight:0.#}");
 
-            // The bottom control row (timer, waveform, stop) still fits below the
+            // The bottom control row (timer, waveform, record action) still fits below the
             // two-line viewport inside the same capsule.
-            var stop = Descendants(pill).OfType<System.Windows.Controls.Button>().Single(button => System.Windows.Automation.AutomationProperties.GetName(button) == "Aufnahme stoppen");
+            var stop = Descendants(pill).OfType<System.Windows.Controls.Button>().Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "KlangRecordAction");
             var contentHeight = pill.ActualHeight - pill.Padding.Top - pill.Padding.Bottom - pill.BorderThickness.Top - pill.BorderThickness.Bottom;
             Assert.True(overlay.LiveTextViewportHeight + stop.Height <= contentHeight + 0.5, $"{context}: viewport {overlay.LiveTextViewportHeight:0.#} + controls {stop.Height:0.#} > pill content {contentHeight:0.#}");
 

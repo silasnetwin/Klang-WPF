@@ -94,6 +94,9 @@ public sealed class DiscordPresence : IDisposable
             OperationState.Recording => new DiscordActivity(
                 "Diktiert gerade live...", "Spracherkennung aktiv",
                 "klang_logo", "Klang – Voice-to-Text", "mic_active", "Mikrofon aktiv", false),
+            OperationState.Paused => new DiscordActivity(
+                "Diktat pausiert", "Pausiert",
+                "klang_logo", "Klang – Voice-to-Text", "mic_active", "Mikrofon pausiert", false),
             OperationState.Transcribing or OperationState.Enhancing or OperationState.Inserting => new DiscordActivity(
                 "Wandelt Sprache in Text um...", "On-Device AI",
                 "klang_logo", "Klang – Voice-to-Text", null, null, false),
