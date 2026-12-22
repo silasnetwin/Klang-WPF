@@ -55,10 +55,19 @@ jobs:
           Get-FileHash -LiteralPath dist\Klang-Portable-x64.zip,dist\Klang-Setup-x64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content -LiteralPath dist\SHA256SUMS.txt
           $manifest = @(@{ Version=$version; Channel='stable'; Url="https://github.com/silasnetwin/Klang/releases/download/$env:RELEASE_TAG/Klang-Setup-x64.exe"; Sha256=$hash })
           $manifest | ConvertTo-Json -Depth 3 -AsArray | Set-Content -LiteralPath dist\klang-update.json -Encoding utf8
+      - name: Choose release notes
+        id: notes
+        shell: pwsh
+        env:
+          RELEASE_TAG: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+        run: |
+          $file = "docs/releases/$env:RELEASE_TAG.md"
+          if (Test-Path -LiteralPath $file) { "body_path=$file" >> $env:GITHUB_OUTPUT }
       - name: Publish GitHub release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: ${{ github.event_name == 'workflow_dispatch' && inputs.tag || github.ref_name }}
+          body_path: ${{ steps.notes.outputs.body_path }}
           generate_release_notes: true
           files: |
             dist/Klang-Setup-x64.exe
