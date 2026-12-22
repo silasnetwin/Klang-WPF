@@ -312,7 +312,7 @@ public sealed partial class MainWindow : ThemedWindow
         var bar = new Grid { Height = 38, Background = Brushes.Transparent };
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
 
-        System.Windows.Shapes.Path Glyph(string data, double size = 10, double thickness = 1.0)
+        System.Windows.Shapes.Path Glyph(string data, double size = 10, double thickness = 1.0, PenLineCap cap = PenLineCap.Flat, PenLineJoin join = PenLineJoin.Miter)
         {
             var path = new System.Windows.Shapes.Path
             {
@@ -324,15 +324,15 @@ public sealed partial class MainWindow : ThemedWindow
                 HorizontalAlignment = HorizontalAlignment.Center,
                 VerticalAlignment = VerticalAlignment.Center,
                 // Crisp Windows-style glyphs: flat ends and no rounded pixel smear.
-                StrokeStartLineCap = PenLineCap.Flat,
-                StrokeEndLineCap = PenLineCap.Flat,
-                StrokeLineJoin = PenLineJoin.Miter,
+                StrokeStartLineCap = cap,
+                StrokeEndLineCap = cap,
+                StrokeLineJoin = join,
                 SnapsToDevicePixels = true
             };
             path.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextPrimary");
             return path;
         }
-        Button Caption(string name, System.Windows.Shapes.Path glyph, Action action, string hoverKey, string glyphHoverKey)
+        Button Caption(string name, System.Windows.Shapes.Path glyph, Action action, string hoverKey, string? glyphHoverKey = null)
         {
             // Full-height, flush caption targets like Windows 11: the hover wash covers the
             // whole 46x38 cell (the template paints Button.Background) and the glyph brightens.
@@ -348,26 +348,32 @@ public sealed partial class MainWindow : ThemedWindow
             button.MouseEnter += (_, _) =>
             {
                 button.SetResourceReference(Control.BackgroundProperty, hoverKey);
-                glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, glyphHoverKey);
+                if (glyphHoverKey is not null) glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, glyphHoverKey);
             };
             button.MouseLeave += (_, _) =>
             {
                 button.Background = Brushes.Transparent;
+                button.Opacity = 1;
                 glyph.SetResourceReference(System.Windows.Shapes.Shape.StrokeProperty, "TextPrimary");
             };
+            // A short press dim is the native-feeling active state.
+            button.PreviewMouseLeftButtonDown += (_, _) => button.Opacity = .75;
+            button.PreviewMouseLeftButtonUp += (_, _) => button.Opacity = 1;
             button.Click += (_, _) => action();
             return button;
         }
 
-        // One extra brand action to the left of the caption group.
+        // Windows keeps the caption glyph unchanged on hover and turns only the close cell red.
+        buttons.Resources["CaptionClose"] = new SolidColorBrush((Color)ColorConverter.ConvertFromString("#C42B1C"));
+        buttons.Resources["CaptionCloseInk"] = Brushes.White;
+        // One extra brand action to the left of the caption group: Lucide "coffee" (ISC).
         var coffee = Caption("Buy me a Coffee · coming soon",
-            Glyph("M2,4 H10 V8.5 A3,3 0 0 1 4,8.5 V4 M10,5 H11.5 A2,2 0 0 1 11.5,9 H10 M1.5,12.5 H11 M5,1.5 V2.8 M8,1.5 V2.8", 14, 1.1),
-            () => c.Notify("Buy me a Coffee – coming soon. Danke!"), "Hover", "Accent");
-        var minimize = Caption("Minimieren", Glyph("M0,5 H10"), () => WindowState = WindowState.Minimized, "Hover", "Accent");
+            Glyph("M10 2v2 M14 2v2 M16 8a1 1 0 0 1 1 1v8a4 4 0 0 1-4 4H7a4 4 0 0 1-4-4V9a1 1 0 0 1 1-1h14a4 4 0 1 1 0 8h-1 M6 2v2", 14, 1.2, PenLineCap.Round, PenLineJoin.Round),
+            () => c.Notify("Buy me a Coffee – coming soon. Danke!"), "Hover");
+        var minimize = Caption("Minimieren", Glyph("M0,5 H10"), () => WindowState = WindowState.Minimized, "Hover");
         var maximizeGlyph = Glyph("M0.5,0.5 H9.5 V9.5 H0.5 Z");
-        var maximize = Caption("Maximieren", maximizeGlyph, () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, "Hover", "Accent");
-        // AccentInk adapts: white on the dark-red light theme, near-black on the pale-red dark theme.
-        var close = Caption("Schließen", Glyph("M0.5,0.5 L9.5,9.5 M9.5,0.5 L0.5,9.5"), Close, "Error", "AccentInk");
+        var maximize = Caption("Maximieren", maximizeGlyph, () => WindowState = WindowState == WindowState.Maximized ? WindowState.Normal : WindowState.Maximized, "Hover");
+        var close = Caption("Schließen", Glyph("M0.5,0.5 L9.5,9.5 M9.5,0.5 L0.5,9.5"), Close, "CaptionClose", "CaptionCloseInk");
         StateChanged += (_, _) =>
         {
             var restored = WindowState == WindowState.Maximized;
