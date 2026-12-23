@@ -512,6 +512,50 @@ public sealed class OverlayLayoutTests
         finally { overlay.Close(); }
     });
 
+    [Theory]
+    [InlineData(OverlaySnapPosition.BottomCenter, 26d, 8d)]
+    [InlineData(OverlaySnapPosition.TopCenter, 8d, 26d)]
+    public void TheIdlePillGetsAnInvisibleHoverCushion(OverlaySnapPosition position, double gapAbove, double gapBelow) => RunWithController(controller =>
+    {
+        controller.Settings.OverlaySnapPosition = position;
+        controller.Settings.SeasonalPreview = "none";
+        var overlay = new RecordingOverlay(controller);
+        controller.AttachOverlay(overlay);
+        try
+        {
+            overlay.Dismiss();
+            Pump(TimeSpan.FromMilliseconds(260));
+            var (pillHost, pill, _) = LayOut(overlay);
+            var support = overlay.HoverSupportZone;
+            var root = Assert.IsType<System.Windows.Controls.Grid>(overlay.Content);
+            Assert.Equal(Visibility.Visible, support.Visibility);
+            // The cushion stays invisible to the eye but hit-testable in the layered
+            // window: alpha 0 would let the pointer pass straight through.
+            var fill = Assert.IsType<System.Windows.Media.SolidColorBrush>(support.Background);
+            Assert.Equal(1, fill.Color.A);
+            // The bar keeps its idle size and stays on top of the larger hit target.
+            Assert.Equal(RecordingOverlay.IdleWidth, pill.ActualWidth, 1);
+            Assert.Equal(RecordingOverlay.IdleHeight, pill.ActualHeight, 1);
+            Assert.True(System.Windows.Controls.Panel.GetZIndex(pillHost) > System.Windows.Controls.Panel.GetZIndex(support));
+            var pillRect = PillRect(overlay, pillHost, pill);
+            var origin = support.TransformToAncestor(root).Transform(new Point(0, 0));
+            var supportRect = new Rect(origin.X, origin.Y, support.ActualWidth, support.ActualHeight);
+            Assert.True(supportRect.Contains(pillRect), $"{position}: cushion {supportRect} must contain the pill {pillRect}");
+            Assert.Equal(RecordingOverlay.HoverSupportWidth - RecordingOverlay.IdleWidth, supportRect.Width - pillRect.Width, 1);
+            Assert.Equal(gapAbove, pillRect.Top - supportRect.Top, 1);
+            Assert.Equal(gapBelow, supportRect.Bottom - pillRect.Bottom, 1);
+            Assert.True(supportRect.Left >= -0.5 && supportRect.Top >= -0.5);
+            Assert.True(supportRect.Right <= overlay.Width + 0.5 && supportRect.Bottom <= overlay.Height + 0.5);
+            // The cushion disappears while the big recording pill is shown.
+            overlay.SetState(OperationState.Recording);
+            Assert.Equal(Visibility.Collapsed, support.Visibility);
+            overlay.SetState(OperationState.Idle);
+            Pump(TimeSpan.FromMilliseconds(260));
+            Assert.Equal(Visibility.Visible, support.Visibility);
+        }
+        finally { overlay.Close(); }
+    });
+
     /// <summary>Writes a PNG of the overlay content when KLANG_OVERLAY_PREVIEW names an output folder.</summary>
     private static void SaveOverlayPreview(RecordingOverlay overlay, string fileName)
     {

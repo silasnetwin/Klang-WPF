@@ -28,6 +28,7 @@ window.KLANG_I18N = {
     "unreleased.7": "The quick settings are upgraded: icons per row, a segmented dark/light switch and a real toggle for pause.",
     "unreleased.7b": "Quick settings polish: the pause toggle glides and the rows respond with a quiet hover wash.",
     "unreleased.8": "The hover quick settings open reliably now: a shorter open delay and a close grace period remove the flicker and the repeated attempts.",
+    "unreleased.9": "The idle pill now has an invisible rounded hover cushion around it – it still looks like the thin bar, but is much easier to catch and keep.",
 
     "v0113.1": "Update installation hardened: the installer waits until every Klang process has ended, retries the file swap on short-lived locks and logs the reason if it still fails.",
     "v0113.2": "A clearer error message – and Klang restarts automatically after a failed update instead of leaving you without the app.",
@@ -137,6 +138,7 @@ window.KLANG_I18N = {
     "unreleased.7": "L'encart de réglages rapides est amélioré : icônes par ligne, sélecteur segmenté sombre/clair et un vrai interrupteur pour la pause.",
     "unreleased.7b": "Finitions des réglages rapides : l'interrupteur de pause glisse et les lignes réagissent discrètement au survol.",
     "unreleased.8": "Les réglages rapides au survol s'ouvrent désormais de façon fiable : délai d'ouverture plus court et délai de grâce avant fermeture – plus de clignotement ni d'essais répétés.",
+    "unreleased.9": "La pilule au repos dispose désormais d'une zone de survol arrondie invisible – elle reste visuellement la fine barre, mais devient bien plus facile à viser et à garder.",
 
     "v0113.1": "Installation des mises à jour sécurisée : l'installateur attend que tous les processus Klang soient terminés, réessaie l'échange de fichiers en cas de verrouillage passager et consigne la raison en cas d'échec.",
     "v0113.2": "Un message d'erreur plus clair – et Klang redémarre automatiquement après une mise à jour échouée, au lieu de vous laisser sans application.",

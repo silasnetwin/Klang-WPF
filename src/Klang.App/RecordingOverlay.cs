@@ -20,6 +20,9 @@ public sealed class RecordingOverlay : ThemedWindow
     internal const double SafeWidth=OverlaySnapGeometry.HorizontalWindowWidth, SafeHeight=OverlaySnapGeometry.HorizontalWindowHeight;
     internal const double VerticalSafeWidth=OverlaySnapGeometry.VerticalWindowWidth, VerticalSafeHeight=OverlaySnapGeometry.VerticalWindowHeight;
     internal const double IdleWidth=46, IdleHeight=9;
+    // Invisible hover cushion around the idle bar: the pill itself stays 46×9.
+    internal const double HoverSupportWidth=96, HoverSupportAbove=26, HoverSupportBelow=8;
+    internal const double HoverSupportHeight=HoverSupportAbove+IdleHeight+HoverSupportBelow;
     internal const double ActiveWidth=204, ActiveHeight=36;
     internal const double ErrorWidth=204, ErrorHeight=36;
     internal const double StopButtonSize=24;
@@ -72,6 +75,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private string livePartial="";
     private bool livePartialActive;
     private readonly Border pill;
+    private readonly Border hoverSupport;
     private readonly Grid pillLayer=new();
     // Quick settings fold out above the idle pill on hover.
     private Border hoverBox=null!;
@@ -139,6 +143,8 @@ public sealed class RecordingOverlay : ThemedWindow
     internal int ControlsZIndex=>System.Windows.Controls.Panel.GetZIndex(compact);
     /// <summary>The quick settings panel above the idle pill is unfolded.</summary>
     internal bool HoverBoxOpen=>hoverBoxOpen;
+    /// <summary>Invisible pointer cushion around the idle bar (also part of the hover zone).</summary>
+    internal Border HoverSupportZone=>hoverSupport;
     internal bool SeasonalDecorVisible=>decorHost.Visibility==Visibility.Visible&&decorHost.Content is not null;
     /// <summary>The seasonal icon is painted above the pill and needs the extra top buffer while snapped.</summary>
     internal bool SeasonalIconActive=>decorHost.Content is not null&&decorStyle.OffsetY<0;
@@ -261,9 +267,22 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.MouseEnter+=(_,_)=>QueueHoverEvaluation();
         pill.MouseLeave+=(_,_)=>QueueHoverEvaluation();
         RenderOptions.SetEdgeMode(pill, EdgeMode.Unspecified);
+        // The idle pill is a tiny bar; a rounded, invisible cushion around it gives
+        // the pointer a forgiving target. One alpha step stays visually transparent
+        // while the layered window still receives the mouse there (zero does not).
+        hoverSupport=new Border
+        {
+            Width=HoverSupportWidth,Height=HoverSupportHeight,CornerRadius=new CornerRadius(HoverSupportHeight/2),
+            Background=new SolidColorBrush(Color.FromArgb(1,0,0,0)),Visibility=Visibility.Collapsed
+        };
+        hoverSupport.MouseEnter+=(_,_)=>QueueHoverEvaluation();
+        hoverSupport.MouseLeave+=(_,_)=>QueueHoverEvaluation();
         pillHost.Children.Add(pill);
         var root=new Grid{ClipToBounds=false,SnapsToDevicePixels=true};
         root.Children.Add(pillHost);
+        System.Windows.Controls.Panel.SetZIndex(pillHost,1);
+        root.Children.Add(hoverSupport);
+        System.Windows.Controls.Panel.SetZIndex(hoverSupport,0);
         BuildHoverBox(root);
         Content=root;
         statusIcon.Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary));
@@ -632,6 +651,7 @@ public sealed class RecordingOverlay : ThemedWindow
         boxStack.Children.Add(BoxRow(BoxLabel("Klang",BoxGlyph("M3.5,2 V10 M8.5,2 V10",1.8)),pauseTrack));
         hoverBox.Child=boxStack;
         root.Children.Add(hoverBox);
+        System.Windows.Controls.Panel.SetZIndex(hoverBox,2);
         hoverBox.MouseEnter+=(_,_)=>QueueHoverEvaluation();
         hoverBox.MouseLeave+=(_,_)=>QueueHoverEvaluation();
         // Short open delay, then a grace period before closing: crossing the shared edge
@@ -639,13 +659,13 @@ public sealed class RecordingOverlay : ThemedWindow
         hoverOpen=new DispatcherTimer(TimeSpan.FromMilliseconds(120),DispatcherPriority.Background,(_,_)=>
         {
             hoverOpen.Stop();
-            if(pill.IsMouseOver||hoverBox.IsMouseOver)OpenHoverBox();
+            if(PointerOverPillZone||hoverBox.IsMouseOver)OpenHoverBox();
         },Dispatcher);
         hoverOpen.Stop();
         hoverClose=new DispatcherTimer(TimeSpan.FromMilliseconds(260),DispatcherPriority.Background,(_,_)=>
         {
             hoverClose.Stop();
-            if(pill.IsMouseOver||hoverBox.IsMouseOver)return;
+            if(PointerOverPillZone||hoverBox.IsMouseOver)return;
             hoverBoxDismissed=false;
             CloseHoverBox();
         },Dispatcher);
@@ -653,10 +673,11 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     /// <summary>Decides hover once the pointer move has settled, so crossing the shared edge does not flicker.</summary>
     private void QueueHoverEvaluation() => Dispatcher.BeginInvoke(EvaluateHover,DispatcherPriority.Input);
+    private bool PointerOverPillZone=>pill.IsMouseOver||hoverSupport.IsMouseOver;
     private void EvaluateHover()
     {
         if(closed||expanded)return;
-        if(pill.IsMouseOver||hoverBox.IsMouseOver)
+        if(PointerOverPillZone||hoverBox.IsMouseOver)
         {
             hoverClose.Stop();
             if(!hoverBoxOpen&&!hoverBoxDismissed&&!IsVerticalLayout)hoverOpen.Start();
@@ -1128,14 +1149,27 @@ public sealed class RecordingOverlay : ThemedWindow
             pillHost.VerticalAlignment=VerticalAlignment.Center;
             pillHost.Margin=new Thickness(0);
             pill.VerticalAlignment=VerticalAlignment.Center;
+            hoverSupport.Visibility=Visibility.Collapsed;
             return;
         }
         pillHost.Height=PillTarget(livePartialActive).Height;
+        // The invisible cushion hugs the idle bar, inside the transparent window:
+        // on the bottom zone it spans the window's 8 px bottom inset and 26 px above
+        // the pill (towards the screen centre); the top zone mirrors that.
+        var showSupport=!expanded&&!livePartialActive;
+        hoverSupport.Visibility=showSupport?Visibility.Visible:Visibility.Collapsed;
         if(controller.Settings.OverlaySnapPosition==OverlaySnapPosition.TopCenter)
         {
             pillHost.VerticalAlignment=VerticalAlignment.Top;
             pillHost.Margin=new Thickness(0,16+overhang,0,0);
             pill.VerticalAlignment=VerticalAlignment.Top;
+            if(showSupport)
+            {
+                var supportTop=Math.Max(0,16+overhang-HoverSupportBelow);
+                hoverSupport.VerticalAlignment=VerticalAlignment.Top;
+                hoverSupport.Margin=new Thickness(0,supportTop,0,0);
+                hoverSupport.Height=Math.Max(IdleHeight,Math.Min(HoverSupportHeight,ContentDrivenWindowSize(false).Height-supportTop));
+            }
         }
         else
         {
@@ -1144,6 +1178,12 @@ public sealed class RecordingOverlay : ThemedWindow
             // inside the transparent window instead of being cut at its edge.
             pillHost.Margin=new Thickness(0,0,0,8);
             pill.VerticalAlignment=VerticalAlignment.Bottom;
+            if(showSupport)
+            {
+                hoverSupport.VerticalAlignment=VerticalAlignment.Bottom;
+                hoverSupport.Margin=new Thickness(0);
+                hoverSupport.Height=HoverSupportHeight;
+            }
         }
     }
     private void ConfigureRecordingRow()

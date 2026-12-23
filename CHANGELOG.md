@@ -9,6 +9,7 @@ All notable changes to Klang are documented here. Versions follow
 - The navigation rail is permanently compact: the first destination is "Home" with a house icon, the rail never expands, and it no longer shows hover texts.
 - The tray menu is skinned like the reference menu: one near-black panel, text-only rows, inset separators and quiet shortcut hints.
 - The tray menu is much more compact now: shorter rows, smaller type, finer chevrons and its own sharply rendered row style.
+- The idle pill gets an invisible rounded hover cushion around its 46×9 bar, so the pointer catches the bar and keeps the quick settings open much more easily.
 
 ### Fixed
 - The tray menu hover was opaque yellow and unreadable; it is now a quiet Klang blue with white text.
