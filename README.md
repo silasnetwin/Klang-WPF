@@ -13,7 +13,7 @@
 </p>
 
 <p align="center">
-  Version 0.1.11 · Herausgeber: SilasNet · <a href="https://klang.silasnet.win">klang.silasnet.win</a> · <a href="https://github.com/silasnetwin/Klang-WPF">Quellcode</a>
+  Version 0.1.12 · Herausgeber: SilasNet · <a href="https://klang.silasnet.win">klang.silasnet.win</a> · <a href="https://github.com/silasnetwin/Klang-WPF">Quellcode</a>
 </p>
 
 ## Kurzüberblick
@@ -28,7 +28,7 @@ Klang ist eine native Windows-Desktop-App, die gesprochene Sprache in fertig for
 - **Flexibel:** Austauschbare lokale Modelle für Spracherkennung, Textveredelung und Sprechererkennung.
 - **Ohne Cloud-Bindung:** Modelle, Einstellungen und Daten bleiben auf dem PC. Updates laufen über offizielle GitHub-Releases mit SHA-256-Prüfsumme und nur nach Bestätigung.
 
-Klang befindet sich in aktiver Entwicklung. Die aktuelle Version 0.1.11 ist ein früher, aber vollständig lokal nutzbarer Stand. Funktionsumfang und Oberfläche können sich noch ändern; die lokale Verarbeitung ist der Kern des Designs.
+Klang befindet sich in aktiver Entwicklung. Die aktuelle Version 0.1.12 ist ein früher, aber vollständig lokal nutzbarer Stand. Funktionsumfang und Oberfläche können sich noch ändern; die lokale Verarbeitung ist der Kern des Designs.
 
 ## So funktioniert Klang
 
