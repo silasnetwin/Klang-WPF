@@ -268,8 +268,23 @@ public class ThemeTests
                     ((FrameworkElement)selection.Content).Measure(new System.Windows.Size(540, 530));
                     Assert.True(((FrameworkElement)selection.Content).DesiredSize.Height > 0);
                     selection.Close();
-                    var overlay = new RecordingOverlay(controller);
-                    // The overlay uses a transparent layered window so WPF renders rounded corners
+                    // The tray menu is skinned like the reference menu; render it for review.
+                    var trayMenu = new DesktopTrayMenu(controller, () => { }, () => { }, () => { }).Build();
+                    trayMenu.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
+                    trayMenu.Arrange(new Rect(0, 0, trayMenu.DesiredSize.Width, trayMenu.DesiredSize.Height));
+                    trayMenu.UpdateLayout();
+                    var trayArtifacts = Environment.GetEnvironmentVariable("KLANG_UI_ARTIFACTS");
+                    if (!string.IsNullOrWhiteSpace(trayArtifacts))
+                    {
+                        Directory.CreateDirectory(trayArtifacts);
+                        var trayWidth = Math.Max(1, (int)Math.Ceiling(trayMenu.DesiredSize.Width));
+                        var trayHeight = Math.Max(1, (int)Math.Ceiling(trayMenu.DesiredSize.Height));
+                        var trayBitmap = new RenderTargetBitmap(trayWidth, trayHeight, 96, 96, PixelFormats.Pbgra32);
+                        trayBitmap.Render(trayMenu);
+                        var trayEncoder = new PngBitmapEncoder(); trayEncoder.Frames.Add(BitmapFrame.Create(trayBitmap));
+                        using var trayFile = File.Create(Path.Combine(trayArtifacts, $"{theme}-TrayMenu.png")); trayEncoder.Save(trayFile);
+                    }
+                    var overlay = new RecordingOverlay(controller);                    // The overlay uses a transparent layered window so WPF renders rounded corners
                     // with antialiasing (no hard Win32 region/pixel fringing).
                     Assert.True(overlay.AllowsTransparency);
                     Assert.Equal(WindowStyle.None, overlay.WindowStyle);

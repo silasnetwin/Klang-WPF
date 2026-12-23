@@ -10,18 +10,49 @@ internal sealed class DesktopTrayMenu
     private readonly AppController c;
     private readonly Action show,exit,checkUpdates;
     internal ContextMenu? Current {get;private set;}
+    // One near-black panel with text-only rows, like the reference menu.
+    private static readonly SolidColorBrush MenuSurface=Frozen("#1C1C1E");
+    private static readonly SolidColorBrush MenuBorder=Frozen("#2E2E32");
+    private static readonly SolidColorBrush MenuInk=Frozen("#F2F2F4");
+    private static readonly SolidColorBrush MenuSecondary=Frozen("#9A9AA0");
+    private static readonly SolidColorBrush MenuHover=Frozen("#FFFFFF14");
+    private static readonly SolidColorBrush MenuLine=Frozen("#2B2B2F");
+    private static SolidColorBrush Frozen(string hex){var brush=new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));brush.Freeze();return brush;}
     internal DesktopTrayMenu(AppController controller,Action show,Action exit,Action checkUpdates)
     {c=controller;this.show=show;this.exit=exit;this.checkUpdates=checkUpdates;}
     internal ContextMenu Build()
     {
-        var menu=new ContextMenu{MinWidth=260,MaxWidth=340,MaxHeight=Math.Max(180,SystemParameters.WorkArea.Height-40)};
+        var menu=new ContextMenu
+        {
+            MinWidth=280,MaxWidth=340,MaxHeight=Math.Max(180,SystemParameters.WorkArea.Height-40),
+            Background=MenuSurface,Foreground=MenuInk,BorderBrush=MenuBorder,Padding=new Thickness(6),
+            FontFamily=Ui.Tokens.UiFont
+        };
+        // The shared templates paint through these keys; scoping them here keeps the
+        // rest of the app on its normal palette.
+        menu.Resources["Hover"]=MenuHover;
+        menu.Resources["TextSecondary"]=MenuSecondary;
+        menu.Resources["SurfaceElevated"]=MenuSurface;
+        menu.Resources["BorderStrong"]=MenuBorder;
+        menu.Resources["Ink"]=MenuInk;
+        menu.Resources["Line"]=MenuLine;
+        var separatorTemplate=new ControlTemplate(typeof(Separator));
+        var line=new FrameworkElementFactory(typeof(Border));
+        line.SetValue(FrameworkElement.HeightProperty,1d);
+        line.SetValue(Border.BackgroundProperty,MenuLine);
+        line.SetValue(FrameworkElement.MarginProperty,new Thickness(10,8,10,8));
+        separatorTemplate.VisualTree=line;
+        var separatorStyle=new Style(typeof(Separator));
+        separatorStyle.Setters.Add(new Setter(Separator.TemplateProperty,separatorTemplate));
+        menu.Resources[typeof(Separator)]=separatorStyle;
+        menu.Resources[MenuItem.SeparatorStyleKey]=separatorStyle;
         AutomationProperties.SetName(menu,"Klang menu");
         MenuItem Item(string label,Action action,bool enabled=true,string? shortcut=null)
         {
-            var item=new MenuItem{Header=label,IsEnabled=enabled,InputGestureText=shortcut??""};
+            var item=new MenuItem{Header=label,IsEnabled=enabled,InputGestureText=shortcut??"",Padding=new Thickness(10,8,10,8),FontSize=13};
             AutomationProperties.SetName(item,label);item.Click+=(_,_)=>action();menu.Items.Add(item);return item;
         }
-        menu.Items.Add(new Separator());Item("Klang öffnen",show);
+        Item("Klang öffnen",show);
         Item(c.Machine.State is OperationState.Recording or OperationState.Paused?"Finish dictation":"Start dictation",c.ToggleDictation,!c.Paused&&(!c.Busy||c.Machine.State is OperationState.Recording or OperationState.Paused),c.Settings.PlainHotkey.ToString());
         Item("Meeting",()=>c.OpenWorkspace("Meetings"));
         Item("Transkription: "+c.ProviderSummary,()=>c.OpenWorkspace("Cloud"));
