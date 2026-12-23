@@ -269,6 +269,10 @@ public class ThemeTests
                     selection.Close();
                     // The tray menu is skinned like the reference menu; render it for review.
                     var trayMenu = new DesktopTrayMenu(controller, () => { }, () => { }, () => { }).Build();
+                    // Highlight the first row so the hover fill is part of the review image.
+                    var firstItem = trayMenu.Items.OfType<MenuItem>().First();
+                    var highlightKey = typeof(MenuItem).GetField("IsHighlightedPropertyKey", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Static)?.GetValue(null) as DependencyPropertyKey;
+                    if (highlightKey is not null) firstItem.SetValue(highlightKey, true);
                     trayMenu.Measure(new System.Windows.Size(double.PositiveInfinity, double.PositiveInfinity));
                     trayMenu.Arrange(new Rect(0, 0, trayMenu.DesiredSize.Width, trayMenu.DesiredSize.Height));
                     trayMenu.UpdateLayout();

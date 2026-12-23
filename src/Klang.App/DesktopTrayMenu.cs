@@ -16,9 +16,10 @@ internal sealed class DesktopTrayMenu
     private static readonly SolidColorBrush MenuBorder=Frozen("#2E2E32");
     private static readonly SolidColorBrush MenuInk=Frozen("#F2F2F4");
     private static readonly SolidColorBrush MenuSecondary=Frozen("#9A9AA0");
-    private static readonly SolidColorBrush MenuHover=Frozen("#FFFFFF12");
+    private static readonly SolidColorBrush MenuHover=Frozen(Color.FromArgb(0x33,0x38,0xBD,0xF8));
     private static readonly SolidColorBrush MenuLine=Frozen("#2B2B2F");
     private static SolidColorBrush Frozen(string hex){var brush=new SolidColorBrush((Color)ColorConverter.ConvertFromString(hex));brush.Freeze();return brush;}
+    private static SolidColorBrush Frozen(Color color){var brush=new SolidColorBrush(color);brush.Freeze();return brush;}
     internal DesktopTrayMenu(AppController controller,Action show,Action exit,Action checkUpdates)
     {c=controller;this.show=show;this.exit=exit;this.checkUpdates=checkUpdates;}
     internal ContextMenu Build()
