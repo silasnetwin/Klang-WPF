@@ -511,24 +511,24 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         hoverBox=new Border
         {
-            Width=208,CornerRadius=new CornerRadius(14),BorderThickness=new Thickness(1),Padding=new Thickness(12,10,12,12),
+            Width=208,CornerRadius=new CornerRadius(14),BorderThickness=new Thickness(1),Padding=new Thickness(12,9,12,10),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
             Margin=new Thickness(0,0,0,IdleHeight+8),Visibility=Visibility.Collapsed,Opacity=0,
             RenderTransform=hoverBoxSlide,Background=GlassSurface,BorderBrush=GlassEdge
         };
         System.Windows.Automation.AutomationProperties.SetName(hoverBox,"Schnellzugriff");
         var boxStack=new StackPanel();
-        var boxHeader=new Grid();
-        var boxTitle=new TextBlock{Text="Schnellzugriff",FontSize=11,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center};
+        var boxHeader=new Grid{Margin=new Thickness(0,0,0,2)};
+        var boxTitle=new TextBlock{Text="Schnellzugriff",FontSize=10,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center};
         boxTitle.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
         boxHeader.Children.Add(boxTitle);
         var boxClose=new Button
         {
-            Width=18,Height=18,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
+            Width=16,Height=16,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
             HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,
             Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary)),
-            Content=Ui.Icon(Ui.CloseSvgIcon,9),
-            Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),9,Brushes.White)
+            Content=Ui.Icon(Ui.CloseSvgIcon,8),
+            Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),8,Brushes.White)
         };
         System.Windows.Automation.AutomationProperties.SetName(boxClose,"Schnellzugriff schließen");
         boxClose.Click+=(_,_)=>{hoverBoxDismissed=true;CloseHoverBox();};
@@ -539,7 +539,7 @@ public sealed class RecordingOverlay : ThemedWindow
         {
             var button=new Button
             {
-                Height=24,MinWidth=0,MinHeight=0,Padding=new Thickness(9,0,9,0),Focusable=false,IsTabStop=false,
+                Height=23,MinWidth=0,MinHeight=0,Padding=new Thickness(8,0,8,0),Focusable=false,IsTabStop=false,
                 FontSize=11,Foreground=Brushes.White,Background=Brushes.Transparent,BorderThickness=new Thickness(0),
                 VerticalAlignment=VerticalAlignment.Center,Content=text,
                 Template=FlatButtonTemplate(new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0F)),new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x26)),7,Brushes.White)
@@ -547,34 +547,34 @@ public sealed class RecordingOverlay : ThemedWindow
             button.Click+=(_,_)=>action();
             return button;
         }
-        TextBlock BoxLabel(string text)
+        Grid BoxRow(string label,params UIElement[] items)
         {
-            var label=new TextBlock{Text=text,FontSize=11,VerticalAlignment=VerticalAlignment.Center,Width=66};
-            label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-            return label;
-        }
-        StackPanel BoxRow(UIElement label,params UIElement[] items)
-        {
-            var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,9,0,0)};
-            row.Children.Add(label);
+            var row=new Grid{Margin=new Thickness(0,7,0,0)};
+            row.ColumnDefinitions.Add(new ColumnDefinition());
+            row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
+            var text=new TextBlock{Text=label,FontSize=11,VerticalAlignment=VerticalAlignment.Center};
+            text.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+            row.Children.Add(text);
+            var controls=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
             foreach(var item in items)
             {
-                if(item is FrameworkElement element)element.Margin=new Thickness(4,0,0,0);
-                row.Children.Add(item);
+                if(item is FrameworkElement element)element.Margin=new Thickness(6,0,0,0);
+                controls.Children.Add(item);
             }
+            Grid.SetColumn(controls,1);row.Children.Add(controls);
             return row;
         }
         hoverBoxTheme=BoxButton("Dunkel",()=>SetQuickTheme(controller.Settings.Theme=="Dark"?"Light":"Dark"));
         System.Windows.Automation.AutomationProperties.SetName(hoverBoxTheme,"Design wechseln");
-        hoverBoxScreen=new TextBlock{FontSize=11,VerticalAlignment=VerticalAlignment.Center,MinWidth=38,TextAlignment=TextAlignment.Center};
+        hoverBoxScreen=new TextBlock{FontSize=11,VerticalAlignment=VerticalAlignment.Center,TextAlignment=TextAlignment.Right,Margin=new Thickness(6,0,0,0)};
         hoverBoxScreen.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
         var screenButton=BoxButton("Wechseln",MoveToNextScreen);
         System.Windows.Automation.AutomationProperties.SetName(screenButton,"Monitor wechseln");
         hoverBoxPause=BoxButton("Pausieren",()=>{controller.Paused=!controller.Paused;UpdateHoverBoxState();});
         System.Windows.Automation.AutomationProperties.SetName(hoverBoxPause,"Klang pausieren oder fortsetzen");
-        boxStack.Children.Add(BoxRow(BoxLabel("Design"),hoverBoxTheme));
-        boxStack.Children.Add(BoxRow(BoxLabel("Bildschirm"),hoverBoxScreen,screenButton));
-        boxStack.Children.Add(BoxRow(BoxLabel("Klang"),hoverBoxPause));
+        boxStack.Children.Add(BoxRow("Design",hoverBoxTheme));
+        boxStack.Children.Add(BoxRow("Bildschirm",hoverBoxScreen,screenButton));
+        boxStack.Children.Add(BoxRow("Klang",hoverBoxPause));
         hoverBox.Child=boxStack;
         root.Children.Add(hoverBox);
         hoverBox.MouseEnter+=(_,_)=>QueueHoverEvaluation();
