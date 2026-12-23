@@ -76,8 +76,9 @@ public sealed class RecordingOverlay : ThemedWindow
     // Quick settings fold out above the idle pill on hover.
     private Border hoverBox=null!;
     private TextBlock hoverBoxScreen=null!;
-    private Button hoverBoxTheme=null!;
-    private Button hoverBoxPause=null!;
+    private Button hoverBoxThemeDark=null!, hoverBoxThemeLight=null!;
+    private Border hoverBoxPauseTrack=null!;
+    private System.Windows.Shapes.Ellipse hoverBoxPauseKnob=null!;
     private readonly TranslateTransform hoverBoxSlide=new(0,6);
     private DispatcherTimer hoverOpen=null!;
     private bool hoverBoxOpen, hoverBoxDismissed;
@@ -511,7 +512,7 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         hoverBox=new Border
         {
-            Width=208,CornerRadius=new CornerRadius(14),BorderThickness=new Thickness(1),Padding=new Thickness(12,9,12,10),
+            Width=208,CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(1),Padding=new Thickness(13,10,13,12),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
             Margin=new Thickness(0,0,0,IdleHeight+8),Visibility=Visibility.Collapsed,Opacity=0,
             RenderTransform=hoverBoxSlide,Background=GlassSurface,BorderBrush=GlassEdge
@@ -535,46 +536,84 @@ public sealed class RecordingOverlay : ThemedWindow
         boxHeader.Children.Add(boxClose);
         boxStack.Children.Add(boxHeader);
 
-        Button BoxButton(string text,Action action)
+        Button BoxButton(string text,Action action,ControlTemplate? template=null)
         {
             var button=new Button
             {
                 Height=23,MinWidth=0,MinHeight=0,Padding=new Thickness(8,0,8,0),Focusable=false,IsTabStop=false,
                 FontSize=11,Foreground=Brushes.White,Background=Brushes.Transparent,BorderThickness=new Thickness(0),
                 VerticalAlignment=VerticalAlignment.Center,Content=text,
-                Template=FlatButtonTemplate(new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0F)),new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x26)),7,Brushes.White)
+                Template=template??FlatButtonTemplate(new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0F)),new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x26)),7,Brushes.White)
             };
             button.Click+=(_,_)=>action();
             return button;
         }
-        Grid BoxRow(string label,params UIElement[] items)
+        // A segment paints its own Background, so the selected option can light up.
+        static ControlTemplate SegmentTemplate()
         {
-            var row=new Grid{Margin=new Thickness(0,7,0,0)};
+            var chrome=new FrameworkElementFactory(typeof(Border));
+            chrome.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));
+            chrome.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});
+            var presenter=new FrameworkElementFactory(typeof(ContentPresenter));
+            presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);
+            presenter.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
+            chrome.AppendChild(presenter);
+            return new ControlTemplate(typeof(Button)){VisualTree=chrome};
+        }
+        static UIElement BoxGlyph(string data,double thickness=1.3)
+        {
+            return new System.Windows.Shapes.Path
+            {
+                Data=Geometry.Parse(data),StrokeThickness=thickness,Width=12,Height=12,Stretch=Stretch.Uniform,
+                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
+                StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
+                Stroke=new SolidColorBrush(From(Palette.Dark.TextSecondary))
+            };
+        }
+        UIElement BoxLabel(string text,UIElement icon)
+        {
+            var stack=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
+            stack.Children.Add(icon);
+            var label=new TextBlock{Text=text,FontSize=11,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center};
+            label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+            stack.Children.Add(label);
+            return stack;
+        }
+        Grid BoxRow(UIElement label,params UIElement[] items)
+        {
+            var row=new Grid{Margin=new Thickness(0,8,0,0)};
+            row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-            var text=new TextBlock{Text=label,FontSize=11,VerticalAlignment=VerticalAlignment.Center};
-            text.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-            row.Children.Add(text);
-            var controls=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right};
+            row.Children.Add(label);
+            var controls=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
             foreach(var item in items)
             {
                 if(item is FrameworkElement element)element.Margin=new Thickness(6,0,0,0);
                 controls.Children.Add(item);
             }
-            Grid.SetColumn(controls,1);row.Children.Add(controls);
+            Grid.SetColumn(controls,2);row.Children.Add(controls);
             return row;
         }
-        hoverBoxTheme=BoxButton("Dunkel",()=>SetQuickTheme(controller.Settings.Theme=="Dark"?"Light":"Dark"));
-        System.Windows.Automation.AutomationProperties.SetName(hoverBoxTheme,"Design wechseln");
+        hoverBoxThemeDark=BoxButton("Dunkel",()=>SetQuickTheme("Dark"),SegmentTemplate());
+        hoverBoxThemeDark.Padding=new Thickness(9,0,9,0);
+        System.Windows.Automation.AutomationProperties.SetName(hoverBoxThemeDark,"Design: Dunkel");
+        hoverBoxThemeLight=BoxButton("Hell",()=>SetQuickTheme("Light"),SegmentTemplate());
+        hoverBoxThemeLight.Padding=new Thickness(9,0,9,0);
+        System.Windows.Automation.AutomationProperties.SetName(hoverBoxThemeLight,"Design: Hell");
         hoverBoxScreen=new TextBlock{FontSize=11,VerticalAlignment=VerticalAlignment.Center,TextAlignment=TextAlignment.Right,Margin=new Thickness(6,0,0,0)};
         hoverBoxScreen.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
         var screenButton=BoxButton("Wechseln",MoveToNextScreen);
         System.Windows.Automation.AutomationProperties.SetName(screenButton,"Monitor wechseln");
-        hoverBoxPause=BoxButton("Pausieren",()=>{controller.Paused=!controller.Paused;UpdateHoverBoxState();});
-        System.Windows.Automation.AutomationProperties.SetName(hoverBoxPause,"Klang pausieren oder fortsetzen");
-        boxStack.Children.Add(BoxRow("Design",hoverBoxTheme));
-        boxStack.Children.Add(BoxRow("Bildschirm",hoverBoxScreen,screenButton));
-        boxStack.Children.Add(BoxRow("Klang",hoverBoxPause));
+        var pauseTrack=new Border{Width=32,Height=18,CornerRadius=new CornerRadius(9),Cursor=System.Windows.Input.Cursors.Hand,VerticalAlignment=VerticalAlignment.Center};
+        var pauseKnob=new System.Windows.Shapes.Ellipse{Width=14,Height=14,Fill=Brushes.White,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,2,0)};
+        pauseTrack.Child=pauseKnob;
+        hoverBoxPauseTrack=pauseTrack;hoverBoxPauseKnob=pauseKnob;
+        System.Windows.Automation.AutomationProperties.SetName(pauseTrack,"Klang pausieren oder fortsetzen");
+        pauseTrack.MouseLeftButtonUp+=(_,_)=>{controller.Paused=!controller.Paused;UpdateHoverBoxState();};
+        boxStack.Children.Add(BoxRow(BoxLabel("Design",BoxGlyph("M6,3.8 A2.2,2.2 0 1 0 6,8.2 A2.2,2.2 0 1 0 6,3.8 M6,0.8 V2 M6,10 V11.2 M0.8,6 H2 M10,6 H11.2 M2.3,2.3 L3.2,3.2 M8.8,8.8 L9.7,9.7 M9.7,2.3 L8.8,3.2 M3.2,8.8 L2.3,9.7")),hoverBoxThemeDark,hoverBoxThemeLight));
+        boxStack.Children.Add(BoxRow(BoxLabel("Bildschirm",BoxGlyph("M1,2 H11 V8 H1 Z M4,11 H8 M6,8 V11")),hoverBoxScreen,screenButton));
+        boxStack.Children.Add(BoxRow(BoxLabel("Klang",BoxGlyph("M3.5,2 V10 M8.5,2 V10",1.8)),pauseTrack));
         hoverBox.Child=boxStack;
         root.Children.Add(hoverBox);
         hoverBox.MouseEnter+=(_,_)=>QueueHoverEvaluation();
@@ -635,11 +674,18 @@ public sealed class RecordingOverlay : ThemedWindow
     private void UpdateHoverBoxState()
     {
         var dark=controller.Settings.Theme switch{"Dark"=>true,"Light"=>false,_=>PaletteService.IsWindowsDark()};
-        hoverBoxTheme.Content=dark?"Dunkel":"Hell";
-        hoverBoxPause.Content=controller.Paused?"Fortsetzen":"Pausieren";
+        PaintSegment(hoverBoxThemeDark,dark);
+        PaintSegment(hoverBoxThemeLight,!dark);
+        hoverBoxPauseTrack.Background=new SolidColorBrush(controller.Paused?Alpha(Palette.Dark.Accent,0xE6):Alpha(Palette.Dark.TextPrimary,0x1F));
+        hoverBoxPauseKnob.HorizontalAlignment=controller.Paused?HorizontalAlignment.Right:HorizontalAlignment.Left;
         var screens=System.Windows.Forms.Screen.AllScreens;
         var index=screens.Length>0?Array.IndexOf(screens,System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position)):-1;
         hoverBoxScreen.Text=screens.Length>1?$"{Math.Max(0,index)+1} / {screens.Length}":"1";
+    }
+    private static void PaintSegment(Button button,bool selected)
+    {
+        button.Background=new SolidColorBrush(selected?Alpha(Palette.Dark.Accent,0x38):Colors.Transparent);
+        button.Foreground=selected?Brushes.White:new SolidColorBrush(From(Palette.Dark.TextSecondary));
     }
     private void SetQuickTheme(string theme)
     {
