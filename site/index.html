@@ -1,0 +1,584 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Changelog · Klang</title>
+<meta name="description" content="Alles Neue, Verbesserte und Behobene in Klang – Version für Version.">
+<meta name="theme-color" content="#0C0E12">
+<meta property="og:title" content="Klang · Changelog">
+<meta property="og:description" content="Alles Neue, Verbesserte und Behobene in Klang – Version für Version.">
+<meta property="og:type" content="website">
+<link rel="icon" href="assets/favicon.ico">
+<style>
+:root{
+  color-scheme:dark;
+  --bg:#0C0E12;
+  --surface:#12151C;
+  --surface-2:#171B23;
+  --elevated:#1B1F2A;
+  --line:#202634;
+  --line-strong:#2A3040;
+  --ink:#F3F4F6;
+  --muted:#9AA3B2;
+  --faint:#6B7280;
+  --accent:#38BDF8;
+  --accent-strong:#7DD3FC;
+  --accent-soft:rgba(56,189,248,.13);
+  --green:#4ADE80;
+  --green-soft:rgba(74,222,128,.13);
+  --amber:#FBBF24;
+  --amber-soft:rgba(251,191,36,.13);
+  --radius:20px;
+  --font:"Segoe UI Variable Text","Segoe UI",system-ui,-apple-system,"Helvetica Neue",sans-serif;
+  --display:"Segoe UI Variable Display","Segoe UI",system-ui,-apple-system,sans-serif;
+  --mono:"Cascadia Code","Cascadia Mono",Consolas,ui-monospace,monospace;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+html{scroll-behavior:smooth}
+@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}}
+body{
+  margin:0;background:var(--bg);color:var(--ink);
+  font-family:var(--font);font-size:15px;line-height:1.55;
+  -webkit-font-smoothing:antialiased;text-rendering:optimizeLegibility;
+}
+body::before{
+  content:"";position:fixed;inset:0;z-index:-1;pointer-events:none;
+  background:
+    radial-gradient(1100px 520px at 50% -8%, rgba(56,189,248,.12), transparent 62%),
+    radial-gradient(800px 420px at 88% -4%, rgba(125,211,252,.07), transparent 60%),
+    radial-gradient(700px 500px at 8% 10%, rgba(56,189,248,.045), transparent 55%);
+}
+a{color:inherit}
+.wrap{width:100%;max-width:960px;margin:0 auto;padding:0 24px}
+.skip{position:absolute;left:-9999px;top:0;background:var(--accent);color:#08111A;padding:8px 14px;border-radius:0 0 10px 0;font-weight:600;z-index:100}
+.skip:focus{left:0}
+
+/* ---------- Hero ---------- */
+.hero{padding:64px 0 30px}
+.brand{display:inline-flex;align-items:center;gap:10px;text-decoration:none}
+.brand img{display:block;width:34px;height:34px;border-radius:9px}
+.brand-name{font-family:var(--display);font-size:18px;font-weight:650;letter-spacing:-.02em}
+.brand-sub{font-size:12px;color:var(--faint);letter-spacing:.02em;margin-top:2px}
+.eyebrow{margin:44px 0 6px;font-size:11.5px;font-weight:700;letter-spacing:.16em;text-transform:uppercase;color:var(--accent-strong)}
+.hero h1{
+  margin:0;font-family:var(--display);font-weight:680;letter-spacing:-.045em;line-height:.98;
+  font-size:clamp(46px,9vw,84px);
+  background:linear-gradient(180deg,var(--ink) 30%,#A9B4C4 100%);
+  -webkit-background-clip:text;background-clip:text;color:transparent;
+}
+.lede{margin:18px 0 0;max-width:580px;font-size:17px;color:var(--muted)}
+.hero-meta{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:24px 0 0;font-size:13px;color:var(--faint)}
+.hero-meta strong{color:var(--ink);font-family:var(--mono);font-weight:600;font-size:12.5px}
+.pulse{width:7px;height:7px;border-radius:50%;background:var(--green);box-shadow:0 0 0 0 rgba(74,222,128,.5);animation:pulse 2.4s ease-out infinite}
+@keyframes pulse{0%{box-shadow:0 0 0 0 rgba(74,222,128,.45)}70%{box-shadow:0 0 0 7px rgba(74,222,128,0)}100%{box-shadow:0 0 0 0 rgba(74,222,128,0)}}
+@media (prefers-reduced-motion:reduce){.pulse{animation:none}}
+.sep{opacity:.45}
+
+/* ---------- Toolbar ---------- */
+.toolbar{
+  position:sticky;top:0;z-index:20;
+  background:rgba(12,14,18,.78);
+  backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
+  border-bottom:1px solid var(--line);
+}
+.toolbar-inner{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap;padding-top:13px;padding-bottom:13px}
+.chips{display:flex;gap:8px;flex-wrap:wrap}
+.chip{
+  appearance:none;border:1px solid var(--line);background:transparent;color:var(--muted);
+  padding:6px 12px;border-radius:999px;font:600 12.5px var(--font);cursor:pointer;
+  display:inline-flex;align-items:center;gap:7px;transition:color .18s,border-color .18s,background .18s;
+}
+.chip:hover{border-color:var(--line-strong);color:var(--ink)}
+.chip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
+.chip.is-active{background:var(--accent-soft);border-color:rgba(56,189,248,.45);color:var(--accent-strong)}
+.chip[data-filter="improved"].is-active{background:var(--green-soft);border-color:rgba(74,222,128,.4);color:var(--green)}
+.chip[data-filter="fixed"].is-active{background:var(--amber-soft);border-color:rgba(251,191,36,.4);color:var(--amber)}
+.chip-count{font-family:var(--mono);font-size:10.5px;opacity:.75}
+.search{
+  display:flex;align-items:center;gap:8px;min-width:240px;flex:0 1 280px;
+  border:1px solid var(--line);border-radius:999px;padding:6px 12px;
+  background:rgba(255,255,255,.02);color:var(--faint);transition:border-color .18s,box-shadow .18s;
+}
+.search:focus-within{border-color:rgba(56,189,248,.45);box-shadow:0 0 0 3px rgba(56,189,248,.10)}
+.search svg{flex:none}
+.search input{border:0;background:transparent;color:var(--ink);font:inherit;font-size:13px;outline:none;width:100%}
+.search input::placeholder{color:var(--faint)}
+.result-line{margin:0 auto;padding-top:14px;padding-bottom:0;font-size:12px;color:var(--faint);min-height:1px}
+.result-line:empty{display:none}
+
+/* ---------- Timeline ---------- */
+main{padding-bottom:20px}
+.timeline{list-style:none;margin:22px 0 0;padding:0;display:grid;gap:22px}
+.release{position:relative;padding-left:36px}
+.release::before{
+  content:"";position:absolute;left:10px;top:34px;bottom:-22px;width:1px;
+  background:linear-gradient(180deg,var(--line-strong),rgba(42,48,64,0));
+}
+.release:last-child::before{display:none}
+.release::after{
+  content:"";position:absolute;left:5px;top:25px;width:11px;height:11px;border-radius:50%;
+  background:var(--bg);border:2px solid var(--line-strong);transition:border-color .2s,box-shadow .2s;
+}
+.release[data-latest]::after{background:var(--accent);border-color:var(--accent);box-shadow:0 0 0 5px var(--accent-soft)}
+.card{
+  background:linear-gradient(180deg,rgba(255,255,255,.028),rgba(255,255,255,.008)),var(--surface);
+  border:1px solid var(--line);border-radius:var(--radius);padding:22px 24px 20px;
+  box-shadow:0 1px 0 rgba(255,255,255,.03) inset,0 24px 60px -40px rgba(0,0,0,.9);
+  transition:border-color .2s;
+}
+.card:hover{border-color:var(--line-strong)}
+.release[data-latest] .card{
+  border-color:rgba(56,189,248,.32);
+  box-shadow:0 0 0 1px rgba(56,189,248,.06),0 30px 80px -44px rgba(56,189,248,.4);
+}
+.release-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:4px}
+.version{font-family:var(--mono);font-size:19px;font-weight:600;letter-spacing:-.02em;margin:0;color:var(--ink)}
+.release[data-latest] .version{color:var(--accent-strong)}
+.release time{font-size:12.5px;color:var(--faint)}
+.badge{
+  font-size:10px;font-weight:700;letter-spacing:.09em;text-transform:uppercase;
+  padding:3px 8px;border-radius:999px;border:1px solid transparent;line-height:1.4;
+}
+.badge.latest{color:#08111A;background:var(--accent)}
+.badge.highlight{color:var(--accent-strong);background:var(--accent-soft);border-color:rgba(56,189,248,.3)}
+.anchor{
+  margin-left:auto;text-decoration:none;color:var(--faint);font-family:var(--mono);font-size:13px;
+  opacity:0;transition:opacity .15s,color .15s;padding:2px 4px;border-radius:6px;
+}
+.card:hover .anchor,.anchor:focus-visible{opacity:1}
+.anchor:hover{color:var(--accent-strong)}
+
+.group{
+  display:grid;grid-template-columns:118px minmax(0,1fr);gap:16px;
+  padding:14px 0;border-top:1px solid rgba(255,255,255,.045);
+}
+.group:first-of-type{border-top:0;padding-top:10px}
+.group:last-child{padding-bottom:2px}
+.group-title{
+  display:flex;align-items:center;gap:8px;margin:3px 0 0;
+  font-size:11px;font-weight:700;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);
+}
+.dot{width:7px;height:7px;border-radius:50%;flex:none}
+.group[data-group="new"] .dot{background:var(--accent);box-shadow:0 0 10px rgba(56,189,248,.6)}
+.group[data-group="improved"] .dot{background:var(--green);box-shadow:0 0 10px rgba(74,222,128,.4)}
+.group[data-group="fixed"] .dot{background:var(--amber);box-shadow:0 0 10px rgba(251,191,36,.4)}
+.entries{list-style:none;margin:0;padding:0;display:grid;gap:9px}
+.entry{position:relative;padding-left:16px;font-size:14.5px;color:var(--muted);max-width:72ch}
+.entry::before{
+  content:"";position:absolute;left:1px;top:.66em;width:5px;height:5px;border-radius:1px;
+  transform:rotate(45deg);background:var(--line-strong);
+}
+.entry strong{color:var(--ink);font-weight:600}
+.entry code{
+  font-family:var(--mono);font-size:.86em;color:var(--accent-strong);
+  background:rgba(56,189,248,.08);border:1px solid rgba(56,189,248,.14);
+  padding:1px 5px;border-radius:5px;white-space:nowrap;
+}
+.release.reveal{opacity:0;transform:translateY(10px)}
+@keyframes rise{from{opacity:0;transform:translateY(10px)}to{opacity:1;transform:none}}
+.release{animation:rise .45s ease both}
+@media (prefers-reduced-motion:reduce){.release{animation:none}}
+
+.empty{
+  margin:26px 0 0;padding:26px;border:1px dashed var(--line-strong);border-radius:var(--radius);
+  color:var(--muted);text-align:center;
+}
+.empty button{
+  margin-left:6px;appearance:none;border:0;background:none;color:var(--accent-strong);
+  font:inherit;font-weight:600;cursor:pointer;text-decoration:underline;text-underline-offset:3px;
+}
+
+/* ---------- Footer ---------- */
+footer{margin-top:56px;border-top:1px solid var(--line);padding:26px 0 40px;font-size:13px;color:var(--faint)}
+.footer-inner{display:flex;justify-content:space-between;align-items:center;gap:16px;flex-wrap:wrap}
+.footer-brand{display:flex;align-items:center;gap:9px}
+.footer-brand img{width:20px;height:20px;border-radius:6px;opacity:.9}
+footer nav{display:flex;gap:18px;flex-wrap:wrap}
+footer a{color:var(--muted);text-decoration:none;transition:color .15s}
+footer a:hover{color:var(--accent-strong)}
+
+@media (max-width:640px){
+  .hero{padding-top:44px}
+  .release{padding-left:24px}
+  .release::before{left:5px}
+  .release::after{left:0}
+  .card{padding:18px 18px 16px}
+  .group{grid-template-columns:1fr;gap:7px}
+  .search{flex:1 1 100%;min-width:0}
+  .anchor{display:none}
+}
+</style>
+</head>
+<body>
+<a class="skip" href="#main">Zum Inhalt springen</a>
+
+<header class="hero">
+  <div class="wrap">
+    <a class="brand" href="https://klang.silasnet.win" aria-label="Klang – Startseite">
+      <img src="assets/klang-logo.png" alt="" width="34" height="34">
+      <span class="brand-name">Klang</span>
+      <span class="brand-sub">für Windows</span>
+    </a>
+    <p class="eyebrow">Release Notes · SilasNet</p>
+    <h1>Changelog</h1>
+    <p class="lede">Alles Neue, Verbesserte und Behobene – Version für Version. Deine Worte. Fertig formuliert.</p>
+    <p class="hero-meta"><span class="pulse" aria-hidden="true"></span> Aktuell <strong>v0.1.10</strong> <span class="sep">·</span> 23. Dezember 2026</p>
+  </div>
+</header>
+
+<main id="main">
+  <div class="toolbar">
+    <div class="wrap toolbar-inner">
+      <div class="chips" role="group" aria-label="Einträge filtern">
+        <button type="button" class="chip is-active" data-filter="all" aria-pressed="true">Alle <span class="chip-count"></span></button>
+        <button type="button" class="chip" data-filter="new" aria-pressed="false">Neu <span class="chip-count"></span></button>
+        <button type="button" class="chip" data-filter="improved" aria-pressed="false">Verbessert <span class="chip-count"></span></button>
+        <button type="button" class="chip" data-filter="fixed" aria-pressed="false">Behoben <span class="chip-count"></span></button>
+      </div>
+      <label class="search">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
+        <input id="search" type="search" placeholder="Im Changelog suchen …" autocomplete="off" aria-label="Im Changelog suchen">
+      </label>
+    </div>
+  </div>
+  <p class="wrap result-line" id="result" aria-live="polite"></p>
+
+  <div class="wrap">
+    <ol class="timeline">
+
+      <li class="release" id="v0-1-10" data-latest>
+        <article class="card">
+          <header class="release-head">
+            <h2 class="version">v0.1.10</h2>
+            <span class="badge latest">Neueste</span>
+            <time datetime="2026-12-23">23. Dezember 2026</time>
+            <a class="anchor" href="#v0-1-10" aria-label="Direktlink zu v0.1.10">#</a>
+          </header>
+          <section class="group" data-group="improved">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Verbessert</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="improved"><strong>Die Pill folgt dem Mauszeiger.</strong> Im Leerlauf erscheint sie auf dem Monitor, über dem die Maus ist, und wechselt live mit, sobald der Zeiger auf einen anderen Bildschirm wandert. Während eines Diktats bleibt sie am Monitor des Zielfensters.</li>
+            </ul>
+          </section>
+        </article>
+      </li>
+
+      <li class="release" id="v0-1-9">
+        <article class="card">
+          <header class="release-head">
+            <h2 class="version">v0.1.9</h2>
+            <span class="badge highlight">Highlight</span>
+            <time datetime="2026-12-22">22. Dezember 2026</time>
+            <a class="anchor" href="#v0-1-9" aria-label="Direktlink zu v0.1.9">#</a>
+          </header>
+          <section class="group" data-group="new">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Neu</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="new"><strong>Neues Studio-Design.</strong> Hauptansicht, Verlauf, Dateien, Insights und Einstellungen wurden mit Glasflächen, zentralen Design-Tokens, ruhiger Sidebar und durchgängigem Karten-Layout neu aufgebaut.</li>
+              <li class="entry" data-tag="new"><strong>Debug-Suffix</strong> <code>[SEC: … | Confidence: …]</code> direkt am eingefügten Text – dauerhaft pro Verlaufseintrag gespeichert.</li>
+            </ul>
+          </section>
+          <section class="group" data-group="improved">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Verbessert</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="improved"><strong>Aufnahme-Pill überarbeitet:</strong> 10-Balken-Visualizer, Pause/Fortsetzen und konstante Breite. Beim Pausieren bleibt die Wellenform als flache Basislinie sichtbar.</li>
+              <li class="entry" data-tag="improved"><strong>Smart Cleanup</strong> löst Selbstkorrekturen standardmäßig über Groq auf, wenn ein Key hinterlegt ist. Der Offline-Fallback deckt jetzt auch Zahlen, Einheiten, Namen und einfache Satzkorrekturen ab.</li>
+            </ul>
+          </section>
+          <section class="group" data-group="fixed">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Behoben</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="fixed"><strong>Live-Chunker</strong> verwerfen fremdsprachige Halluzinationen lokaler Whisper-Modelle – im Zweifel wird die komplette Aufnahme neu transkribiert.</li>
+              <li class="entry" data-tag="fixed">Groß-/Kleinschreibung beim Zusammenführen von Chunks und nach Kommas.</li>
+            </ul>
+          </section>
+        </article>
+      </li>
+
+      <li class="release" id="v0-1-8">
+        <article class="card">
+          <header class="release-head">
+            <h2 class="version">v0.1.8</h2>
+            <time datetime="2026-12-22">22. Dezember 2026</time>
+            <a class="anchor" href="#v0-1-8" aria-label="Direktlink zu v0.1.8">#</a>
+          </header>
+          <section class="group" data-group="new">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Neu</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="new"><strong>Debug-Modus</strong> speichert Sekunden und Confidence pro Verlaufseintrag und hängt das Suffix in eckigen Klammern an den eingefügten Text.</li>
+            </ul>
+          </section>
+          <section class="group" data-group="improved">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Verbessert</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="improved"><strong>Smart Cleanup</strong> mit erweitertem Offline-Fallback für Zahlen, Einheiten, Namen und Sätze.</li>
+              <li class="entry" data-tag="improved">Die Modellauswahl zeigt Latenz und gemessene Referenz-Genauigkeit pro Modell.</li>
+            </ul>
+          </section>
+          <section class="group" data-group="fixed">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Behoben</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="fixed">Fremdsprachige Halluzinationen aus Hintergrund-Chunks lokaler Whisper-Modelle.</li>
+              <li class="entry" data-tag="fixed">Groß-/Kleinschreibung an Chunk-Grenzen und nach Kommas.</li>
+            </ul>
+          </section>
+        </article>
+      </li>
+
+      <li class="release" id="v0-1-7">
+        <article class="card">
+          <header class="release-head">
+            <h2 class="version">v0.1.7</h2>
+            <time datetime="2026-12-21">21. Dezember 2026</time>
+            <a class="anchor" href="#v0-1-7" aria-label="Direktlink zu v0.1.7">#</a>
+          </header>
+          <section class="group" data-group="new">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Neu</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="new"><strong>Whisper-Token-Confidence</strong> in der Debug-Zeile (<code>| SEC: 0,4s | Confidence: 94%</code>).</li>
+              <li class="entry" data-tag="new"><strong>Eingebettetes deutsches Referenzsample:</strong> Nach der Nutzung eines Modells misst Klang die echte Wort-Genauigkeit (100 % − WER) und cached sie mit den Timings in <code>hardware-calibration.json</code>.</li>
+              <li class="entry" data-tag="new">Die Modellauswahl auf Home zeigt die gemessene Genauigkeit, sobald sie vorliegt.</li>
+              <li class="entry" data-tag="new">Auch Groqs Segment-Log-Wahrscheinlichkeiten werden zu einem Confidence-Wert.</li>
+            </ul>
+          </section>
+          <section class="group" data-group="improved">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Verbessert</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="improved"><strong>Debug-Modus</strong> hängt sein Suffix an den eingefügten Text; Verlauf und Kopieren behalten den sauberen Transkript.</li>
+            </ul>
+          </section>
+        </article>
+      </li>
+
+      <li class="release" id="v0-1-6">
+        <article class="card">
+          <header class="release-head">
+            <h2 class="version">v0.1.6</h2>
+            <span class="badge highlight">Highlight</span>
+            <time datetime="2026-12-21">21. Dezember 2026</time>
+            <a class="anchor" href="#v0-1-6" aria-label="Direktlink zu v0.1.6">#</a>
+          </header>
+          <section class="group" data-group="new">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Neu</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="new">Optionale <strong>Groq-Cloud-Transkription</strong> mit DPAPI-geschütztem Key und automatischem lokalen Fallback.</li>
+              <li class="entry" data-tag="new"><strong>Sprecher-Diarisierung (WeSpeaker)</strong> für Meetings, opt-in Diktat-Turns und sprecherbeschriftete Datei-Exporte.</li>
+              <li class="entry" data-tag="new">Gesprochene <strong>Selbstkorrekturen und Satzzeichen</strong>, Diktat-Befehle am Ende sowie E-Mail- und Chat-Formatierung.</li>
+              <li class="entry" data-tag="new"><strong>Debug-Modus-Metriken</strong> in Home und Modell-Geschwindigkeitskalibrierung pro PC.</li>
+              <li class="entry" data-tag="new">Automatische <strong>Update-Prüfung</strong> mit Installieren-/Benachrichtigen-Dialog.</li>
+            </ul>
+          </section>
+          <section class="group" data-group="improved">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Verbessert</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="improved">Studio-Dark-Shell, vereinfachtes Diktat-Home und vierteiliger Einstellungs-Workspace.</li>
+              <li class="entry" data-tag="improved">Whisper-Thread-Cap auf 16 erhöht, zweistufige Audio-Vorbereitung, Chunks werden während der Aufnahme transkribiert.</li>
+              <li class="entry" data-tag="improved">Modellkatalog mit Geschwindigkeitsklassen und Filter „nur schnelle Modelle“.</li>
+            </ul>
+          </section>
+          <section class="group" data-group="fixed">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Behoben</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="fixed">Seitliche Pill abgeschnitten und saisonales Zubehör falsch ausgerichtet.</li>
+              <li class="entry" data-tag="fixed">Schreib-Race der Einstellungen, Fokus-Wiederherstellung bei langen Diktaten; fehlgeschlagenes Einfügen behält den Text in der Zwischenablage.</li>
+              <li class="entry" data-tag="fixed">Latenz-Labels der Modellauswahl, zuverlässiges Kopieren und die Debug-Zeitzeile.</li>
+            </ul>
+          </section>
+        </article>
+      </li>
+
+      <li class="release" id="v0-1-5">
+        <article class="card">
+          <header class="release-head">
+            <h2 class="version">v0.1.5</h2>
+            <time datetime="2026-12-21">21. Dezember 2026</time>
+            <a class="anchor" href="#v0-1-5" aria-label="Direktlink zu v0.1.5">#</a>
+          </header>
+          <section class="group" data-group="improved">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Verbessert</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="improved">Interne Wartung: Pull-Request-Vorlage für Beiträge ergänzt.</li>
+            </ul>
+          </section>
+        </article>
+      </li>
+
+      <li class="release" id="v0-1-4">
+        <article class="card">
+          <header class="release-head">
+            <h2 class="version">v0.1.4</h2>
+            <span class="badge highlight">Highlight</span>
+            <time datetime="2026-12-19">19. Dezember 2026</time>
+            <a class="anchor" href="#v0-1-4" aria-label="Direktlink zu v0.1.4">#</a>
+          </header>
+          <section class="group" data-group="new">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Neu</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="new"><strong>Studio-UI-Redesign</strong> der Desktop-Oberfläche (Beitrag von @syphon161).</li>
+              <li class="entry" data-tag="new"><strong>Groq-Cloud-Provider</strong> für schnelle Transkription.</li>
+              <li class="entry" data-tag="new"><strong>Auto-Updater</strong> mit Update-Prüfung und Installation.</li>
+            </ul>
+          </section>
+        </article>
+      </li>
+
+      <li class="release" id="v0-1-3">
+        <article class="card">
+          <header class="release-head">
+            <h2 class="version">v0.1.3</h2>
+            <time datetime="2026-10-22">22. Oktober 2026</time>
+            <a class="anchor" href="#v0-1-3" aria-label="Direktlink zu v0.1.3">#</a>
+          </header>
+          <section class="group" data-group="new">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Neu</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="new"><strong>Readiness-Modell</strong> mit klaren Bezeichnungen und Erklärungen, Diagnose-Timings und 20 Regressionstests.</li>
+            </ul>
+          </section>
+          <section class="group" data-group="improved">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Verbessert</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="improved">Nativer Windows-Titelbar mit thematischer Caption, Rahmen und Ecken-Präferenz.</li>
+              <li class="entry" data-tag="improved">Eine Palette für das ganze Programm (<code>Palette.cs</code>); Dark ist Standard, eine bestehende Wahl bleibt erhalten.</li>
+              <li class="entry" data-tag="improved">Blaue Marke statt grüner Gradienten.</li>
+              <li class="entry" data-tag="improved">Kompaktere Overview-, Models- und Settings-Seiten; das Fenster öffnet nie größer als der Bildschirm.</li>
+            </ul>
+          </section>
+          <section class="group" data-group="fixed">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Behoben</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="fixed"><strong>Das Fenster friert beim Start eines Diktats nicht mehr ein.</strong> Der Deadlock zwischen Automatisierungs- und UI-Thread ist aufgelöst; fremde Apps werden mit hartem Timeout auf einem eigenen Thread inspiziert.</li>
+              <li class="entry" data-tag="fixed"><strong>Kein endloses „Wird vorbereitet“ mehr:</strong> Ein fehlendes Sprachmodell ist ein klarer Zustand mit Link zur Modellseite statt eines stillen Downloads.</li>
+              <li class="entry" data-tag="fixed">Das Fenster erscheint zuerst, Engine- und Modellarbeit läuft danach; Startphasen werden im Diagnose-Log festgehalten.</li>
+              <li class="entry" data-tag="fixed">Ein hängendes Audiogerät blockiert den Aufnahme-Start nicht mehr.</li>
+              <li class="entry" data-tag="fixed">Runde Overlay-Ecken bei jedem Treiber – ein opakes, abgerundetes Fenster statt schwarzer Ecken.</li>
+            </ul>
+          </section>
+        </article>
+      </li>
+
+      <li class="release" id="v0-1-2">
+        <article class="card">
+          <header class="release-head">
+            <h2 class="version">v0.1.2</h2>
+            <time datetime="2026-10-05">5. Oktober 2026</time>
+            <a class="anchor" href="#v0-1-2" aria-label="Direktlink zu v0.1.2">#</a>
+          </header>
+          <section class="group" data-group="new">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Neu</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="new">Hardware-Erkennung mit automatischem Sprachprofil.</li>
+              <li class="entry" data-tag="new">Voice Activity Detection, die führende und abschließende Stille trimmt.</li>
+              <li class="entry" data-tag="new">Gesprochene Formatierungsbefehle und Übersetzung am Ende.</li>
+              <li class="entry" data-tag="new">Vektorbasierte Icon-Pipeline für alle Windows-Icongrößen.</li>
+            </ul>
+          </section>
+          <section class="group" data-group="fixed">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Behoben</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="fixed">Automatische Spracherkennung lieferte vor der Transkription zurück und erzeugte keinen Text.</li>
+              <li class="entry" data-tag="fixed">Ein lesbarer Enum-Name in <code>settings.json</code> setzt die Konfiguration nicht mehr komplett zurück.</li>
+            </ul>
+          </section>
+        </article>
+      </li>
+
+      <li class="release" id="v0-1-0">
+        <article class="card">
+          <header class="release-head">
+            <h2 class="version">v0.1.0</h2>
+            <time datetime="2026-09-28">28. September 2026</time>
+            <a class="anchor" href="#v0-1-0" aria-label="Direktlink zu v0.1.0">#</a>
+          </header>
+          <section class="group" data-group="new">
+            <h3 class="group-title"><span class="dot" aria-hidden="true"></span>Neu</h3>
+            <ul class="entries">
+              <li class="entry" data-tag="new">Erster interner Build der Klang-Shell: Diktat, Verlauf, Modelle, Meeting-Aufnahme, lokales Umschreiben und Updater-Gerüst.</li>
+            </ul>
+          </section>
+        </article>
+      </li>
+
+    </ol>
+
+    <div class="empty" id="empty" hidden>
+      Keine Einträge gefunden. <button type="button" id="reset">Filter zurücksetzen</button>
+    </div>
+  </div>
+</main>
+
+<footer>
+  <div class="wrap footer-inner">
+    <div class="footer-brand">
+      <img src="assets/klang-logo.png" alt="" width="20" height="20">
+      <span>Klang · ein Produkt von SilasNet · © 2026</span>
+    </div>
+    <nav aria-label="Weiterführende Links">
+      <a href="https://github.com/silasnetwin/Klang-WPF/releases" target="_blank" rel="noopener">Releases</a>
+      <a href="https://github.com/silasnetwin/Klang-WPF" target="_blank" rel="noopener">GitHub</a>
+      <a href="https://klang.silasnet.win" target="_blank" rel="noopener">klang.silasnet.win</a>
+    </nav>
+  </div>
+</footer>
+
+<script>
+(() => {
+  const chips = [...document.querySelectorAll('.chip')];
+  const entries = [...document.querySelectorAll('.entry')];
+  const groups = [...document.querySelectorAll('.group')];
+  const releases = [...document.querySelectorAll('.release')];
+  const search = document.getElementById('search');
+  const result = document.getElementById('result');
+  const empty = document.getElementById('empty');
+  const reset = document.getElementById('reset');
+  let filter = 'all';
+
+  // Count per category once, then show it on the chips.
+  const counts = { all: entries.length, new: 0, improved: 0, fixed: 0 };
+  entries.forEach(entry => counts[entry.dataset.tag]++);
+  chips.forEach(chip => { chip.querySelector('.chip-count').textContent = counts[chip.dataset.filter] || 0; });
+
+  const apply = () => {
+    const term = search.value.trim().toLowerCase();
+    let visible = 0;
+    entries.forEach(entry => {
+      const tagOk = filter === 'all' || entry.dataset.tag === filter;
+      const textOk = !term || entry.textContent.toLowerCase().includes(term);
+      const show = tagOk && textOk;
+      entry.hidden = !show;
+      if (show) visible++;
+    });
+    groups.forEach(group => { group.hidden = ![...group.querySelectorAll('.entry')].some(entry => !entry.hidden); });
+    releases.forEach(release => { release.hidden = ![...release.querySelectorAll('.entry')].some(entry => !entry.hidden); });
+    empty.hidden = visible > 0;
+    result.textContent = visible === entries.length ? '' : `${visible} von ${entries.length} Einträgen`;
+  };
+
+  chips.forEach(chip => chip.addEventListener('click', () => {
+    filter = chip.dataset.filter;
+    chips.forEach(other => {
+      const active = other === chip;
+      other.classList.toggle('is-active', active);
+      other.setAttribute('aria-pressed', String(active));
+    });
+    apply();
+  }));
+
+  search.addEventListener('input', apply);
+  reset.addEventListener('click', () => {
+    search.value = '';
+    filter = 'all';
+    chips.forEach(chip => {
+      const active = chip.dataset.filter === 'all';
+      chip.classList.toggle('is-active', active);
+      chip.setAttribute('aria-pressed', String(active));
+    });
+    apply();
+  });
+
+})();
+</script>
+</body>
+</html>
