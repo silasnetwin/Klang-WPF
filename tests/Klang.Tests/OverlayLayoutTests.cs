@@ -486,6 +486,7 @@ public sealed class OverlayLayoutTests
             var (_, pill, _) = LayOut(overlay);
             Assert.Equal(RecordingOverlay.IdleWidth, pill.ActualWidth, 1);
             Assert.Equal(RecordingOverlay.IdleHeight, pill.ActualHeight, 1);
+            SaveOverlayPreview(overlay, "overlay-idle-rest-preview.png");
             // Hover unfolds the capsule with the mic and the menu button.
             overlay.SetIdleHover(true);
             Pump(TimeSpan.FromMilliseconds(220));
@@ -519,6 +520,9 @@ public sealed class OverlayLayoutTests
             overlay.SetState(OperationState.Recording);
             overlay.SetIdleHover(true);
             Assert.False(overlay.IdleControlsVisible);
+            Pump(TimeSpan.FromMilliseconds(300));
+            LayOut(overlay);
+            SaveOverlayPreview(overlay, "overlay-recording-preview.png");
             overlay.SetState(OperationState.Idle);
         }
         finally { overlay.Close(); }

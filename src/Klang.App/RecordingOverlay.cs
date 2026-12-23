@@ -1114,13 +1114,12 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.Background=GlassSurface;
         pill.BorderBrush=GlassEdge;
         pill.BorderThickness=new Thickness(1);
-        pill.Effect=CreateShadow();
+        pill.Effect=null;
         waveform.Visibility=Visibility.Visible;
         statusIcon.Visibility=Visibility.Visible;
         caption.Foreground=Brushes.White;detail.Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary));
         if(IsVisible&&!pointerDown)PositionOverlay();
     }
-    private static System.Windows.Media.Effects.DropShadowEffect CreateShadow()=>new(){Color=Colors.Black,BlurRadius=24,ShadowDepth=6,Direction=270,Opacity=.45};
     /// <summary>Glass surface: the Stitch capsule, a near-opaque low surface over the desktop.</summary>
     private static LinearGradientBrush CreateGlassSurface()
     {
@@ -1267,7 +1266,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.Background=GlassSurface;
         pill.BorderBrush=GlassEdge;
         pill.BorderThickness=new Thickness(1);
-        pill.Effect=CreateShadow();
+        pill.Effect=null;
         var animated=IsVisible&&SystemParameters.ClientAreaAnimation;
         var duration=animated?TimeSpan.FromMilliseconds(200):TimeSpan.Zero;
         var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
@@ -1314,7 +1313,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pill.Background=GlassSurface;
         pill.BorderBrush=GlassEdge;
         pill.BorderThickness=new Thickness(1);
-        pill.Effect=CreateShadow();
+        pill.Effect=null;
         ApplyWindowSize(live:false,animate:IsVisible);
         if(restoreChrome){SetExpanded(expanded);return;}
         // Nothing restores the compact chrome afterwards: settle the pill itself,
@@ -1590,7 +1589,7 @@ public sealed class RecordingOverlay : ThemedWindow
             var glow = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0xFF,0x8A,0xD8), BlurRadius = 0, ShadowDepth = 0, Opacity = 0.0 };
             pill.Effect = glow;
             var b = new DoubleAnimation(0, 22, TimeSpan.FromMilliseconds(220)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(2) };
-            b.Completed += (_, _) => { pill.Effect = CreateShadow(); };
+            b.Completed += (_, _) => { pill.Effect = null; };
             glow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.BlurRadiusProperty, b);
             glow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.OpacityProperty, new DoubleAnimation(0, 0.9, TimeSpan.FromMilliseconds(220)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(2) });
         }
@@ -1629,7 +1628,7 @@ public sealed class RecordingOverlay : ThemedWindow
                 var glow = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0xFF,0xD7,0x6A), BlurRadius = 0, ShadowDepth = 0, Opacity = 0.0 };
                 pill.Effect = glow;
                 var anim = new DoubleAnimation(0, 18, TimeSpan.FromMilliseconds(500)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(2) };
-                anim.Completed += (_, _) => pill.Effect = CreateShadow();
+                anim.Completed += (_, _) => pill.Effect = null;
                 glow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.BlurRadiusProperty, anim);
                 glow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.OpacityProperty, new DoubleAnimation(0, 0.8, TimeSpan.FromMilliseconds(500)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(2) });
             }
