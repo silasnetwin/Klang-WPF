@@ -3,26 +3,20 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
-## [Unreleased]
-
-### Changed
-- The navigation rail is permanently compact: the first destination is "Home" with a house icon, the rail never expands, and it no longer shows hover texts.
-- The tray menu is skinned like the reference menu: one near-black panel, text-only rows, inset separators and quiet shortcut hints.
-- The tray menu is much more compact now: shorter rows, smaller type, finer chevrons and its own sharply rendered row style.
-- The idle pill gets an invisible rounded hover cushion around its 46×9 bar, so the pointer catches the bar and keeps the quick settings open much more easily.
-
-### Fixed
-- The tray menu hover was opaque yellow and unreadable; it is now a quiet Klang blue with white text.
-- Hovering the idle pill unfolds a quick settings box (theme, monitor switch, pause) that folds away cleanly when the pointer leaves; the pill itself stays the thin bar.
-- The sidebar footer (status dot and system line) is removed; the rail only shows the mark and the navigation.
-- The quick settings box is upgraded: icons per row, a segmented dark/light switch and a real toggle for pause.
-- Quick settings polish: the pause toggle glides and the rows respond with a quiet hover wash.
-
-### Fixed
-- The hover quick settings open reliably now: a shorter open delay and a close grace period remove the flicker and the repeated attempts.
+## [0.1.14] - 2026-12-23
 
 ### Fixed
 - Back-to-back dictations in the same window no longer glue together: one separating space is inserted when the previous delivery ended without whitespace.
+- The tray menu hover was opaque yellow and unreadable; it is now a quiet Klang blue with white text.
+- The hover quick settings open reliably now: a shorter open delay and a close grace period remove the flicker and the repeated attempts.
+
+### Changed
+- The navigation rail is permanently compact: the first destination is "Home" with a house icon, the rail never expands, and it no longer shows hover texts.
+- The sidebar footer (status dot and system line) is removed; the rail only shows the mark and the navigation.
+- The tray menu is restyled after the reference menu: one near-black panel, text-only rows, inset separators and quiet shortcut hints. It is much more compact, with shorter rows, smaller type, finer chevrons and its own sharply rendered row style.
+- Hovering the idle pill unfolds a quick settings box (theme, monitor switch, pause) that folds away cleanly when the pointer leaves; the pill itself stays the thin bar.
+- The quick settings box is upgraded: icons per row, a segmented dark/light switch, a real pause toggle that glides and a quiet hover wash on the rows.
+- The idle pill gets an invisible rounded hover cushion around its 46×9 bar, so the pointer catches the bar and keeps the quick settings open much more easily.
 
 ## [0.1.13] - 2026-12-23
 
