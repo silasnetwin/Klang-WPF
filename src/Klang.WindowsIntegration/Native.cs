@@ -83,6 +83,7 @@ internal static class Native
     internal static extern int ToUnicodeEx(uint key, uint scanCode, byte[] state, StringBuilder buffer, int count, uint flags, nint layout);
     internal delegate nint HookProc(int code, nint wParam, nint lParam);
     [StructLayout(LayoutKind.Sequential)] internal struct KBDLLHOOKSTRUCT { internal uint VkCode, ScanCode, Flags, Time; internal nuint ExtraInfo; }
+    [StructLayout(LayoutKind.Sequential)] internal struct MSLLHOOKSTRUCT { internal POINT Pt; internal uint MouseData, Flags, Time; internal nuint ExtraInfo; }
     [StructLayout(LayoutKind.Sequential)] internal struct INPUT { internal uint type; internal InputUnion data; }
     [StructLayout(LayoutKind.Explicit)] internal struct InputUnion { [FieldOffset(0)] internal KEYBDINPUT keyboard; [FieldOffset(0)] internal MOUSEINPUT mouse; }
     [StructLayout(LayoutKind.Sequential)] internal struct KEYBDINPUT { internal ushort key, scan; internal uint flags, time; internal nuint extra; }

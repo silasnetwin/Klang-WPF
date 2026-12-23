@@ -368,6 +368,9 @@ public partial class App : Application
             }
             overlay.Dismiss();
             await File.WriteAllTextAsync(Path.Combine(Brand.DataRoot,"pill-focus.json"),System.Text.Json.JsonSerializer.Serialize(new{retained=focusBeforePill==WindowCapture.GetForegroundWindow(),before=focusBeforePill.ToInt64(),after=WindowCapture.GetForegroundWindow().ToInt64(),overlay=new System.Windows.Interop.WindowInteropHelper(overlay).Handle.ToInt64()}));
+            // The resting idle capsule (mic + menu) after the collapse animation.
+            await Task.Delay(260);
+            WindowCapture.Save(overlay,Path.Combine(Brand.DataRoot,"pill-idle-rest.png"));
             var originalConfirmation=controller.Settings.ShowSuccessConfirmation;
             controller.Settings.ShowSuccessConfirmation=false;
             overlay.ShowNotice("Preview: confirmed delivery",false);

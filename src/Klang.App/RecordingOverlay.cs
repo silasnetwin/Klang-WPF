@@ -19,7 +19,7 @@ public sealed class RecordingOverlay : ThemedWindow
     // seasonal hat must never touch the window edge.
     internal const double SafeWidth=OverlaySnapGeometry.HorizontalWindowWidth, SafeHeight=OverlaySnapGeometry.HorizontalWindowHeight;
     internal const double VerticalSafeWidth=OverlaySnapGeometry.VerticalWindowWidth, VerticalSafeHeight=OverlaySnapGeometry.VerticalWindowHeight;
-    internal const double IdleWidth=46, IdleHeight=9;
+    internal const double IdleWidth=64, IdleHeight=30;
     internal const double ActiveWidth=204, ActiveHeight=36;
     internal const double ErrorWidth=204, ErrorHeight=36;
     internal const double StopButtonSize=24;
@@ -73,6 +73,10 @@ public sealed class RecordingOverlay : ThemedWindow
     private bool livePartialActive;
     private readonly Border pill;
     private readonly Grid pillLayer=new();
+    private readonly Grid idleRow=new();
+    private readonly Button idleMic;
+    private readonly Button idleMenu;
+    private PointerDownWatcher? menuWatcher;
     private static readonly LinearGradientBrush GlassSurface=CreateGlassSurface();
     private static readonly LinearGradientBrush GlassEdge=CreateGlassEdge();
     private readonly Grid pillHost=new(){HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,Margin=new Thickness(0,0,0,10),Height=ActiveHeight};
@@ -125,6 +129,8 @@ public sealed class RecordingOverlay : ThemedWindow
     internal SolidColorBrush StopButtonFill=>stopFill;
     internal int DecorZIndex=>System.Windows.Controls.Panel.GetZIndex(decorHost);
     internal int ControlsZIndex=>System.Windows.Controls.Panel.GetZIndex(compact);
+    /// <summary>The compact mic/menu capsule is only shown while the pill is collapsed.</summary>
+    internal bool IdleControlsVisible=>idleRow.Visibility==Visibility.Visible;
     internal bool SeasonalDecorVisible=>decorHost.Visibility==Visibility.Visible&&decorHost.Content is not null;
     /// <summary>The seasonal icon is painted above the pill and needs the extra top buffer while snapped.</summary>
     internal bool SeasonalIconActive=>decorHost.Content is not null&&decorStyle.OffsetY<0;
@@ -244,6 +250,35 @@ public sealed class RecordingOverlay : ThemedWindow
         pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(IdleHeight/2),Padding=new Thickness(0),BorderThickness=new Thickness(1),SnapsToDevicePixels=true,Opacity=0,LayoutTransform=rotate,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
         pillLayer.Children.Add(decorHost);System.Windows.Controls.Panel.SetZIndex(decorHost,0);
         pillLayer.Children.Add(compact);System.Windows.Controls.Panel.SetZIndex(compact,1);
+        // The idle capsule: a mic to dictate and a round chevron that opens the same menu
+        // as a right click. It is a sibling of the expanded content because that content
+        // fades out while this one fades in.
+        idleMic=new Button
+        {
+            Width=26,Height=26,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
+            Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Brushes.White,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
+            Content=Ui.Icon(Ui.MicSvgIcon,12),
+            Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x1E)),13,Brushes.White)
+        };
+        System.Windows.Automation.AutomationProperties.SetName(idleMic,"Diktieren");
+        idleMic.ToolTip="Diktieren";ToolTipService.SetPlacement(idleMic,PlacementMode.Top);
+        idleMic.Click+=(_,_)=>ToggleDictationFromPill();
+        idleMenu=new Button
+        {
+            Width=20,Height=20,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
+            Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Brushes.White,
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,0,0),
+            Content=ChevronGlyph(),
+            Template=FlatButtonTemplate(new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x1A)),new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x30)),10,Brushes.White)
+        };
+        System.Windows.Automation.AutomationProperties.SetName(idleMenu,"Menü");
+        idleMenu.ToolTip="Menü";ToolTipService.SetPlacement(idleMenu,PlacementMode.Top);
+        idleMenu.Click+=(_,_)=>OpenOverlayContextMenu();
+        var idleStack=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
+        idleStack.Children.Add(idleMic);idleStack.Children.Add(idleMenu);
+        idleRow.Children.Add(idleStack);
+        pillLayer.Children.Add(idleRow);System.Windows.Controls.Panel.SetZIndex(idleRow,2);
         pill.Child=pillLayer;
         compact.Opacity=0;
         RenderOptions.SetEdgeMode(pill, EdgeMode.Unspecified);
@@ -284,7 +319,7 @@ public sealed class RecordingOverlay : ThemedWindow
             System.Windows.Automation.AutomationProperties.SetName(timerText,"Aufnahmedauer "+text);
         },Dispatcher);timer.Stop();
         dismiss=new DispatcherTimer{Interval=TimeSpan.FromSeconds(7)};dismiss.Tick+=(_,_)=>{dismiss.Stop();if(!controller.Busy)Dismiss();};
-        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
+        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();menuWatcher?.Dispose();menuWatcher=null;StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
         MaybePlaySeasonalSparkle();
     }
 
@@ -305,6 +340,14 @@ public sealed class RecordingOverlay : ThemedWindow
         Data=Geometry.Parse("M1,5.5 L3.8,8.2 L9,1.5"),Stroke=new SolidColorBrush(From(Palette.Dark.TextPrimary)),
         StrokeThickness=1.5,Width=10,Height=10,Stretch=Stretch.Uniform,
         StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round
+    };
+    /// <summary>The small upward chevron on the idle capsule's menu button.</summary>
+    private static UIElement ChevronGlyph() => new System.Windows.Shapes.Path
+    {
+        Data=Geometry.Parse("M1,6 L5,2 L9,6"),Stroke=new SolidColorBrush(From(Palette.Dark.TextPrimary)),
+        StrokeThickness=1.6,Width=9,Height=7,Stretch=Stretch.Uniform,
+        StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
+        HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center
     };
     public void RefreshIdle(){if(!controller.Busy&&!demoMode){Dismiss();}}
     internal bool IsWaveformAnimating=>waveform.IsAnimating;
@@ -462,6 +505,8 @@ public sealed class RecordingOverlay : ThemedWindow
     private void SetExpanded(bool value)
     {
         expanded=value;
+        // The idle capsule and the expanded content never share the pill.
+        idleRow.Visibility=value?Visibility.Collapsed:Visibility.Visible;
         if(livePartialActive)
         {
             if(value)
@@ -578,6 +623,14 @@ public sealed class RecordingOverlay : ThemedWindow
             return;
         }
         if(!allowClick)return;
+        ToggleDictationFromPill();
+    }
+    /// <summary>
+    /// The pill's primary action, shared by a click on the capsule and on the idle mic:
+    /// stop a running recording or start one, with a short guard against double clicks.
+    /// </summary>
+    private void ToggleDictationFromPill()
+    {
         if(simulation)return;
         var now=DateTime.UtcNow;
         if((now-lastToggle).TotalMilliseconds<350)return;
@@ -1401,11 +1454,24 @@ public sealed class RecordingOverlay : ThemedWindow
 
     private void OpenOverlayContextMenu()
     {
+        // One menu at a time: a second right click (or the chevron) replaces the first.
+        if(menuWatcher is not null) menuWatcher.Dispose();
         var menu = BuildContextMenu();
         dismiss.Stop();
         menu.PlacementTarget=pill;
         menu.Placement=PlacementMode.MousePoint;
-        menu.Closed+=(_,_)=>{if(notice&&!controller.Busy&&!simulation)dismiss.Start();};
+        // The pill window never activates, so the menu keeps itself open when the click
+        // goes to another application. A pointer hook closes it on any press outside the
+        // menu - the pill itself, Chrome, the desktop - and is removed with the menu.
+        var watcher=new PointerDownWatcher();
+        watcher.Pressed+=(x,y)=>{ if(menu.IsOpen&&!PointerDownWatcher.IsOwnScreenPoint(x,y)) menu.IsOpen=false; };
+        menuWatcher=watcher;
+        menu.Closed+=(_,_)=>
+        {
+            watcher.Dispose();
+            if(ReferenceEquals(menuWatcher,watcher))menuWatcher=null;
+            if(notice&&!controller.Busy&&!simulation)dismiss.Start();
+        };
         menu.IsOpen=true;
     }
     private FrameworkElement? CreateSeasonalDecor(AppController controller)

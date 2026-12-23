@@ -473,6 +473,64 @@ public sealed class OverlayLayoutTests
     });
 
     [Fact]
+    public void TheIdleCapsuleOnlyShowsWhileCollapsed() => RunWithController(controller =>
+    {
+        var overlay = new RecordingOverlay(controller);
+        controller.AttachOverlay(overlay);
+        try
+        {
+            overlay.Dismiss();
+            // Let the collapse animation finish so the capsule has its idle size.
+            Pump(TimeSpan.FromMilliseconds(260));
+            Assert.True(overlay.IdleControlsVisible);
+            var (_, pill, _) = LayOut(overlay);
+            Assert.Equal(RecordingOverlay.IdleWidth, pill.ActualWidth, 1);
+            Assert.Equal(RecordingOverlay.IdleHeight, pill.ActualHeight, 1);
+            var buttons = Descendants(pill).OfType<System.Windows.Controls.Button>()
+                .Where(button => System.Windows.Automation.AutomationProperties.GetName(button) is "Diktieren" or "Menü").ToList();
+            Assert.Equal(2, buttons.Count);
+            // Both controls stay inside the capsule.
+            var capsule = new Rect(0, 0, pill.ActualWidth, pill.ActualHeight);
+            foreach (var button in buttons)
+            {
+                var slot = System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(button);
+                var parent = (System.Windows.Media.Visual)System.Windows.Media.VisualTreeHelper.GetParent(button);
+                var origin = parent.TransformToAncestor(pill).Transform(new Point(0, 0));
+                var bounds = new Rect(origin.X + slot.X, origin.Y + slot.Y, slot.Width, slot.Height);
+                Assert.True(capsule.Contains(bounds), $"{System.Windows.Automation.AutomationProperties.GetName(button)} lies outside the idle capsule: {bounds}.");
+            }
+            SaveOverlayPreview(overlay, "overlay-idle-preview.png");
+            overlay.SetState(OperationState.Recording);
+            Assert.False(overlay.IdleControlsVisible);
+            overlay.SetState(OperationState.Idle);
+            Assert.True(overlay.IdleControlsVisible);
+        }
+        finally { overlay.Close(); }
+    });
+
+    /// <summary>Writes a PNG of the overlay content when KLANG_OVERLAY_PREVIEW names an output folder.</summary>
+    private static void SaveOverlayPreview(RecordingOverlay overlay, string fileName)
+    {
+        var directory = Environment.GetEnvironmentVariable("KLANG_OVERLAY_PREVIEW");
+        if (string.IsNullOrWhiteSpace(directory)) return;
+        var root = Assert.IsType<System.Windows.Controls.Grid>(overlay.Content);
+        root.Measure(new Size(overlay.Width, overlay.Height));
+        root.Arrange(new Rect(0, 0, overlay.Width, overlay.Height));
+        root.UpdateLayout();
+        var width = Math.Max(1, (int)Math.Ceiling(overlay.Width));
+        var height = Math.Max(1, (int)Math.Ceiling(overlay.Height));
+        // Render at 4x so the small capsule can be reviewed without blur.
+        const int scale = 4;
+        var bitmap = new System.Windows.Media.Imaging.RenderTargetBitmap(width*scale, height*scale, 96*scale, 96*scale, System.Windows.Media.PixelFormats.Pbgra32);
+        bitmap.Render(root);
+        var encoder = new System.Windows.Media.Imaging.PngBitmapEncoder();
+        encoder.Frames.Add(System.Windows.Media.Imaging.BitmapFrame.Create(bitmap));
+        Directory.CreateDirectory(directory);
+        using var stream = File.Create(Path.Combine(directory, fileName));
+        encoder.Save(stream);
+    }
+
+    [Fact]
     public void ProcessingPillNamesItsStageWithoutFakeProgress() => RunWithController(controller =>
     {
         var overlay = new RecordingOverlay(controller);
