@@ -473,7 +473,7 @@ public sealed class OverlayLayoutTests
     });
 
     [Fact]
-    public void TheIdleCapsuleOnlyUnfoldsWhileHovered() => RunWithController(controller =>
+    public void TheQuickSettingsUnfoldAboveTheIdlePill() => RunWithController(controller =>
     {
         var overlay = new RecordingOverlay(controller);
         controller.AttachOverlay(overlay);
@@ -482,62 +482,28 @@ public sealed class OverlayLayoutTests
             overlay.Dismiss();
             // Let the collapse animation finish so the pill has its resting size.
             Pump(TimeSpan.FromMilliseconds(260));
-            Assert.False(overlay.IdleControlsVisible);
             var (_, pill, _) = LayOut(overlay);
             Assert.Equal(RecordingOverlay.IdleWidth, pill.ActualWidth, 1);
             Assert.Equal(RecordingOverlay.IdleHeight, pill.ActualHeight, 1);
             SaveOverlayPreview(overlay, "overlay-idle-rest-preview.png");
-            // Hover unfolds the capsule with the mic and the menu button.
-            overlay.SetIdleHover(true);
-            Pump(TimeSpan.FromMilliseconds(220));
-            Assert.True(overlay.IdleControlsVisible);
-            LayOut(overlay);
-            Assert.Equal(RecordingOverlay.IdleHoverWidth, pill.ActualWidth, 1);
-            Assert.Equal(RecordingOverlay.IdleHoverHeight, pill.ActualHeight, 1);
-            // The capsule is taller than the resting bar: it must grow upwards, not out of the window.
-            var pillOrigin = pill.TransformToAncestor((System.Windows.FrameworkElement)overlay.Content).Transform(new Point(0, 0));
-            Assert.True(pillOrigin.Y >= -0.5 && pillOrigin.Y + pill.ActualHeight <= overlay.Height + .5,
-                $"The hover capsule escapes the window: y={pillOrigin.Y:0.#} height={pill.ActualHeight:0.#} window={overlay.Height:0.#}.");
-            var buttons = Descendants(pill).OfType<System.Windows.Controls.Button>()
-                .Where(button => System.Windows.Automation.AutomationProperties.GetName(button) is "Diktieren" or "Menü").ToList();
-            Assert.Equal(2, buttons.Count);
-            // Both controls stay inside the capsule.
-            var capsule = new Rect(0, 0, pill.ActualWidth, pill.ActualHeight);
-            foreach (var button in buttons)
-            {
-                var slot = System.Windows.Controls.Primitives.LayoutInformation.GetLayoutSlot(button);
-                var parent = (System.Windows.Media.Visual)System.Windows.Media.VisualTreeHelper.GetParent(button);
-                var origin = parent.TransformToAncestor(pill).Transform(new Point(0, 0));
-                var bounds = new Rect(origin.X + slot.X, origin.Y + slot.Y, slot.Width, slot.Height);
-                Assert.True(capsule.Contains(bounds), $"{System.Windows.Automation.AutomationProperties.GetName(button)} lies outside the idle capsule: {bounds}.");
-            }
-            SaveOverlayPreview(overlay, "overlay-idle-preview.png");
-            // The quick settings unfold above the pill and fold away cleanly.
+            // Hover unfolds the quick settings above the pill; the bar itself stays thin.
             overlay.OpenHoverBox();
             Pump(TimeSpan.FromMilliseconds(220));
             Assert.True(overlay.HoverBoxOpen);
             Assert.True(overlay.Height > 84);
             LayOut(overlay);
+            Assert.Equal(RecordingOverlay.IdleWidth, pill.ActualWidth, 1);
+            Assert.Equal(RecordingOverlay.IdleHeight, pill.ActualHeight, 1);
             SaveOverlayPreview(overlay, "overlay-quicksettings-preview.png");
+            // Folding away restores the plain overlay window.
             overlay.CloseHoverBox();
             Pump(TimeSpan.FromMilliseconds(60));
             Assert.False(overlay.HoverBoxOpen);
             Assert.Equal(84, overlay.Height, 1);
-            // A dismissal while the pointer is still on the pill keeps the capsule:
-            // collapsing it would squeeze the controls into the thin bar.
-            overlay.Dismiss();
-            Pump(TimeSpan.FromMilliseconds(260));
-            Assert.True(overlay.IdleControlsVisible);
-            Assert.Equal(RecordingOverlay.IdleHoverHeight, pill.ActualHeight, 1);
-            // Leaving collapses it back to the thin bar with its clean capsule corners.
-            overlay.SetIdleHover(false);
-            Pump(TimeSpan.FromMilliseconds(220));
-            Assert.False(overlay.IdleControlsVisible);
-            Assert.Equal(new CornerRadius(RecordingOverlay.IdleHeight/2), pill.CornerRadius);
-            // An active dictation never shows the capsule, hovered or not.
+            // An active dictation never shows the box.
             overlay.SetState(OperationState.Recording);
-            overlay.SetIdleHover(true);
-            Assert.False(overlay.IdleControlsVisible);
+            overlay.OpenHoverBox();
+            Assert.False(overlay.HoverBoxOpen);
             Pump(TimeSpan.FromMilliseconds(300));
             LayOut(overlay);
             SaveOverlayPreview(overlay, "overlay-recording-preview.png");

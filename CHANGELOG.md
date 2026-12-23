@@ -7,13 +7,8 @@ All notable changes to Klang are documented here. Versions follow
 
 ### Changed
 - The navigation rail is permanently compact: the first destination is "Home" with a house icon, the rail never expands, and it no longer shows hover texts.
-- The idle pill grows into the mic/menu capsule on hover; the controls fade in after the growth (no square in-between state) and the chevron springs upwards into a slow float.
-- Hovering the idle pill also unfolds a quick settings box (theme, monitor switch, pause) that folds away cleanly when the pointer leaves.
 - The tray menu is skinned like the reference menu: one near-black panel, text-only rows, inset separators and quiet shortcut hints.
-
-### Fixed
-- The pill no longer squeezes the microphone and menu into the thin bar when a dictation ends while the pointer is still on it.
-- The idle pill keeps its clean rounded corners after hovering.
+- Hovering the idle pill unfolds a quick settings box (theme, monitor switch, pause) that folds away cleanly when the pointer leaves; the pill itself stays the thin bar.
 
 ### Fixed
 - Back-to-back dictations in the same window no longer glue together: one separating space is inserted when the previous delivery ended without whitespace.

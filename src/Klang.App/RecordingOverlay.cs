@@ -20,8 +20,6 @@ public sealed class RecordingOverlay : ThemedWindow
     internal const double SafeWidth=OverlaySnapGeometry.HorizontalWindowWidth, SafeHeight=OverlaySnapGeometry.HorizontalWindowHeight;
     internal const double VerticalSafeWidth=OverlaySnapGeometry.VerticalWindowWidth, VerticalSafeHeight=OverlaySnapGeometry.VerticalWindowHeight;
     internal const double IdleWidth=46, IdleHeight=9;
-    // The mic/menu capsule only unfolds while the pointer rests on the idle bar.
-    internal const double IdleHoverWidth=64, IdleHoverHeight=30;
     internal const double ActiveWidth=204, ActiveHeight=36;
     internal const double ErrorWidth=204, ErrorHeight=36;
     internal const double StopButtonSize=24;
@@ -75,11 +73,6 @@ public sealed class RecordingOverlay : ThemedWindow
     private bool livePartialActive;
     private readonly Border pill;
     private readonly Grid pillLayer=new();
-    private readonly Grid idleRow=new();
-    private readonly Button idleMic;
-    private readonly Button idleMenu;
-    private readonly TranslateTransform chevronSwing=new(0,0);
-    private bool idleHovered;
     // Quick settings fold out above the idle pill on hover.
     private Border hoverBox=null!;
     private TextBlock hoverBoxScreen=null!;
@@ -141,8 +134,6 @@ public sealed class RecordingOverlay : ThemedWindow
     internal SolidColorBrush StopButtonFill=>stopFill;
     internal int DecorZIndex=>System.Windows.Controls.Panel.GetZIndex(decorHost);
     internal int ControlsZIndex=>System.Windows.Controls.Panel.GetZIndex(compact);
-    /// <summary>The mic/menu capsule is only shown while the idle pill is hovered.</summary>
-    internal bool IdleControlsVisible=>idleRow.Visibility==Visibility.Visible;
     /// <summary>The quick settings panel above the idle pill is unfolded.</summary>
     internal bool HoverBoxOpen=>hoverBoxOpen;
     internal bool SeasonalDecorVisible=>decorHost.Visibility==Visibility.Visible&&decorHost.Content is not null;
@@ -262,34 +253,6 @@ public sealed class RecordingOverlay : ThemedWindow
         pill=new Border{Width=IdleWidth,Height=IdleHeight,CornerRadius=new CornerRadius(IdleHeight/2),Padding=new Thickness(0),BorderThickness=new Thickness(1),SnapsToDevicePixels=true,Opacity=0,LayoutTransform=rotate,RenderTransform=slide,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(0)};
         pillLayer.Children.Add(decorHost);System.Windows.Controls.Panel.SetZIndex(decorHost,0);
         pillLayer.Children.Add(compact);System.Windows.Controls.Panel.SetZIndex(compact,1);
-        // The idle capsule: a mic to dictate and a round chevron that opens the same menu
-        // as a right click. It is a sibling of the expanded content because that content
-        // fades out while this one fades in.
-        idleMic=new Button
-        {
-            Width=26,Height=26,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
-            Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Brushes.White,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
-            Content=Ui.Icon(Ui.MicSvgIcon,12),
-            Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x1E)),13,Brushes.White)
-        };
-        System.Windows.Automation.AutomationProperties.SetName(idleMic,"Diktieren");
-        idleMic.Click+=(_,_)=>ToggleDictationFromPill();
-        idleMenu=new Button
-        {
-            Width=20,Height=20,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
-            Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=Brushes.White,
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,0,0),
-            Content=ChevronGlyph(),
-            Template=FlatButtonTemplate(new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x1A)),new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x30)),10,Brushes.White)
-        };
-        System.Windows.Automation.AutomationProperties.SetName(idleMenu,"Menü");
-        idleMenu.Click+=(_,_)=>OpenOverlayContextMenu();
-        var idleStack=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
-        idleStack.Children.Add(idleMic);idleStack.Children.Add(idleMenu);
-        idleRow.Children.Add(idleStack);
-        pillLayer.Children.Add(idleRow);System.Windows.Controls.Panel.SetZIndex(idleRow,2);
-        idleRow.Visibility=Visibility.Collapsed;idleRow.Opacity=0;
         pill.Child=pillLayer;
         compact.Opacity=0;
         pill.MouseEnter+=(_,_)=>QueueHoverEvaluation();
@@ -332,7 +295,7 @@ public sealed class RecordingOverlay : ThemedWindow
             System.Windows.Automation.AutomationProperties.SetName(timerText,"Aufnahmedauer "+text);
         },Dispatcher);timer.Stop();
         dismiss=new DispatcherTimer{Interval=TimeSpan.FromSeconds(7)};dismiss.Tick+=(_,_)=>{dismiss.Stop();if(!controller.Busy)Dismiss();};
-        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();hoverOpen?.Stop();StopChevronSwing();menuWatcher?.Dispose();menuWatcher=null;StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
+        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();hoverOpen?.Stop();menuWatcher?.Dispose();menuWatcher=null;StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
         MaybePlaySeasonalSparkle();
     }
 
@@ -353,15 +316,6 @@ public sealed class RecordingOverlay : ThemedWindow
         Data=Geometry.Parse("M1,5.5 L3.8,8.2 L9,1.5"),Stroke=new SolidColorBrush(From(Palette.Dark.TextPrimary)),
         StrokeThickness=1.5,Width=10,Height=10,Stretch=Stretch.Uniform,
         StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round
-    };
-    /// <summary>The small upward chevron on the idle capsule's menu button, swung by <see cref="chevronSwing"/>.</summary>
-    private UIElement ChevronGlyph() => new System.Windows.Shapes.Path
-    {
-        Data=Geometry.Parse("M1,6 L5,2 L9,6"),Stroke=new SolidColorBrush(From(Palette.Dark.TextPrimary)),
-        StrokeThickness=1.6,Width=9,Height=7,Stretch=Stretch.Uniform,
-        StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
-        HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
-        RenderTransform=chevronSwing,RenderTransformOrigin=new Point(.5,.5)
     };
     public void RefreshIdle(){if(!controller.Busy&&!demoMode){Dismiss();}}
     internal bool IsWaveformAnimating=>waveform.IsAnimating;
@@ -519,14 +473,10 @@ public sealed class RecordingOverlay : ThemedWindow
     private void SetExpanded(bool value)
     {
         expanded=value;
-        // The idle capsule and the expanded content never share the pill.
         if(value)
         {
-            idleHovered=false;StopChevronSwing();
             hoverBoxDismissed=false;CloseHoverBox();
-            idleRow.BeginAnimation(OpacityProperty,null);idleRow.Opacity=0;
         }
-        idleRow.Visibility=value||!idleHovered?Visibility.Collapsed:Visibility.Visible;
         if(livePartialActive)
         {
             if(value)
@@ -538,86 +488,19 @@ public sealed class RecordingOverlay : ThemedWindow
             }
             EndLivePartial(restoreChrome:false);
         }
-        var width=value?ActiveWidth:(idleHovered?IdleHoverWidth:IdleWidth);
-        var height=value?ActiveHeight:(idleHovered?IdleHoverHeight:IdleHeight);
+        var width=value?ActiveWidth:IdleWidth;
+        var height=value?ActiveHeight:IdleHeight;
         var duration=SystemParameters.ClientAreaAnimation?TimeSpan.FromMilliseconds(180):TimeSpan.Zero;
         var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
         pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(width,duration){EasingFunction=ease});
         pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(height,duration){EasingFunction=ease});
         compact.BeginAnimation(OpacityProperty,new DoubleAnimation(value?1:0,duration){EasingFunction=ease});
-        pill.CornerRadius=new CornerRadius(value?18:(idleHovered?IdleHoverHeight/2:IdleHeight/2));
+        pill.CornerRadius=new CornerRadius(value?18:IdleHeight/2);
         pill.Padding=value?new Thickness(12,7,12,7):new Thickness(0);
         // The pill size changed: anchor it again so the window always contains it.
         SeatPillInWindow();
         SeatSeasonalDecor();
         decorHost.Visibility=value&&decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
-    }
-    /// <summary>
-    /// The resting pill is the thin bar. While the pointer is on it the mic/menu capsule
-    /// unfolds, and the chevron springs upwards into a slow float.
-    /// </summary>
-    internal void SetIdleHover(bool value)
-    {
-        if(closed||expanded||idleHovered==value)return;
-        idleHovered=value;
-        var animated=SystemParameters.ClientAreaAnimation;
-        // Wispr Flow's shipped motion tokens: 200 ms with ease-gentle
-        // cubic-bezier(0.2, 0, 0, 1) for the capsule growth.
-        var grow=animated?TimeSpan.FromMilliseconds(200):TimeSpan.Zero;
-        var gentle=new QuarticEase{EasingMode=EasingMode.EaseOut};
-        var growHeight=new DoubleAnimation(value?IdleHoverHeight:IdleHeight,grow){EasingFunction=gentle};
-        if(value)
-            // While the pill grows, a small radius stays clean; the full capsule radius
-            // only applies once it has reached the hover height.
-            growHeight.Completed+=(_,_)=>{ if(idleHovered) pill.CornerRadius=new CornerRadius(IdleHoverHeight/2); };
-        else
-            pill.CornerRadius=new CornerRadius(IdleHeight/2);
-        pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(value?IdleHoverWidth:IdleWidth,grow){EasingFunction=gentle});
-        pill.BeginAnimation(FrameworkElement.HeightProperty,growHeight);
-        if(value)
-        {
-            // The controls are wider than the resting bar: fading them in only after
-            // the capsule has grown keeps them from being clipped into a square.
-            idleRow.Visibility=Visibility.Visible;
-            idleRow.BeginAnimation(OpacityProperty, animated
-                ? new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(150)){BeginTime=TimeSpan.FromMilliseconds(90),EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}}
-                : null);
-            if(!animated)idleRow.Opacity=1;
-            StartChevronSwing();
-        }
-        else
-        {
-            idleRow.BeginAnimation(OpacityProperty,null);
-            idleRow.Opacity=0;
-            idleRow.Visibility=Visibility.Collapsed;
-            StopChevronSwing();
-        }
-    }
-    /// <summary>A springy settle upwards, then a slow float while the capsule stays open.</summary>
-    private void StartChevronSwing()
-    {
-        if(!SystemParameters.ClientAreaAnimation)return;
-        var settle=new DoubleAnimation(3,-3.5,TimeSpan.FromMilliseconds(420))
-        {
-            EasingFunction=new ElasticEase{EasingMode=EasingMode.EaseOut,Oscillations=2,Springiness=5},
-            FillBehavior=FillBehavior.Stop
-        };
-        settle.Completed+=(_,_)=>
-        {
-            if(!idleHovered)return;
-            chevronSwing.BeginAnimation(TranslateTransform.YProperty,
-                new DoubleAnimation(0,-1.6,TimeSpan.FromMilliseconds(1500))
-                {
-                    AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,
-                    EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}
-                });
-        };
-        chevronSwing.BeginAnimation(TranslateTransform.YProperty,settle);
-    }
-    private void StopChevronSwing()
-    {
-        chevronSwing.BeginAnimation(TranslateTransform.YProperty,null);
-        chevronSwing.Y=0;
     }
     /// <summary>
     /// Quick settings that fold out above the idle pill on hover: theme, monitor and the
@@ -630,7 +513,7 @@ public sealed class RecordingOverlay : ThemedWindow
         {
             Width=208,CornerRadius=new CornerRadius(14),BorderThickness=new Thickness(1),Padding=new Thickness(12,10,12,12),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
-            Margin=new Thickness(0,0,0,IdleHoverHeight+8),Visibility=Visibility.Collapsed,Opacity=0,
+            Margin=new Thickness(0,0,0,IdleHeight+8),Visibility=Visibility.Collapsed,Opacity=0,
             RenderTransform=hoverBoxSlide,Background=GlassSurface,BorderBrush=GlassEdge
         };
         System.Windows.Automation.AutomationProperties.SetName(hoverBox,"Schnellzugriff");
@@ -710,13 +593,11 @@ public sealed class RecordingOverlay : ThemedWindow
         if(closed||expanded)return;
         if(pill.IsMouseOver||hoverBox.IsMouseOver)
         {
-            SetIdleHover(true);
             if(!hoverBoxOpen&&!hoverBoxDismissed&&!IsVerticalLayout)hoverOpen.Start();
             return;
         }
         hoverOpen.Stop();
         hoverBoxDismissed=false;
-        SetIdleHover(false);
         CloseHoverBox();
     }
     internal void OpenHoverBox()
@@ -729,9 +610,9 @@ public sealed class RecordingOverlay : ThemedWindow
         var boxHeight=Math.Ceiling(hoverBox.DesiredSize.Height);
         var top=controller.Settings.OverlaySnapPosition==OverlaySnapPosition.TopCenter;
         hoverBox.VerticalAlignment=top?VerticalAlignment.Top:VerticalAlignment.Bottom;
-        hoverBox.Margin=top?new Thickness(0,16+IdleHoverHeight,0,0):new Thickness(0,0,0,IdleHoverHeight+8);
+        hoverBox.Margin=top?new Thickness(0,16+IdleHeight,0,0):new Thickness(0,0,0,IdleHeight+8);
         // The pill keeps its place on screen: the window grows away from the zone edge.
-        var height=top?16+IdleHoverHeight+boxHeight+8:IdleHoverHeight+8+boxHeight+16;
+        var height=top?16+IdleHeight+boxHeight+8:IdleHeight+8+boxHeight+16;
         BeginAnimation(FrameworkElement.HeightProperty,null);
         Height=Math.Max(ContentDrivenWindowSize(livePartialActive).Height,height);
         var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
@@ -1166,7 +1047,7 @@ public sealed class RecordingOverlay : ThemedWindow
             pill.VerticalAlignment=VerticalAlignment.Center;
             return;
         }
-        pillHost.Height=Math.Max(PillTarget(livePartialActive).Height,IdleHoverHeight);
+        pillHost.Height=PillTarget(livePartialActive).Height;
         if(controller.Settings.OverlaySnapPosition==OverlaySnapPosition.TopCenter)
         {
             pillHost.VerticalAlignment=VerticalAlignment.Top;
