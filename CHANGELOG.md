@@ -3,6 +3,11 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
+## [0.1.13] - 2026-12-23
+
+### Fixed
+- The update installer no longer fails with a file-in-use error: it waits for every Klang process, retries the directory swap, logs the reason and restarts Klang when an install really fails.
+
 ## [0.1.12] - 2026-12-23
 
 ### Changed

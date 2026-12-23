@@ -89,6 +89,10 @@ internal static class Program
                 // before the installer swaps the application directory.
                 try { using var process=Process.GetProcessById(pid); process.WaitForExit(120000); } catch(ArgumentException) { }
             }
+            // The passed pid is not enough: a second instance, a restarting tray app or a
+            // leftover child process keeps handles into the install directory. Wait for all
+            // of them and refuse clearly instead of failing with a file-in-use error.
+            WaitForRunningInstances(TimeSpan.FromSeconds(60));
             Install(new Progress<double>(_=>{}));
             // The unattended update path must also keep Windows' uninstall entry in sync;
             // previously only the interactive install page wrote it.
@@ -98,7 +102,47 @@ internal static class Program
         }
         catch(Exception error)
         {
-            MessageBox.Show("Klang could not install the downloaded update. Your current installation was kept.\n\n"+error.Message,"Klang update",MessageBoxButton.OK,MessageBoxImage.Warning);
+            try{File.AppendAllText(Path.Combine(Path.GetTempPath(),"Klang-Update.log"),$"{DateTime.UtcNow:O} {error}\n");}catch(IOException){}
+            MessageBox.Show("Klang konnte das heruntergeladene Update nicht installieren. Deine aktuelle Installation bleibt erhalten.\n\n"+error.Message,"Klang-Update",MessageBoxButton.OK,MessageBoxImage.Warning);
+            // The app already quit to make room for the update: bring it back so the user
+            // is not left without a running Klang.
+            try
+            {
+                if(Process.GetProcessesByName("Klang.App").Length==0)
+                    Process.Start(new ProcessStartInfo(Path.Combine(InstallRoot,"Klang.App.exe")){UseShellExecute=true});
+            }
+            catch(IOException){}
+        }
+    }
+    /// <summary>
+    /// Blocks until no Klang.App process is left, or throws when one refuses to exit. A
+    /// running app keeps its files locked, and the directory swap cannot succeed then.
+    /// </summary>
+    private static void WaitForRunningInstances(TimeSpan timeout)
+    {
+        var deadline=DateTime.UtcNow+timeout;
+        while(Process.GetProcessesByName("Klang.App").Length>0)
+        {
+            if(DateTime.UtcNow>deadline)
+                throw new IOException("Klang läuft noch. Beende Klang über das Tray-Menü und starte das Update erneut.");
+            Thread.Sleep(500);
+        }
+    }
+    /// <summary>
+    /// Swaps the application directory. Antivirus scanners, the search indexer or a just
+    /// exiting Klang can hold a file for a few seconds; retrying beats failing the update.
+    /// </summary>
+    private static void MoveWithRetry(string from,string to)
+    {
+        var deadline=DateTime.UtcNow+TimeSpan.FromSeconds(45);
+        while(true)
+        {
+            try{Directory.Move(from,to);return;}
+            catch(Exception error) when(error is IOException or UnauthorizedAccessException)
+            {
+                if(DateTime.UtcNow>deadline)throw;
+                Thread.Sleep(750);
+            }
         }
     }
     private static void Install(IProgress<double> progress)
@@ -118,8 +162,8 @@ internal static class Program
                 Directory.CreateDirectory(Path.GetDirectoryName(destination)!);entry.ExtractToFile(destination,true);written+=entry.Length;progress.Report(written*100d/Math.Max(1,total));
             }
             File.Copy(Environment.ProcessPath!,Path.Combine(staging,"Klang-Uninstall.exe"),true);
-            if(Directory.Exists(InstallRoot))Directory.Move(InstallRoot,backup);
-            try{Directory.Move(staging,InstallRoot);}catch{if(Directory.Exists(backup))Directory.Move(backup,InstallRoot);throw;}
+            if(Directory.Exists(InstallRoot))MoveWithRetry(InstallRoot,backup);
+            try{MoveWithRetry(staging,InstallRoot);}catch{if(Directory.Exists(backup))MoveWithRetry(backup,InstallRoot);throw;}
             // A CI-built package has no hardware acceleration payload. Keep this machine's
             // existing CUDA/Vulkan runtime instead of silently downgrading to CPU.
             var keepBackup=false;
