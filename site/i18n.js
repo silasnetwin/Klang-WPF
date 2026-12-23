@@ -13,6 +13,10 @@ window.KLANG_I18N = {
     "settings.title": "Settings",
     "settings.marker": "Highlighter instead of dots",
     "footer.website": "Klang website",
+    "unreleased.title": "Unreleased",
+    "unreleased.date": "In progress",
+    "unreleased.tag": "Next version",
+    "unreleased.1": "Back-to-back dictations in the same window no longer glue together – one separating space is inserted between the sentences.",
 
     "v0113.1": "Update installation hardened: the installer waits until every Klang process has ended, retries the file swap on short-lived locks and logs the reason if it still fails.",
     "v0113.2": "A clearer error message – and Klang restarts automatically after a failed update instead of leaving you without the app.",
@@ -107,6 +111,10 @@ window.KLANG_I18N = {
     "settings.title": "Réglages",
     "settings.marker": "Surligneur au lieu de points",
     "footer.website": "Site Klang",
+    "unreleased.title": "Non publié",
+    "unreleased.date": "En cours",
+    "unreleased.tag": "Prochaine version",
+    "unreleased.1": "Les dictées successives dans la même fenêtre ne se collent plus – un espace séparateur est inséré entre les phrases.",
 
     "v0113.1": "Installation des mises à jour sécurisée : l'installateur attend que tous les processus Klang soient terminés, réessaie l'échange de fichiers en cas de verrouillage passager et consigne la raison en cas d'échec.",
     "v0113.2": "Un message d'erreur plus clair – et Klang redémarre automatiquement après une mise à jour échouée, au lieu de vous laisser sans application.",

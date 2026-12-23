@@ -3,6 +3,11 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
+## [Unreleased]
+
+### Fixed
+- Back-to-back dictations in the same window no longer glue together: one separating space is inserted when the previous delivery ended without whitespace.
+
 ## [0.1.13] - 2026-12-23
 
 ### Fixed

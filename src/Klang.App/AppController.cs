@@ -286,6 +286,10 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     private TaskCompletionSource idleSignal = new(TaskCreationOptions.RunContinuationsAsynchronously);
     public string Status { get => status; private set { status = value; Changed(); } }
     public string LastText { get => lastText; private set { lastText = value; Changed(); } }
+    // The text and window of the last successful insertion: a following dictation in the
+    // same window gets one separating space instead of gluing itself to the last sentence.
+    private string lastDeliveredText = "";
+    private nint lastDeliveredWindow;
     public bool Busy => starting || Machine.State is not OperationState.Idle;
     private bool paused;
     public bool Paused {get=>paused;set{if(paused==value)return;paused=value;Changed();Changed(nameof(PresenceLabel));Changed(nameof(StageLabel));}}
@@ -1240,7 +1244,9 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
         if (mode == ClipboardMode.Ask) mode = MessageBox.Show("Preserve your existing clipboard after inserting? Choose No to leave the new text on the clipboard.", "Clipboard", MessageBoxButton.YesNo) == MessageBoxResult.Yes ? ClipboardMode.Preserve : ClipboardMode.Replace;
         try
         {
-            Status = await insertion.InsertAsync(destination, WithTrailingSpace(text, Settings.AppendTrailingSpace), Settings.ProfileFor(destination.Executable), mode, token,phase,WriteDeliveryDiagnostic);
+            var insertText = WithLeadingSpace(WithTrailingSpace(text, Settings.AppendTrailingSpace), lastDeliveredText, lastDeliveredWindow != 0 && lastDeliveredWindow == destination.Window);
+            Status = await insertion.InsertAsync(destination, insertText, Settings.ProfileFor(destination.Executable), mode, token,phase,WriteDeliveryDiagnostic);
+            lastDeliveredText = insertText; lastDeliveredWindow = destination.Window;
             if(Settings.DebugLogging)SafeLog.WriteDiagnostic("Delivery",("stage","final"),("result",insertion.LastDeliveryAssumed?"assumed":"confirmed"));
             return true;
         }
@@ -1266,6 +1272,13 @@ public sealed partial class AppController : INotifyPropertyChanged, IDisposable
     /// <summary>Adds one trailing space for dictation when asked, but never after whitespace or an empty result.</summary>
     internal static string WithTrailingSpace(string text, bool enabled) =>
         enabled && text.Length > 0 && !char.IsWhiteSpace(text[^1]) ? text + " " : text;
+    /// <summary>
+    /// A second dictation in the same window continues the previous sentence: when the
+    /// last delivery ended without whitespace and this text starts without it, one
+    /// leading space keeps the two apart. Another window starts clean.
+    /// </summary>
+    internal static string WithLeadingSpace(string text, string previous, bool sameWindow) =>
+        sameWindow && text.Length > 0 && !char.IsWhiteSpace(text[0]) && previous.Length > 0 && !char.IsWhiteSpace(previous[^1]) ? " " + text : text;
     /// <summary>
     /// The fast final only applies when explicitly enabled, the streaming model produced
     /// enough words and the recording is short enough that its accuracy is acceptable.
