@@ -279,6 +279,7 @@ public sealed class RecordingOverlay : ThemedWindow
         idleStack.Children.Add(idleMic);idleStack.Children.Add(idleMenu);
         idleRow.Children.Add(idleStack);
         pillLayer.Children.Add(idleRow);System.Windows.Controls.Panel.SetZIndex(idleRow,2);
+        idleRow.Visibility=Visibility.Collapsed;idleRow.Opacity=0;
         pill.Child=pillLayer;
         compact.Opacity=0;
         pill.MouseEnter+=(_,_)=>SetIdleHover(true);
@@ -508,7 +509,11 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         expanded=value;
         // The idle capsule and the expanded content never share the pill.
-        if(value){idleHovered=false;StopChevronSwing();}
+        if(value)
+        {
+            idleHovered=false;StopChevronSwing();
+            idleRow.BeginAnimation(OpacityProperty,null);idleRow.Opacity=0;
+        }
         idleRow.Visibility=value||!idleHovered?Visibility.Collapsed:Visibility.Visible;
         if(livePartialActive)
         {
@@ -537,30 +542,60 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     /// <summary>
     /// The resting pill is the thin bar. While the pointer is on it the mic/menu capsule
-    /// unfolds, and the chevron swings gently up and down.
+    /// unfolds, and the chevron springs upwards into a slow float.
     /// </summary>
     internal void SetIdleHover(bool value)
     {
         if(closed||expanded||idleHovered==value)return;
         idleHovered=value;
         var animated=SystemParameters.ClientAreaAnimation;
-        var duration=animated?TimeSpan.FromMilliseconds(140):TimeSpan.Zero;
-        var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
-        pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(value?IdleHoverWidth:IdleWidth,duration){EasingFunction=ease});
-        pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(value?IdleHoverHeight:IdleHeight,duration){EasingFunction=ease});
-        pill.CornerRadius=new CornerRadius((value?IdleHoverHeight:IdleHeight)/2);
-        idleRow.Visibility=value?Visibility.Visible:Visibility.Collapsed;
-        if(value)StartChevronSwing();else StopChevronSwing();
+        // Wispr Flow's shipped motion tokens: 200 ms with ease-gentle
+        // cubic-bezier(0.2, 0, 0, 1) for the capsule growth.
+        var grow=animated?TimeSpan.FromMilliseconds(200):TimeSpan.Zero;
+        var gentle=new QuarticEase{EasingMode=EasingMode.EaseOut};
+        pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(value?IdleHoverWidth:IdleWidth,grow){EasingFunction=gentle});
+        pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(value?IdleHoverHeight:IdleHeight,grow){EasingFunction=gentle});
+        // A fixed capsule radius: WPF clamps it to half the height while the pill grows.
+        pill.CornerRadius=new CornerRadius(IdleHoverHeight/2);
+        if(value)
+        {
+            // The controls are wider than the resting bar: fading them in only after
+            // the capsule has grown keeps them from being clipped into a square.
+            idleRow.Visibility=Visibility.Visible;
+            idleRow.BeginAnimation(OpacityProperty, animated
+                ? new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(150)){BeginTime=TimeSpan.FromMilliseconds(90),EasingFunction=new CubicEase{EasingMode=EasingMode.EaseOut}}
+                : null);
+            if(!animated)idleRow.Opacity=1;
+            StartChevronSwing();
+        }
+        else
+        {
+            idleRow.BeginAnimation(OpacityProperty,null);
+            idleRow.Opacity=0;
+            idleRow.Visibility=Visibility.Collapsed;
+            StopChevronSwing();
+        }
     }
+    /// <summary>A springy settle upwards, then a slow float while the capsule stays open.</summary>
     private void StartChevronSwing()
     {
         if(!SystemParameters.ClientAreaAnimation)return;
-        chevronSwing.BeginAnimation(TranslateTransform.YProperty,
-            new DoubleAnimation(0,-2.5,TimeSpan.FromMilliseconds(700))
-            {
-                AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,
-                EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}
-            });
+        var settle=new DoubleAnimation(3,-3.5,TimeSpan.FromMilliseconds(420))
+        {
+            EasingFunction=new ElasticEase{EasingMode=EasingMode.EaseOut,Oscillations=2,Springiness=5},
+            FillBehavior=FillBehavior.Stop
+        };
+        settle.Completed+=(_,_)=>
+        {
+            if(!idleHovered)return;
+            chevronSwing.BeginAnimation(TranslateTransform.YProperty,
+                new DoubleAnimation(0,-1.6,TimeSpan.FromMilliseconds(1500))
+                {
+                    AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,
+                    EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}
+                });
+        };
+        chevronSwing.BeginAnimation(TranslateTransform.YProperty,settle);
     }
     private void StopChevronSwing()
     {
