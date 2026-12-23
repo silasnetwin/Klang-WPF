@@ -465,7 +465,7 @@ public sealed class OverlayLayoutTests
         {
             overlay.AnchorTo((nint)4242);
             Assert.Equal((nint)4242, overlay.AnchorWindow);
-            // Idle returns to the main monitor (a saved custom drag still wins).
+            // Idle releases the target window; the pill then follows the mouse monitor.
             overlay.Dismiss();
             Assert.Equal(nint.Zero, overlay.AnchorWindow);
         }

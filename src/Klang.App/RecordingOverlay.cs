@@ -84,6 +84,8 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly DispatcherTimer timer;
     private readonly DispatcherTimer dismiss;
     private readonly DispatcherTimer anchorTimer;
+    private readonly DispatcherTimer cursorFollow;
+    private System.Drawing.Rectangle cursorArea;
     private readonly ContentControl decorHost=new(){IsHitTestVisible=false,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Top};
     private SeasonalIconStyle decorStyle=new(0,0,0);
     private string decorKey="";
@@ -264,6 +266,11 @@ public sealed class RecordingOverlay : ThemedWindow
         MouseLeftButtonUp+=EndPointer;
         LostMouseCapture+=(_,_)=>{ if(pointerDown)FinishPointer(save:true,allowClick:false); };
         anchorTimer=new DispatcherTimer(TimeSpan.FromSeconds(10),DispatcherPriority.Background,(_,_)=>{EnsureVisible(); RefreshSeasonalDecor();},Dispatcher);
+        // The idle pill follows the mouse from monitor to monitor, like Wispr Flow. The
+        // check is a cheap cursor lookup; a tick only repositions when the screen changed.
+        cursorArea=CursorScreenArea();
+        cursorFollow=new DispatcherTimer(TimeSpan.FromMilliseconds(200),DispatcherPriority.Background,(_,_)=>FollowCursor(),Dispatcher);
+        cursorFollow.Start();
         Microsoft.Win32.SystemEvents.DisplaySettingsChanged+=OnDisplaySettingsChanged;
         Deactivated+=(_,_)=>EnsureVisible();
         IsVisibleChanged+=(_,_)=>{ if(!IsVisible && !controller.Busy) Dispatcher.BeginInvoke(EnsureVisible, DispatcherPriority.Background); };
@@ -277,7 +284,7 @@ public sealed class RecordingOverlay : ThemedWindow
             System.Windows.Automation.AutomationProperties.SetName(timerText,"Aufnahmedauer "+text);
         },Dispatcher);timer.Stop();
         dismiss=new DispatcherTimer{Interval=TimeSpan.FromSeconds(7)};dismiss.Tick+=(_,_)=>{dismiss.Stop();if(!controller.Busy)Dismiss();};
-        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
+        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
         MaybePlaySeasonalSparkle();
     }
 
@@ -430,7 +437,7 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     public void Dismiss()
     {
-        // Idle belongs on the main monitor again (a saved custom drag still wins).
+        // Idle belongs under the mouse pointer again (a saved custom drag still wins).
         anchorWindow = nint.Zero;
         ExitDemo();
         simulation=false;paused=false;
@@ -703,8 +710,8 @@ public sealed class RecordingOverlay : ThemedWindow
                 return;
             }
             // Active dictation: the monitor of the window being dictated into. Idle: the
-            // primary monitor, so the pill never starts on a random side screen.
-            var screen = anchorWindow != nint.Zero ? System.Windows.Forms.Screen.FromHandle(anchorWindow) : System.Windows.Forms.Screen.PrimaryScreen;
+            // monitor under the mouse pointer, so the pill follows the user like Wispr Flow.
+            var screen = anchorWindow != nint.Zero ? System.Windows.Forms.Screen.FromHandle(anchorWindow) : System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
             var area=(screen ?? System.Windows.Forms.Screen.FromHandle(handle)).WorkingArea;
             var scale=SnapTargetsOverlay.MonitorScale(area);
             var origin=OverlaySnapGeometry.TargetOrigin(controller.Settings.OverlaySnapPosition,SnapTargetsOverlay.ToDip(area,scale),new Size(Width,Height),SeasonalIconActive);
@@ -717,6 +724,21 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         if(!Dispatcher.CheckAccess()){Dispatcher.BeginInvoke(PositionOverlay);return;}
         if(IsVisible)PositionOverlay();
+    }
+    /// <summary>Working area of the monitor under the mouse pointer.</summary>
+    private static System.Drawing.Rectangle CursorScreenArea() => System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position).WorkingArea;
+    /// <summary>
+    /// Keeps the idle pill on the monitor the pointer is on: crossing to another screen
+    /// repositions it on the next tick. While a dictation is anchored to a target window,
+    /// that window's monitor wins instead.
+    /// </summary>
+    private void FollowCursor()
+    {
+        if(closed)return;
+        var area=CursorScreenArea();
+        if(area==cursorArea)return;
+        cursorArea=area;
+        if(anchorWindow==nint.Zero&&IsVisible)PositionOverlay();
     }
     public void SetState(OperationState value)
     {
