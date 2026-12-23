@@ -195,10 +195,9 @@ public sealed class RecordingOverlay : ThemedWindow
             Width=20,Height=20,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
             Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary)),Background=Brushes.Transparent,BorderThickness=new Thickness(0),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,2,0),
-            Content=Ui.Icon(Ui.CloseSvgIcon,10),ToolTip="Abbrechen (Esc)",Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),10,Brushes.White)
+            Content=Ui.Icon(Ui.CloseSvgIcon,10),Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),10,Brushes.White)
         };
         System.Windows.Automation.AutomationProperties.SetName(cancelButton,"Abbrechen");
-        ToolTipService.SetShowOnDisabled(cancelButton,true);
         cancelButton.Click+=(_,_)=>
         {
             if(simulation){controller.SimulateOverlayState("idle");return;}
@@ -211,11 +210,10 @@ public sealed class RecordingOverlay : ThemedWindow
             Width=StopButtonSize,Height=StopButtonSize,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
             Background=Brushes.Transparent,BorderThickness=new Thickness(0),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
             Content=PauseGlyph(),
-            ToolTip="Aufnahme pausieren",Template=FlatButtonTemplate(stopFill,new SolidColorBrush(StopHover),StopButtonSize/2)
+            Template=FlatButtonTemplate(stopFill,new SolidColorBrush(StopHover),StopButtonSize/2)
         };
         System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme pausieren");
         System.Windows.Automation.AutomationProperties.SetAutomationId(stopButton,"KlangRecordAction");
-        ToolTipService.SetShowOnDisabled(stopButton,true);
         stopButton.Click+=(_,_)=>
         {
             if(simulation){controller.SimulateOverlayState(pillState==PillVisualState.Paused?"recording":"paused");return;}
@@ -228,7 +226,7 @@ public sealed class RecordingOverlay : ThemedWindow
             Width=20,Height=20,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
             Background=Brushes.Transparent,BorderThickness=new Thickness(0),HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,2,0),
             Content=CheckGlyph(),
-            ToolTip="Aufnahme beenden und transkribieren",Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),10,Brushes.White),
+            Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),10,Brushes.White),
             Visibility=Visibility.Collapsed
         };
         System.Windows.Automation.AutomationProperties.SetName(finishButton,"Aufnahme beenden und transkribieren");
@@ -266,7 +264,6 @@ public sealed class RecordingOverlay : ThemedWindow
             Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x1E)),13,Brushes.White)
         };
         System.Windows.Automation.AutomationProperties.SetName(idleMic,"Diktieren");
-        idleMic.ToolTip="Diktieren";ToolTipService.SetPlacement(idleMic,PlacementMode.Top);
         idleMic.Click+=(_,_)=>ToggleDictationFromPill();
         idleMenu=new Button
         {
@@ -277,7 +274,6 @@ public sealed class RecordingOverlay : ThemedWindow
             Template=FlatButtonTemplate(new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x1A)),new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x30)),10,Brushes.White)
         };
         System.Windows.Automation.AutomationProperties.SetName(idleMenu,"Menü");
-        idleMenu.ToolTip="Menü";ToolTipService.SetPlacement(idleMenu,PlacementMode.Top);
         idleMenu.Click+=(_,_)=>OpenOverlayContextMenu();
         var idleStack=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center};
         idleStack.Children.Add(idleMic);idleStack.Children.Add(idleMenu);
@@ -320,7 +316,6 @@ public sealed class RecordingOverlay : ThemedWindow
             var text=FormatPillElapsed(clock.Elapsed);
             if(text==lastTimerText)return;
             lastTimerText=text;timerText.Text=text;
-            pill.ToolTip="Aufnahme läuft · "+text;
             System.Windows.Automation.AutomationProperties.SetName(pill,"Aufnahme läuft "+text);
             System.Windows.Automation.AutomationProperties.SetName(timerText,"Aufnahmedauer "+text);
         },Dispatcher);timer.Stop();
@@ -397,7 +392,7 @@ public sealed class RecordingOverlay : ThemedWindow
         UseCompact();SetExpanded(true);ShowRecordingLayout(true);
         UpdateRecIndicator();UpdateActionAvailability();
         stopButton.Content=PauseGlyph();waveform.Visibility=Visibility.Visible;
-        caption.Text="";pill.ToolTip="Demo · Aufnahme läuft";
+        caption.Text="";
         waveform.BeginDemo();
         Reveal();
     }
@@ -409,7 +404,7 @@ public sealed class RecordingOverlay : ThemedWindow
         stopButton.Content=ResumeGlyph();
         // A dim flat baseline instead of an empty hole: the pill keeps its width.
         waveform.Visibility=Visibility.Visible;
-        caption.Text="";pill.ToolTip="Demo · Aufnahme pausiert";
+        caption.Text="";
         waveform.BeginPaused();
         Reveal();
     }
@@ -418,7 +413,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pillState=PillVisualState.Processing;timerText.Text="Audio";timerText.Visibility=Visibility.Visible;
         UseCompact();SetExpanded(true);ShowRecordingLayout(true);waveform.Width=46;
         UpdateRecIndicator();UpdateActionAvailability();
-        caption.Text="";pill.ToolTip="Demo · Wird transkribiert";
+        caption.Text="";
         waveform.BeginProcessing();
         Reveal();
     }
@@ -428,7 +423,7 @@ public sealed class RecordingOverlay : ThemedWindow
         UseCompact();SetExpanded(true);ShowRecordingLayout(false);StopPulse();waveform.Stop();
         errorDetails="Mikrofon nicht verfügbar. Beispiel für die Fehleranzeige der Pill.";
         SetStatusIcon(WarningIcon());
-        SetStatus("Achtung",errorDetails,"OverlayError",errorDetails);
+        SetStatus("Achtung",errorDetails,"OverlayError");
         pill.BorderBrush=new SolidColorBrush(Alpha(Palette.Dark.Error,0x7A));
         Reveal();
     }
@@ -482,8 +477,7 @@ public sealed class RecordingOverlay : ThemedWindow
         if(pillState!=PillVisualState.Processing||string.IsNullOrWhiteSpace(stage))return;
         timerText.Text=stage;
         timerText.Visibility=Visibility.Visible;
-        pill.ToolTip=string.IsNullOrWhiteSpace(detail)?"Wird verarbeitet · "+stage:detail;
-        System.Windows.Automation.AutomationProperties.SetName(pill,pill.ToolTip?.ToString()??"Wird verarbeitet");
+        System.Windows.Automation.AutomationProperties.SetName(pill,string.IsNullOrWhiteSpace(detail)?"Wird verarbeitet · "+stage:detail);
     }
     public void Dismiss()
     {
@@ -855,14 +849,14 @@ public sealed class RecordingOverlay : ThemedWindow
             UpdateRecIndicator();UpdateActionAvailability();
             waveform.Width=54;waveform.Visibility=Visibility.Visible;
             stopButton.Content=PauseGlyph();
-            System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme pausieren");stopButton.ToolTip="Aufnahme pausieren";
+            System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme pausieren");
             if(resuming)clock.Start();
             else{clock.Restart();lastTimerText="0:00";timerText.Text="0:00";}
             timerText.Visibility=Visibility.Visible;
             // The ticking timer is what turns the frozen time into the recording time.
             timer.Start();
             waveform.BeginListening();
-            caption.Text="";pill.ToolTip="Aufnahme läuft · "+timerText.Text;
+            caption.Text="";
             System.Windows.Automation.AutomationProperties.SetName(pill,"Aufnahme läuft "+timerText.Text);
             if(!resuming)TriggerBirthdayConfetti();
         }
@@ -875,10 +869,10 @@ public sealed class RecordingOverlay : ThemedWindow
             // pill's width stable and avoids an empty black hole between timer and actions.
             waveform.BeginPaused();waveform.Visibility=Visibility.Visible;
             stopButton.Content=ResumeGlyph();
-            System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme fortsetzen");stopButton.ToolTip="Aufnahme fortsetzen";
+            System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme fortsetzen");
             timerText.Visibility=Visibility.Visible;
             UpdateRecIndicator();UpdateActionAvailability();
-            caption.Text="";pill.ToolTip="Aufnahme pausiert · "+timerText.Text;
+            caption.Text="";
             System.Windows.Automation.AutomationProperties.SetName(pill,"Aufnahme pausiert");
         }
         else if(value is OperationState.Transcribing or OperationState.Enhancing or OperationState.Inserting)
@@ -892,8 +886,7 @@ public sealed class RecordingOverlay : ThemedWindow
             UpdateRecIndicator();UpdateActionAvailability();
             waveform.BeginProcessing();
             caption.Text="";
-            pill.ToolTip=value switch{OperationState.Enhancing=>"Text wird verbessert",OperationState.Inserting=>"Wird eingefügt",_=>"Wird transkribiert"};
-            System.Windows.Automation.AutomationProperties.SetName(pill,pill.ToolTip?.ToString()??"Wird verarbeitet");
+            System.Windows.Automation.AutomationProperties.SetName(pill,value switch{OperationState.Enhancing=>"Text wird verbessert",OperationState.Inserting=>"Wird eingefügt",_=>"Wird transkribiert"});
         }
         else
         {
@@ -1062,7 +1055,7 @@ public sealed class RecordingOverlay : ThemedWindow
         UseCompact();notice=true;state=OperationState.Idle;pillState=PillVisualState.Error;SetExpanded(true);ShowRecordingLayout(false);StopPulse();
         timer.Stop();waveform.Stop();waveform.Visibility=Visibility.Visible;
         SetStatusIcon(WarningIcon());
-        SetStatus("Achtung",text,"OverlayError",text);
+        SetStatus("Achtung",text,"OverlayError");
         pill.BorderBrush=new SolidColorBrush(Alpha(Palette.Dark.Error,0x7A));
         Shake();
         Reveal();
@@ -1144,12 +1137,11 @@ public sealed class RecordingOverlay : ThemedWindow
         statusIcon.Content=icon;
         statusIcon.Visibility=icon is null?Visibility.Collapsed:Visibility.Visible;
     }
-    private void SetStatus(string title,string description,string foreground="OverlayInk",string? tooltip=null)
+    private void SetStatus(string title,string description,string foreground="OverlayInk")
     {
-        caption.Text=title;caption.ToolTip=tooltip??title;
+        caption.Text=title;
         caption.Foreground=foreground=="OverlayError"?new SolidColorBrush(ErrorRed):Brushes.White;
-        detail.Text=description;detail.ToolTip=description;detail.Visibility=string.IsNullOrWhiteSpace(description)?Visibility.Collapsed:Visibility.Visible;
-        pill.ToolTip = tooltip ?? (string.IsNullOrWhiteSpace(description) ? title : title + " — " + description);
+        detail.Text=description;detail.Visibility=string.IsNullOrWhiteSpace(description)?Visibility.Collapsed:Visibility.Visible;
         System.Windows.Automation.AutomationProperties.SetName(caption,title);System.Windows.Automation.AutomationProperties.SetName(detail,description);
     }
     private static FrameworkElement CheckIcon()

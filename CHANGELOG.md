@@ -9,6 +9,7 @@ All notable changes to Klang are documented here. Versions follow
 - The idle pill stays the thin bar; the mic/menu capsule only unfolds on hover, with a swinging chevron.
 - The title bar and the rail share one surface without a divider; the bar keeps the native caption height.
 - Removed the pill drop shadow, which the small overlay window clipped into a hard rectangle.
+- Removed every tooltip text from the pill and its controls.
 
 ## [0.1.11] - 2026-12-23
 

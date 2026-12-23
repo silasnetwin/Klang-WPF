@@ -329,7 +329,9 @@ public class ThemeTests
                     Assert.Equal(24,stopButton.Width);
                     Assert.Equal(24,stopButton.Height);
                     var cancelButton=Descendants(overlay).OfType<Button>().Single(button=>AutomationProperties.GetName(button)=="Abbrechen");
-                    Assert.Equal("Abbrechen (Esc)",cancelButton.ToolTip);
+                    // The pill never shows hover texts like "Abbrechen" or "Menü".
+                    Assert.Null(cancelButton.ToolTip);
+                    Assert.Null(stopButton.ToolTip);
                     // The opaque stop circle is painted above the seasonal decoration: the icon covers 0% of it.
                     Assert.Equal(255,overlay.StopButtonFill.Color.A);
                     Assert.True(overlay.DecorZIndex<overlay.ControlsZIndex);
