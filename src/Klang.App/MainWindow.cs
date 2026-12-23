@@ -11,8 +11,8 @@ using Klang.Storage;
 namespace Klang.App;
 public sealed partial class MainWindow : ThemedWindow
 {
-    /// <summary>Top bar height: the native Windows caption height.</summary>
-    internal const double TitleBarHeight = 38;
+    /// <summary>Top bar height: slightly above the native caption height for a calmer top band.</summary>
+    internal const double TitleBarHeight = 44;
     private sealed record HistoryDisplayRow(HistoryEntry Entry,DateOnly GroupDate)
     {
         public string DisplayText=>Entry.Text;
