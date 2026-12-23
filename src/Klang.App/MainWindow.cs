@@ -11,8 +11,8 @@ using Klang.Storage;
 namespace Klang.App;
 public sealed partial class MainWindow : ThemedWindow
 {
-    /// <summary>Top bar height: matches the collapsed rail width so the corner reads as one square.</summary>
-    internal const double TitleBarHeight = 64;
+    /// <summary>Top bar height: the native Windows caption height.</summary>
+    internal const double TitleBarHeight = 38;
     private sealed record HistoryDisplayRow(HistoryEntry Entry,DateOnly GroupDate)
     {
         public string DisplayText=>Entry.Text;
