@@ -119,12 +119,12 @@ public sealed partial class MainWindow
         {
             Width=224,
             Child=panel,
-            BorderThickness=new Thickness(0,0,1,0),
+            BorderThickness=new Thickness(0),
             Padding=new Thickness(0)
         };
         mainNavigationRail=rail;
-        // Stitch rail: the low surface tone with one hairline, never a black slab.
-        rail.SetResourceReference(Border.BackgroundProperty,"Surface");rail.SetResourceReference(Border.BorderBrushProperty,"Border");
+        // Stitch rail: the low surface tone, no divider line against the title bar.
+        rail.SetResourceReference(Border.BackgroundProperty,"Surface");
         RefreshSidebarStatus();
         return rail;
     }

@@ -3,6 +3,12 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
+## [Unreleased]
+
+### Changed
+- The idle pill stays the thin bar; the mic/menu capsule only unfolds on hover, with a swinging chevron.
+- The title bar is as tall as the collapsed rail (64 px) and shares its surface without a divider.
+
 ## [0.1.11] - 2026-12-23
 
 ### Changed

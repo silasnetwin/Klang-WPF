@@ -473,19 +473,30 @@ public sealed class OverlayLayoutTests
     });
 
     [Fact]
-    public void TheIdleCapsuleOnlyShowsWhileCollapsed() => RunWithController(controller =>
+    public void TheIdleCapsuleOnlyUnfoldsWhileHovered() => RunWithController(controller =>
     {
         var overlay = new RecordingOverlay(controller);
         controller.AttachOverlay(overlay);
         try
         {
             overlay.Dismiss();
-            // Let the collapse animation finish so the capsule has its idle size.
+            // Let the collapse animation finish so the pill has its resting size.
             Pump(TimeSpan.FromMilliseconds(260));
-            Assert.True(overlay.IdleControlsVisible);
+            Assert.False(overlay.IdleControlsVisible);
             var (_, pill, _) = LayOut(overlay);
             Assert.Equal(RecordingOverlay.IdleWidth, pill.ActualWidth, 1);
             Assert.Equal(RecordingOverlay.IdleHeight, pill.ActualHeight, 1);
+            // Hover unfolds the capsule with the mic and the menu button.
+            overlay.SetIdleHover(true);
+            Pump(TimeSpan.FromMilliseconds(220));
+            Assert.True(overlay.IdleControlsVisible);
+            LayOut(overlay);
+            Assert.Equal(RecordingOverlay.IdleHoverWidth, pill.ActualWidth, 1);
+            Assert.Equal(RecordingOverlay.IdleHoverHeight, pill.ActualHeight, 1);
+            // The capsule is taller than the resting bar: it must grow upwards, not out of the window.
+            var pillOrigin = pill.TransformToAncestor((System.Windows.FrameworkElement)overlay.Content).Transform(new Point(0, 0));
+            Assert.True(pillOrigin.Y >= -0.5 && pillOrigin.Y + pill.ActualHeight <= overlay.Height + .5,
+                $"The hover capsule escapes the window: y={pillOrigin.Y:0.#} height={pill.ActualHeight:0.#} window={overlay.Height:0.#}.");
             var buttons = Descendants(pill).OfType<System.Windows.Controls.Button>()
                 .Where(button => System.Windows.Automation.AutomationProperties.GetName(button) is "Diktieren" or "Menü").ToList();
             Assert.Equal(2, buttons.Count);
@@ -500,10 +511,15 @@ public sealed class OverlayLayoutTests
                 Assert.True(capsule.Contains(bounds), $"{System.Windows.Automation.AutomationProperties.GetName(button)} lies outside the idle capsule: {bounds}.");
             }
             SaveOverlayPreview(overlay, "overlay-idle-preview.png");
+            // Leaving collapses it back to the thin bar.
+            overlay.SetIdleHover(false);
+            Pump(TimeSpan.FromMilliseconds(220));
+            Assert.False(overlay.IdleControlsVisible);
+            // An active dictation never shows the capsule, hovered or not.
             overlay.SetState(OperationState.Recording);
+            overlay.SetIdleHover(true);
             Assert.False(overlay.IdleControlsVisible);
             overlay.SetState(OperationState.Idle);
-            Assert.True(overlay.IdleControlsVisible);
         }
         finally { overlay.Close(); }
     });

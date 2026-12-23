@@ -63,7 +63,7 @@ public class ThemeTests
                 Assert.Equal(WindowStyle.None, window.WindowStyle);
                 var chrome = System.Windows.Shell.WindowChrome.GetWindowChrome(window);
                 Assert.NotNull(chrome);
-                Assert.Equal(38, chrome!.CaptionHeight);
+                Assert.Equal(MainWindow.TitleBarHeight, chrome!.CaptionHeight);
                 Assert.Equal(new CornerRadius(12), chrome.CornerRadius);
                 Assert.Equal(ResizeMode.CanResize, window.ResizeMode);
                 Assert.True(window.ShowInTaskbar);

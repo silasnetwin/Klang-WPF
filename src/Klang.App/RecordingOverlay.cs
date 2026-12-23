@@ -19,7 +19,9 @@ public sealed class RecordingOverlay : ThemedWindow
     // seasonal hat must never touch the window edge.
     internal const double SafeWidth=OverlaySnapGeometry.HorizontalWindowWidth, SafeHeight=OverlaySnapGeometry.HorizontalWindowHeight;
     internal const double VerticalSafeWidth=OverlaySnapGeometry.VerticalWindowWidth, VerticalSafeHeight=OverlaySnapGeometry.VerticalWindowHeight;
-    internal const double IdleWidth=64, IdleHeight=30;
+    internal const double IdleWidth=46, IdleHeight=9;
+    // The mic/menu capsule only unfolds while the pointer rests on the idle bar.
+    internal const double IdleHoverWidth=64, IdleHoverHeight=30;
     internal const double ActiveWidth=204, ActiveHeight=36;
     internal const double ErrorWidth=204, ErrorHeight=36;
     internal const double StopButtonSize=24;
@@ -76,6 +78,8 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly Grid idleRow=new();
     private readonly Button idleMic;
     private readonly Button idleMenu;
+    private readonly TranslateTransform chevronSwing=new(0,0);
+    private bool idleHovered;
     private PointerDownWatcher? menuWatcher;
     private static readonly LinearGradientBrush GlassSurface=CreateGlassSurface();
     private static readonly LinearGradientBrush GlassEdge=CreateGlassEdge();
@@ -129,7 +133,7 @@ public sealed class RecordingOverlay : ThemedWindow
     internal SolidColorBrush StopButtonFill=>stopFill;
     internal int DecorZIndex=>System.Windows.Controls.Panel.GetZIndex(decorHost);
     internal int ControlsZIndex=>System.Windows.Controls.Panel.GetZIndex(compact);
-    /// <summary>The compact mic/menu capsule is only shown while the pill is collapsed.</summary>
+    /// <summary>The mic/menu capsule is only shown while the idle pill is hovered.</summary>
     internal bool IdleControlsVisible=>idleRow.Visibility==Visibility.Visible;
     internal bool SeasonalDecorVisible=>decorHost.Visibility==Visibility.Visible&&decorHost.Content is not null;
     /// <summary>The seasonal icon is painted above the pill and needs the extra top buffer while snapped.</summary>
@@ -281,6 +285,8 @@ public sealed class RecordingOverlay : ThemedWindow
         pillLayer.Children.Add(idleRow);System.Windows.Controls.Panel.SetZIndex(idleRow,2);
         pill.Child=pillLayer;
         compact.Opacity=0;
+        pill.MouseEnter+=(_,_)=>SetIdleHover(true);
+        pill.MouseLeave+=(_,_)=>SetIdleHover(false);
         RenderOptions.SetEdgeMode(pill, EdgeMode.Unspecified);
         pillHost.Children.Add(pill);
         var root=new Grid{ClipToBounds=false,SnapsToDevicePixels=true};
@@ -319,7 +325,7 @@ public sealed class RecordingOverlay : ThemedWindow
             System.Windows.Automation.AutomationProperties.SetName(timerText,"Aufnahmedauer "+text);
         },Dispatcher);timer.Stop();
         dismiss=new DispatcherTimer{Interval=TimeSpan.FromSeconds(7)};dismiss.Tick+=(_,_)=>{dismiss.Stop();if(!controller.Busy)Dismiss();};
-        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();menuWatcher?.Dispose();menuWatcher=null;StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
+        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();StopChevronSwing();menuWatcher?.Dispose();menuWatcher=null;StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
         MaybePlaySeasonalSparkle();
     }
 
@@ -341,13 +347,14 @@ public sealed class RecordingOverlay : ThemedWindow
         StrokeThickness=1.5,Width=10,Height=10,Stretch=Stretch.Uniform,
         StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round
     };
-    /// <summary>The small upward chevron on the idle capsule's menu button.</summary>
-    private static UIElement ChevronGlyph() => new System.Windows.Shapes.Path
+    /// <summary>The small upward chevron on the idle capsule's menu button, swung by <see cref="chevronSwing"/>.</summary>
+    private UIElement ChevronGlyph() => new System.Windows.Shapes.Path
     {
         Data=Geometry.Parse("M1,6 L5,2 L9,6"),Stroke=new SolidColorBrush(From(Palette.Dark.TextPrimary)),
         StrokeThickness=1.6,Width=9,Height=7,Stretch=Stretch.Uniform,
         StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
-        HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center
+        HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
+        RenderTransform=chevronSwing,RenderTransformOrigin=new Point(.5,.5)
     };
     public void RefreshIdle(){if(!controller.Busy&&!demoMode){Dismiss();}}
     internal bool IsWaveformAnimating=>waveform.IsAnimating;
@@ -499,6 +506,7 @@ public sealed class RecordingOverlay : ThemedWindow
         if(!IsVisible) Show();
         // Never kill a running fade/slide animation from the 10 s anchor timer.
         if(!pill.HasAnimatedProperties)pill.Opacity=1;
+        if(!slide.HasAnimatedProperties)slide.Y=0;
         PositionOverlay();
     }
     /// <summary>Collapses to a tiny bar when idle and unfolds smoothly while recording.</summary>
@@ -506,7 +514,8 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         expanded=value;
         // The idle capsule and the expanded content never share the pill.
-        idleRow.Visibility=value?Visibility.Collapsed:Visibility.Visible;
+        if(value){idleHovered=false;StopChevronSwing();}
+        idleRow.Visibility=value||!idleHovered?Visibility.Collapsed:Visibility.Visible;
         if(livePartialActive)
         {
             if(value)
@@ -531,6 +540,38 @@ public sealed class RecordingOverlay : ThemedWindow
         SeatPillInWindow();
         SeatSeasonalDecor();
         decorHost.Visibility=value&&decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
+    }
+    /// <summary>
+    /// The resting pill is the thin bar. While the pointer is on it the mic/menu capsule
+    /// unfolds, and the chevron swings gently up and down.
+    /// </summary>
+    internal void SetIdleHover(bool value)
+    {
+        if(closed||expanded||idleHovered==value)return;
+        idleHovered=value;
+        var animated=SystemParameters.ClientAreaAnimation;
+        var duration=animated?TimeSpan.FromMilliseconds(140):TimeSpan.Zero;
+        var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
+        pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(value?IdleHoverWidth:IdleWidth,duration){EasingFunction=ease});
+        pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(value?IdleHoverHeight:IdleHeight,duration){EasingFunction=ease});
+        pill.CornerRadius=new CornerRadius((value?IdleHoverHeight:IdleHeight)/2);
+        idleRow.Visibility=value?Visibility.Visible:Visibility.Collapsed;
+        if(value)StartChevronSwing();else StopChevronSwing();
+    }
+    private void StartChevronSwing()
+    {
+        if(!SystemParameters.ClientAreaAnimation)return;
+        chevronSwing.BeginAnimation(TranslateTransform.YProperty,
+            new DoubleAnimation(0,-2.5,TimeSpan.FromMilliseconds(700))
+            {
+                AutoReverse=true,RepeatBehavior=RepeatBehavior.Forever,
+                EasingFunction=new SineEase{EasingMode=EasingMode.EaseInOut}
+            });
+    }
+    private void StopChevronSwing()
+    {
+        chevronSwing.BeginAnimation(TranslateTransform.YProperty,null);
+        chevronSwing.Y=0;
     }
     internal static string FormatElapsed(TimeSpan elapsed)
     {
@@ -914,7 +955,7 @@ public sealed class RecordingOverlay : ThemedWindow
             pill.VerticalAlignment=VerticalAlignment.Center;
             return;
         }
-        pillHost.Height=PillTarget(livePartialActive).Height;
+        pillHost.Height=Math.Max(PillTarget(livePartialActive).Height,IdleHoverHeight);
         if(controller.Settings.OverlaySnapPosition==OverlaySnapPosition.TopCenter)
         {
             pillHost.VerticalAlignment=VerticalAlignment.Top;

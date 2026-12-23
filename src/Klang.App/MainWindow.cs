@@ -11,6 +11,8 @@ using Klang.Storage;
 namespace Klang.App;
 public sealed partial class MainWindow : ThemedWindow
 {
+    /// <summary>Top bar height: matches the collapsed rail width so the corner reads as one square.</summary>
+    internal const double TitleBarHeight = 64;
     private sealed record HistoryDisplayRow(HistoryEntry Entry,DateOnly GroupDate)
     {
         public string DisplayText=>Entry.Text;
@@ -123,7 +125,7 @@ public sealed partial class MainWindow : ThemedWindow
         ResizeMode = ResizeMode.CanResize;
         System.Windows.Shell.WindowChrome.SetWindowChrome(this, new System.Windows.Shell.WindowChrome
         {
-            CaptionHeight = 38,
+            CaptionHeight = TitleBarHeight,
             ResizeBorderThickness = new Thickness(6),
             GlassFrameThickness = new Thickness(0),
             CornerRadius = new CornerRadius(12),
@@ -132,7 +134,7 @@ public sealed partial class MainWindow : ThemedWindow
         DataContext = c;
         var layout = new Grid();appLayout=layout;
         layout.SetResourceReference(System.Windows.Controls.Panel.BackgroundProperty,"WindowBackground");
-        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(38) });
+        layout.RowDefinitions.Add(new RowDefinition { Height = new GridLength(TitleBarHeight) });
         layout.RowDefinitions.Add(new RowDefinition());
         layout.RowDefinitions.Add(new RowDefinition { Height = GridLength.Auto });
         layout.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
@@ -321,7 +323,7 @@ public sealed partial class MainWindow : ThemedWindow
     private Grid BuildTitleBar()
     {
         // Same brush as the navigation rail, so sidebar and title bar read as one band.
-        var bar = new Grid { Height = 38 };
+        var bar = new Grid { Height = TitleBarHeight };
         bar.SetResourceReference(System.Windows.Controls.Panel.BackgroundProperty, "Surface");
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
 
@@ -351,7 +353,7 @@ public sealed partial class MainWindow : ThemedWindow
             // whole 46x38 cell (the template paints Button.Background) and the glyph brightens.
             var button = new Button
             {
-                Width = 46, Height = 38, Padding = new Thickness(0), Margin = new Thickness(0),
+                Width = 46, Height = TitleBarHeight, Padding = new Thickness(0), Margin = new Thickness(0),
                 Background = Brushes.Transparent, BorderThickness = new Thickness(0),
                 Focusable = false, IsTabStop = false, Content = glyph, ToolTip = name,
                 Template = (ControlTemplate)FindResource("CaptionButtonTemplate")
