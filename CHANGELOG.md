@@ -3,6 +3,11 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
+## [0.1.10] - 2026-12-23
+
+### Changed
+- The idle pill follows the mouse pointer: it moves to the monitor under the cursor and updates live when the pointer crosses screens. During a dictation it stays on the target window's monitor.
+
 ## [0.1.8] - 2026-12-22
 
 ### Added
