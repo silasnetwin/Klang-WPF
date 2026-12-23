@@ -405,6 +405,23 @@
     font-size: 0.8rem;
   }
 
+  .launch-line {
+    max-width: 720px;
+    margin: 18px auto 0;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    flex-wrap: wrap;
+    font-size: 0.78rem;
+    color: var(--text-secondary);
+  }
+
+  .launch-line .release-tag {
+    font-size: 0.64rem;
+    padding: 2px 8px;
+  }
+
   @media (max-width: 560px) {
     .page-header { padding: 96px 16px 32px; }
     .topbar { top: 14px; right: 14px; }
@@ -701,6 +718,11 @@
     <a href="https://klang.silasnet.win" data-i18n="footer.website">Klang-Website</a>
     <span class="footer-copy">&copy; 2026 SilasNet</span>
   </div>
+  <p class="launch-line">
+    <span class="release-tag" data-i18n="footer.launchTag">Launch</span>
+    <span data-i18n="footer.launch">Gegründet 2026 · erster Release am</span>
+    <time datetime="2026-09-28">28. September 2026</time>
+  </p>
 </footer>
 
 <script src="i18n.js"></script>
