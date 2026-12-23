@@ -25,6 +25,7 @@ window.KLANG_I18N = {
     "unreleased.5": "Hovering the idle pill opens a quick settings box with a theme switch, monitor switch and pause – the pill stays the thin bar and everything folds away cleanly when you leave.",
     "unreleased.6": "The status dot at the bottom of the sidebar is removed – the rail only shows the mark and the navigation.",
     "unreleased.7": "The quick settings are upgraded: icons per row, a segmented dark/light switch and a real toggle for pause.",
+    "unreleased.7b": "Quick settings polish: the pause toggle glides and the rows respond with a quiet hover wash.",
     "unreleased.8": "The hover quick settings open reliably now: a shorter open delay and a close grace period remove the flicker and the repeated attempts.",
 
     "v0113.1": "Update installation hardened: the installer waits until every Klang process has ended, retries the file swap on short-lived locks and logs the reason if it still fails.",
@@ -132,6 +133,7 @@ window.KLANG_I18N = {
     "unreleased.5": "Survoler la pastille inactive ouvre un encart de réglages rapides (thème, changement d'écran, pause) – la pastille reste la fine barre et tout se replie proprement en quittant.",
     "unreleased.6": "Le point d'état en bas de la barre latérale est supprimé – la barre n'affiche plus que la marque et la navigation.",
     "unreleased.7": "L'encart de réglages rapides est amélioré : icônes par ligne, sélecteur segmenté sombre/clair et un vrai interrupteur pour la pause.",
+    "unreleased.7b": "Finitions des réglages rapides : l'interrupteur de pause glisse et les lignes réagissent discrètement au survol.",
     "unreleased.8": "Les réglages rapides au survol s'ouvrent désormais de façon fiable : délai d'ouverture plus court et délai de grâce avant fermeture – plus de clignotement ni d'essais répétés.",
 
     "v0113.1": "Installation des mises à jour sécurisée : l'installateur attend que tous les processus Klang soient terminés, réessaie l'échange de fichiers en cas de verrouillage passager et consigne la raison en cas d'échec.",

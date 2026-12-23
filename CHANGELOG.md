@@ -12,6 +12,7 @@ All notable changes to Klang are documented here. Versions follow
 - Hovering the idle pill unfolds a quick settings box (theme, monitor switch, pause) that folds away cleanly when the pointer leaves; the pill itself stays the thin bar.
 - The sidebar footer (status dot and system line) is removed; the rail only shows the mark and the navigation.
 - The quick settings box is upgraded: icons per row, a segmented dark/light switch and a real toggle for pause.
+- Quick settings polish: the pause toggle glides and the rows respond with a quiet hover wash.
 
 ### Fixed
 - The hover quick settings open reliably now: a shorter open delay and a close grace period remove the flicker and the repeated attempts.

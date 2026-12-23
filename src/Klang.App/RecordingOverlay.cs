@@ -79,6 +79,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private Button hoverBoxThemeDark=null!, hoverBoxThemeLight=null!;
     private Border hoverBoxPauseTrack=null!;
     private System.Windows.Shapes.Ellipse hoverBoxPauseKnob=null!;
+    private readonly TranslateTransform pauseKnobSlide=new(0,0);
     private readonly TranslateTransform hoverBoxSlide=new(0,6);
     private DispatcherTimer hoverOpen=null!;
     private DispatcherTimer hoverClose=null!;
@@ -581,9 +582,9 @@ public sealed class RecordingOverlay : ThemedWindow
             stack.Children.Add(label);
             return stack;
         }
-        Grid BoxRow(UIElement label,params UIElement[] items)
+        Border BoxRow(UIElement label,params UIElement[] items)
         {
-            var row=new Grid{Margin=new Thickness(0,8,0,0)};
+            var row=new Grid{};
             row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
@@ -595,7 +596,11 @@ public sealed class RecordingOverlay : ThemedWindow
                 controls.Children.Add(item);
             }
             Grid.SetColumn(controls,2);row.Children.Add(controls);
-            return row;
+            // A quiet hover wash, like a real list row.
+            var shell=new Border{Child=row,CornerRadius=new CornerRadius(6),Padding=new Thickness(4,1,4,1),Margin=new Thickness(0,5,0,0),Background=Brushes.Transparent};
+            shell.MouseEnter+=(_,_)=>shell.Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x09));
+            shell.MouseLeave+=(_,_)=>shell.Background=Brushes.Transparent;
+            return shell;
         }
         hoverBoxThemeDark=BoxButton("Dunkel",()=>SetQuickTheme("Dark"),SegmentTemplate());
         hoverBoxThemeDark.Height=20;
@@ -617,7 +622,7 @@ public sealed class RecordingOverlay : ThemedWindow
         var screenButton=BoxButton("Wechseln",MoveToNextScreen);
         System.Windows.Automation.AutomationProperties.SetName(screenButton,"Monitor wechseln");
         var pauseTrack=new Border{Width=32,Height=18,CornerRadius=new CornerRadius(9),Cursor=System.Windows.Input.Cursors.Hand,VerticalAlignment=VerticalAlignment.Center};
-        var pauseKnob=new System.Windows.Shapes.Ellipse{Width=14,Height=14,Fill=Brushes.White,VerticalAlignment=VerticalAlignment.Center,Margin=new Thickness(2,0,2,0)};
+        var pauseKnob=new System.Windows.Shapes.Ellipse{Width=14,Height=14,Fill=Brushes.White,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(2,0,2,0),RenderTransform=pauseKnobSlide};
         pauseTrack.Child=pauseKnob;
         hoverBoxPauseTrack=pauseTrack;hoverBoxPauseKnob=pauseKnob;
         System.Windows.Automation.AutomationProperties.SetName(pauseTrack,"Klang pausieren oder fortsetzen");
@@ -700,7 +705,16 @@ public sealed class RecordingOverlay : ThemedWindow
         PaintSegment(hoverBoxThemeDark,dark);
         PaintSegment(hoverBoxThemeLight,!dark);
         hoverBoxPauseTrack.Background=new SolidColorBrush(controller.Paused?Alpha(Palette.Dark.Accent,0xE6):Alpha(Palette.Dark.TextPrimary,0x1F));
-        hoverBoxPauseKnob.HorizontalAlignment=controller.Paused?HorizontalAlignment.Right:HorizontalAlignment.Left;
+        // The knob glides between both ends instead of jumping.
+        var knobTarget=controller.Paused?14d:0d;
+        if(SystemParameters.ClientAreaAnimation)
+            pauseKnobSlide.BeginAnimation(TranslateTransform.XProperty,
+                new DoubleAnimation(pauseKnobSlide.X,knobTarget,TimeSpan.FromMilliseconds(150)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
+        else
+        {
+            pauseKnobSlide.BeginAnimation(TranslateTransform.XProperty,null);
+            pauseKnobSlide.X=knobTarget;
+        }
         var screens=System.Windows.Forms.Screen.AllScreens;
         var index=screens.Length>0?Array.IndexOf(screens,System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position)):-1;
         hoverBoxScreen.Text=screens.Length>1?$"{Math.Max(0,index)+1} / {screens.Length}":"1";
