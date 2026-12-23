@@ -553,10 +553,15 @@ public sealed class RecordingOverlay : ThemedWindow
         // cubic-bezier(0.2, 0, 0, 1) for the capsule growth.
         var grow=animated?TimeSpan.FromMilliseconds(200):TimeSpan.Zero;
         var gentle=new QuarticEase{EasingMode=EasingMode.EaseOut};
+        var growHeight=new DoubleAnimation(value?IdleHoverHeight:IdleHeight,grow){EasingFunction=gentle};
+        if(value)
+            // While the pill grows, a small radius stays clean; the full capsule radius
+            // only applies once it has reached the hover height.
+            growHeight.Completed+=(_,_)=>{ if(idleHovered) pill.CornerRadius=new CornerRadius(IdleHoverHeight/2); };
+        else
+            pill.CornerRadius=new CornerRadius(IdleHeight/2);
         pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(value?IdleHoverWidth:IdleWidth,grow){EasingFunction=gentle});
-        pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(value?IdleHoverHeight:IdleHeight,grow){EasingFunction=gentle});
-        // A fixed capsule radius: WPF clamps it to half the height while the pill grows.
-        pill.CornerRadius=new CornerRadius(IdleHoverHeight/2);
+        pill.BeginAnimation(FrameworkElement.HeightProperty,growHeight);
         if(value)
         {
             // The controls are wider than the resting bar: fading them in only after

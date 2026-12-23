@@ -23,6 +23,7 @@ window.KLANG_I18N = {
     "unreleased.4": "The idle pill grows smoothly into the capsule on hover – the controls fade in only after the growth (no square in-between state), and the menu arrow springs upwards and then floats gently.",
     "unreleased.5": "The tray menu is restyled after the reference menu: a near-black panel with text-only rows, quiet separators and calm shortcut hints.",
     "unreleased.6": "The pill no longer squeezes the microphone and menu into the thin bar when a dictation ends while the pointer is still on it.",
+    "unreleased.7": "The idle pill keeps its clean rounded corners after hovering.",
 
     "v0113.1": "Update installation hardened: the installer waits until every Klang process has ended, retries the file swap on short-lived locks and logs the reason if it still fails.",
     "v0113.2": "A clearer error message – and Klang restarts automatically after a failed update instead of leaving you without the app.",
@@ -127,6 +128,7 @@ window.KLANG_I18N = {
     "unreleased.4": "La pastille inactive s'étend en douceur en capsule au survol – les commandes n'apparaissent qu'après l'expansion (aucun état intermédiaire carré), et la flèche du menu rebondit vers le haut puis flotte doucement.",
     "unreleased.5": "Le menu de la zone de notification est redessiné d'après le menu de référence : un panneau presque noir, des lignes sans icônes, des séparateurs discrets et des raccourcis sobres.",
     "unreleased.6": "La pastille n'écrase plus le microphone et le menu dans la fine barre lorsqu'une dictée se termine alors que la souris est encore dessus.",
+    "unreleased.7": "La pastille inactive conserve ses coins bien arrondis après le survol.",
 
     "v0113.1": "Installation des mises à jour sécurisée : l'installateur attend que tous les processus Klang soient terminés, réessaie l'échange de fichiers en cas de verrouillage passager et consigne la raison en cas d'échec.",
     "v0113.2": "Un message d'erreur plus clair – et Klang redémarre automatiquement après une mise à jour échouée, au lieu de vous laisser sans application.",

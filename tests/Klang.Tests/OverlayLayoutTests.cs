@@ -518,10 +518,11 @@ public sealed class OverlayLayoutTests
             Pump(TimeSpan.FromMilliseconds(260));
             Assert.True(overlay.IdleControlsVisible);
             Assert.Equal(RecordingOverlay.IdleHoverHeight, pill.ActualHeight, 1);
-            // Leaving collapses it back to the thin bar.
+            // Leaving collapses it back to the thin bar with its clean capsule corners.
             overlay.SetIdleHover(false);
             Pump(TimeSpan.FromMilliseconds(220));
             Assert.False(overlay.IdleControlsVisible);
+            Assert.Equal(new CornerRadius(RecordingOverlay.IdleHeight/2), pill.CornerRadius);
             // An active dictation never shows the capsule, hovered or not.
             overlay.SetState(OperationState.Recording);
             overlay.SetIdleHover(true);

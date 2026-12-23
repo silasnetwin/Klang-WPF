@@ -12,6 +12,7 @@ All notable changes to Klang are documented here. Versions follow
 
 ### Fixed
 - The pill no longer squeezes the microphone and menu into the thin bar when a dictation ends while the pointer is still on it.
+- The idle pill keeps its clean rounded corners after hovering.
 
 ### Fixed
 - Back-to-back dictations in the same window no longer glue together: one separating space is inserted when the previous delivery ended without whitespace.
