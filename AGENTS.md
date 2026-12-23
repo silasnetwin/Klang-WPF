@@ -30,3 +30,15 @@ Use imperative, specific commit subjects, such as `Add verified background updat
 ## Security & Release Configuration
 
 Keep update feeds and downloads on HTTPS. Release manifests require a version, channel, installer URL, and SHA-256. Verify third-party license obligations before publishing, and preserve the app's local-only transcription and history defaults.
+
+## Changelog Website (always)
+
+`site/index.html` is the public changelog, deployed to GitHub Pages (https://silasnetwin.github.io/Klang-WPF/). It must always be complete and current – this is mandatory, not optional:
+
+- Every user-visible change updates the site in the same commit or pull request: a new feature, an improvement or a fix becomes a bullet with the matching category (`new`, `improved` or `fixed`).
+- Unreleased work goes into the "Unveröffentlicht" section at the top (`id="unreleased"`). When a version is released, that section becomes the release section with its version number and date, and the "Neueste" tag moves to it.
+- Never delete or rewrite older releases: the page stays complete from 0.1.0 onwards, and every release section keeps its `data-version="x.y.z"` attribute.
+- Data must be true: version numbers and dates come from the git tag or the GitHub release, and feature bullets from the release notes, `CHANGELOG.md` or the actual commits of that version. Do not invent facts; leave something out when it is uncertain.
+- Keep the simple editorial look (warm paper background, serif headings, one timeline, colored category dots). Do not turn it into a dashboard.
+- `scripts/check-changelog.ps1` verifies that every `v*` tag appears on the site. The Pages workflow and the pull request validation run it, so a missing release blocks deployment.
+

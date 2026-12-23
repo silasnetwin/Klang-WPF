@@ -23,5 +23,6 @@ paste the test summary here
 - [ ] No models, build output, credentials or personal data included
 - [ ] Works fully offline; no new network call, account or telemetry
 - [ ] Colours come from `Palette.cs`; dark and light both checked
+- [ ] Changelog updated: `CHANGELOG.md` and `site/index.html` (new features always reach the changelog site)
 - [ ] Screenshots attached for visible layout changes
 - [ ] Still known manual checks are listed below

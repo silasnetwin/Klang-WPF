@@ -25,6 +25,12 @@ jobs:
       url: ${{ steps.deployment.outputs.page_url }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          # Full history: the changelog check compares the site with every release tag.
+          fetch-depth: 0
+      - name: Every release is on the changelog site
+        shell: pwsh
+        run: ./scripts/check-changelog.ps1
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

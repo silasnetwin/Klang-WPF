@@ -32,6 +32,13 @@
     line-height: 1.6;
   }
 
+  a:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--accent);
+    outline-offset: 3px;
+    border-radius: 4px;
+  }
+
   .page-header {
     text-align: center;
     padding: 80px 24px 48px;
@@ -80,6 +87,7 @@
     padding-left: 36px;
     padding-bottom: 48px;
     border-left: 2px solid var(--border);
+    scroll-margin-top: 24px;
   }
 
   .release:last-child {
@@ -107,12 +115,31 @@
     top: 5px;
   }
 
+  .release.unreleased::before {
+    background: var(--bg);
+    border-color: var(--accent);
+  }
+
+  .release:target .release-header {
+    animation: target-flash 1.2s ease;
+  }
+
+  @keyframes target-flash {
+    0% { background: var(--accent-bg); }
+    100% { background: transparent; }
+  }
+
+  @media (prefers-reduced-motion: reduce) {
+    .release:target .release-header { animation: none; }
+  }
+
   .release-header {
     display: flex;
     align-items: baseline;
     gap: 12px;
     margin-bottom: 12px;
     flex-wrap: wrap;
+    border-radius: 6px;
   }
 
   .release-version {
@@ -136,6 +163,11 @@
     border-radius: 100px;
     background: var(--accent-bg);
     color: var(--accent);
+  }
+
+  .release-tag.unreleased {
+    background: #f1efe9;
+    color: #8a6d3b;
   }
 
   .release-body ul {
@@ -174,7 +206,7 @@
     border: 1px solid var(--border);
     border-radius: 4px;
     padding: 1px 5px;
-    white-space: nowrap;
+    overflow-wrap: anywhere;
   }
 
   .legend {
@@ -256,7 +288,21 @@
     <span class="legend-item"><span class="legend-dot fixed"></span> Behoben</span>
   </div>
 
-  <section class="release" id="v0-1-10">
+  <section class="release unreleased" id="unreleased">
+    <div class="release-header">
+      <h2 class="release-version">Unveröffentlicht</h2>
+      <span class="release-date">In Arbeit</span>
+      <span class="release-tag unreleased">Nächste Version</span>
+    </div>
+    <div class="release-body">
+      <ul>
+        <li class="improved">Neue Idle-Pill: eine kompakte Kapsel mit Mikrofon-Button und rundem Menü-Chevron statt des schmalen Strichs.</li>
+        <li class="fixed">Das Pill-Menü schließt jetzt, sobald du in eine andere App klickst (zum Beispiel zurück in Chrome).</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release" id="v0-1-10" data-version="0.1.10">
     <div class="release-header">
       <h2 class="release-version">0.1.10</h2>
       <time class="release-date" datetime="2026-12-23">23. Dezember 2026</time>
@@ -269,7 +315,7 @@
     </div>
   </section>
 
-  <section class="release" id="v0-1-9">
+  <section class="release" id="v0-1-9" data-version="0.1.9">
     <div class="release-header">
       <h2 class="release-version">0.1.9</h2>
       <time class="release-date" datetime="2026-12-22">22. Dezember 2026</time>
@@ -287,7 +333,7 @@
     </div>
   </section>
 
-  <section class="release" id="v0-1-8">
+  <section class="release" id="v0-1-8" data-version="0.1.8">
     <div class="release-header">
       <h2 class="release-version">0.1.8</h2>
       <time class="release-date" datetime="2026-12-22">22. Dezember 2026</time>
@@ -295,15 +341,16 @@
     <div class="release-body">
       <ul>
         <li class="new">Debug-Modus speichert Sekunden und Confidence pro Verlaufseintrag und hängt das Suffix in eckigen Klammern an den eingefügten Text.</li>
+        <li class="improved">Selbstkorrekturen werden verallgemeinert aufgelöst – verkettet, für mehrere Stellen und mit optionalem Groq-Smart-Cleanup. Mengen und Komma-Marker werden akzeptiert, Chunk-Zusammenführungen bleiben klein geschrieben.</li>
         <li class="improved">Smart Cleanup mit erweitertem Offline-Fallback für Zahlen, Einheiten, Namen und Sätze.</li>
-        <li class="improved">Die Modellauswahl zeigt Latenz und gemessene Referenz-Genauigkeit pro Modell.</li>
-        <li class="fixed">Fremdsprachige Halluzinationen aus Hintergrund-Chunks lokaler Whisper-Modelle.</li>
+        <li class="improved">Die Modellauswahl zeigt Latenz und gemessene Referenz-Genauigkeit pro Modell; die Latenz wird pro Diktat gespeichert.</li>
+        <li class="fixed">Fremdsprachige Halluzinationen aus Hintergrund-Chunks lokaler Whisper-Modelle; unsichere Transkripte werden verworfen und stille Aufnahmen abgefangen.</li>
         <li class="fixed">Groß-/Kleinschreibung an Chunk-Grenzen und nach Kommas.</li>
       </ul>
     </div>
   </section>
 
-  <section class="release" id="v0-1-7">
+  <section class="release" id="v0-1-7" data-version="0.1.7">
     <div class="release-header">
       <h2 class="release-version">0.1.7</h2>
       <time class="release-date" datetime="2026-12-21">21. Dezember 2026</time>
@@ -320,42 +367,42 @@
     </div>
   </section>
 
-  <section class="release" id="v0-1-6">
+  <section class="release" id="v0-1-6" data-version="0.1.6">
     <div class="release-header">
       <h2 class="release-version">0.1.6</h2>
+      <time class="release-date" datetime="2026-12-21">21. Dezember 2026</time>
+    </div>
+    <div class="release-body">
+      <ul>
+        <li class="improved">Modellauswahl, Kopieren und Debug-Anzeige überarbeitet; Modell-Metriken sind sichtbar.</li>
+        <li class="fixed">Fokus-Wiederherstellung des Ziels bei langen Diktaten.</li>
+      </ul>
+    </div>
+  </section>
+
+  <section class="release" id="v0-1-5" data-version="0.1.5">
+    <div class="release-header">
+      <h2 class="release-version">0.1.5</h2>
       <time class="release-date" datetime="2026-12-21">21. Dezember 2026</time>
       <span class="release-tag">Highlight</span>
     </div>
     <div class="release-body">
       <ul>
-        <li class="new">Optionale Groq-Cloud-Transkription mit DPAPI-geschütztem Key und automatischem lokalen Fallback.</li>
-        <li class="new">Sprecher-Diarisierung (WeSpeaker) für Meetings, opt-in Diktat-Turns und sprecherbeschriftete Datei-Exporte.</li>
-        <li class="new">Gesprochene Selbstkorrekturen und Satzzeichen, Diktat-Befehle am Ende sowie E-Mail- und Chat-Formatierung.</li>
-        <li class="new">Debug-Modus-Metriken in Home und Modell-Geschwindigkeitskalibrierung pro PC.</li>
-        <li class="new">Automatische Update-Prüfung mit Installieren-/Benachrichtigen-Dialog.</li>
-        <li class="improved">Studio-Dark-Shell, vereinfachtes Diktat-Home und vierteiliger Einstellungs-Workspace.</li>
-        <li class="improved">Whisper-Thread-Cap auf 16 erhöht, zweistufige Audio-Vorbereitung, Chunks werden während der Aufnahme transkribiert.</li>
-        <li class="improved">Modellkatalog mit Geschwindigkeitsklassen und Filter „nur schnelle Modelle“.</li>
-        <li class="fixed">Seitliche Pill abgeschnitten und saisonales Zubehör falsch ausgerichtet.</li>
-        <li class="fixed">Schreib-Race der Einstellungen, Fokus-Wiederherstellung bei langen Diktaten; fehlgeschlagenes Einfügen behält den Text in der Zwischenablage.</li>
-        <li class="fixed">Latenz-Labels der Modellauswahl, zuverlässiges Kopieren und die Debug-Zeitzeile.</li>
+        <li class="new">Studio-Redesign: einheitliche dunkle Oberfläche für Shell, Diktat-Home, History, Insights, Einstellungen, Dateien und Modelle.</li>
+        <li class="improved">Chunks werden während der Aufnahme transkribiert, Audio wird in zwei statt vier Durchläufen vorbereitet, und der Whisper-Thread-Cap kommt aus einer Messreihe.</li>
+        <li class="improved">Sprachmodelle werden nach Hardware-Klasse und Sprache gewählt; ein Per-PC-Baseline kalibriert die erwartete Geschwindigkeit.</li>
+        <li class="improved">Qwen nutzt CUDA, wenn Runtime und VRAM es erlauben.</li>
+        <li class="new">Sprecher-Turns im Verlauf, Sprecher umbenennen, Ordner-Queues für Dateien, Edit-Presets und ein CLI-Backend für die Textveredelung.</li>
+        <li class="improved">Selbstkorrekturen werden bis zum Fixpunkt aufgelöst; E-Mails werden deterministisch strukturiert erkannt.</li>
+        <li class="improved">Die Pill erscheint auf dem Monitor des Zielfensters und im Idle auf dem Primär-Monitor.</li>
+        <li class="improved">Meetings: Die Sprecher-Diarisierung streamt, Audio-Schreibvorgänge laufen außerhalb des Aufnahme-Callbacks.</li>
+        <li class="improved">Streaming-Transkript als opt-in schnelles Final; Einstellungen werden seriell geschrieben und lesbare Werte an Ort und Stelle repariert.</li>
+        <li class="fixed">Längere Installer-Wartezeit beim Update; die Uninstall-Version bleibt bei unbeaufsichtigten Updates synchron.</li>
       </ul>
     </div>
   </section>
 
-  <section class="release minor" id="v0-1-5">
-    <div class="release-header">
-      <h2 class="release-version">0.1.5</h2>
-      <time class="release-date" datetime="2026-12-21">21. Dezember 2026</time>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="improved">Interne Wartung: Pull-Request-Vorlage für Beiträge ergänzt.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-4">
+  <section class="release" id="v0-1-4" data-version="0.1.4">
     <div class="release-header">
       <h2 class="release-version">0.1.4</h2>
       <time class="release-date" datetime="2026-12-19">19. Dezember 2026</time>
@@ -366,11 +413,30 @@
         <li class="new">Studio-UI-Redesign der Desktop-Oberfläche (Beitrag von @syphon161).</li>
         <li class="new">Groq-Cloud-Provider für schnelle Transkription.</li>
         <li class="new">Auto-Updater mit Update-Prüfung und Installation.</li>
+        <li class="new">Kompaktes Alltagsfenster: Status, Modus, Shortcut, Modell, Verarbeitungspfad, letzte Transkription, Kopieren und eine Start/Stopp-Aktion; alle Seiten über die „Go to“-Auswahl, das Tray-Menü bietet Schnellzugriffe.</li>
+        <li class="new">Kompakte Einstellungen direkt im Fenster: Modus, Shortcut-Aufnahme, Mindestdauer für Push-to-Talk, Modell oder automatisches Profil, Sprache, Verarbeitungsgerät und Whisper-CPU-Threads.</li>
+        <li class="new">Eigene Fenster-Chrome mit Pin-, Einstellungs-, Minimieren- und Schließen-Buttons, Klang-Marke, Privacy-Pill und Drag-Fläche.</li>
+        <li class="new">Optionale Feedback-Töne (Aus / Minimal / Standard) mit Vorschau in den Audio-Einstellungen.</li>
+        <li class="new">Opt-in Snippet-Expansion beim Tippen in anderen Apps – mit <code>{date}</code>, <code>{time}</code>, <code>{clipboard}</code>, längster Alternative und Schutz vor Passwortfeldern und eigenen Fenstern.</li>
+        <li class="new">In-App-Hilfeseite und direkter Link zum Quellcode in „Über“.</li>
+        <li class="new">Parakeet TDT 0.6B v3 läuft direkt aus dem Release-Paket: Die NeMo-Speech.cpp-Runtime ist gebündelt, 25 europäische Sprachen laufen auf der CPU.</li>
+        <li class="new">Qwen3-ASR 1.7B als optionale lokale Engine: verifizierter Modell-Download, isolierter Python-Sidecar über eine authentifizierte Windows Named Pipe (kein Netzwerk-Listener), 30 Sprachen plus automatische Erkennung; die Runtime wird mitgeliefert.</li>
+        <li class="improved">Ehrliche Verarbeitungsoptionen: ProcessingDevice (Automatisch/CPU/GPU) mit gemeldetem GPU-Fallback; Parakeet und Qwen bleiben CPU-only und sagen das.</li>
+        <li class="improved">Optionale Mindesthaltezeit für Push-to-Talk (0,5–2,0 s) verwirft versehentliche kurze Presses.</li>
+        <li class="improved">Die Sprachauswahl folgt der gewählten Engine: Qwen 30 Sprachen, Parakeet 25 europäische; ältere nicht unterstützte Einstellungen fallen auf Automatisch zurück.</li>
+        <li class="improved">Ausgewählter Text bleibt bei der Bearbeitung an der Originalstelle – auch nach Fokuswechseln und Chromium-Node-Ersetzungen; ist das nicht eindeutig möglich, wird die Bearbeitung abgelehnt statt falsch eingefügt.</li>
+        <li class="improved">Übersetzungen werden mit einem Erhaltungs-Vertrag wiederholt, wenn Namen oder Zahlen verloren gehen.</li>
+        <li class="fixed">Der Start-Button trifft jetzt die App hinter Klang statt das eigene Fenster; Chromium behält das Caret danach.</li>
+        <li class="fixed">Reiche Chromium/Electron-Composer (Discord, Slack, Teams, VS Code, ChatGPT, Notion …) bekommen ein atomares Paste statt langer Tastatur-Batches.</li>
+        <li class="fixed">Eine Seiten-Auswahl im Browser wird nicht mehr als Feld-Auswahl missverstanden.</li>
+        <li class="fixed">Fokus-Restore übersteht den Windows-Foreground-Lock; ein maximiertes Zielfenster bleibt maximiert.</li>
+        <li class="fixed">Langsame Transkriptionen behalten ein nutzbares Einfügeziel statt komplett zu scheitern.</li>
+        <li class="fixed">Der Tray-Status wirft nicht mehr bei langen Texten, Autostart wird beim ersten Start registriert, und ein zweiter Start holt das kompakte Fenster zurück.</li>
       </ul>
     </div>
   </section>
 
-  <section class="release" id="v0-1-3">
+  <section class="release" id="v0-1-3" data-version="0.1.3">
     <div class="release-header">
       <h2 class="release-version">0.1.3</h2>
       <time class="release-date" datetime="2026-10-22">22. Oktober 2026</time>
@@ -391,7 +457,7 @@
     </div>
   </section>
 
-  <section class="release" id="v0-1-2">
+  <section class="release" id="v0-1-2" data-version="0.1.2">
     <div class="release-header">
       <h2 class="release-version">0.1.2</h2>
       <time class="release-date" datetime="2026-10-05">5. Oktober 2026</time>
@@ -408,7 +474,7 @@
     </div>
   </section>
 
-  <section class="release" id="v0-1-0">
+  <section class="release minor" id="v0-1-0" data-version="0.1.0">
     <div class="release-header">
       <h2 class="release-version">0.1.0</h2>
       <time class="release-date" datetime="2026-09-28">28. September 2026</time>

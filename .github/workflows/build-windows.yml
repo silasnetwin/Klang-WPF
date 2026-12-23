@@ -5,6 +5,17 @@ on:
   pull_request:
   workflow_dispatch:
 jobs:
+  changelog:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # Full history: the check compares site/index.html with every release tag.
+          fetch-depth: 0
+      - name: Every release is on the changelog site
+        shell: pwsh
+        run: ./scripts/check-changelog.ps1
+
   build:
     runs-on: windows-latest
     steps:

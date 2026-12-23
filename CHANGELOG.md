@@ -3,6 +3,12 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
+## [Unreleased]
+
+### Changed
+- The idle pill is a compact capsule with a mic button and a round menu chevron.
+- The pill menu closes when a click lands in another application.
+
 ## [0.1.10] - 2026-12-23
 
 ### Changed
