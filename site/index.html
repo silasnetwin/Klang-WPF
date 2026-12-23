@@ -405,23 +405,6 @@
     font-size: 0.8rem;
   }
 
-  .launch-line {
-    max-width: 720px;
-    margin: 18px auto 0;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 8px;
-    flex-wrap: wrap;
-    font-size: 0.78rem;
-    color: var(--text-secondary);
-  }
-
-  .launch-line .release-tag {
-    font-size: 0.64rem;
-    padding: 2px 8px;
-  }
-
   @media (max-width: 560px) {
     .page-header { padding: 96px 16px 32px; }
     .topbar { top: 14px; right: 14px; }
@@ -485,6 +468,7 @@
         <li class="improved" data-i18n="unreleased.3">Keine Hover-Texte mehr an der Seitenleiste.</li>
         <li class="improved" data-i18n="unreleased.4">Die Idle-Pill wächst beim Hover weich zur Kapsel – die Bedienelemente blenden erst nach dem Wachsen ein (kein quadratischer Zwischenzustand), der Menü-Pfeil federt nach oben und schwebt dann sanft.</li>
         <li class="improved" data-i18n="unreleased.5">Das Tray-Menü ist im Stil der Referenz neu gestaltet: ein fast schwarzes Panel mit text-only Zeilen, dezenten Trennlinien und ruhigen Shortcut-Hinweisen.</li>
+        <li class="fixed" data-i18n="unreleased.6">Die Pill quetscht Mikrofon und Menü nicht mehr in den schmalen Balken, wenn ein Diktat endet, während die Maus noch darüber liegt.</li>
       </ul>
     </div>
   </section>
@@ -704,10 +688,11 @@
     </div>
   </section>
 
-  <section class="release minor" id="v0-1-0" data-version="0.1.0">
+  <section class="release" id="v0-1-0" data-version="0.1.0">
     <div class="release-header">
       <h2 class="release-version">0.1.0</h2>
       <time class="release-date" datetime="2026-09-28">28. September 2026</time>
+      <span class="release-tag" data-i18n="tag.launch">Launch</span>
     </div>
     <div class="release-body">
       <ul>
@@ -722,11 +707,6 @@
     <a href="https://klang.silasnet.win" data-i18n="footer.website">Klang-Website</a>
     <span class="footer-copy">&copy; 2026 SilasNet</span>
   </div>
-  <p class="launch-line">
-    <span class="release-tag" data-i18n="footer.launchTag">Launch</span>
-    <span data-i18n="footer.launch">Gegründet 2026 · erster Release am</span>
-    <time datetime="2026-09-28">28. September 2026</time>
-  </p>
 </footer>
 
 <script src="i18n.js"></script>

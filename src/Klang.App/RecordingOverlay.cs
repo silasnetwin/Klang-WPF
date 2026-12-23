@@ -526,14 +526,14 @@ public sealed class RecordingOverlay : ThemedWindow
             }
             EndLivePartial(restoreChrome:false);
         }
-        var width=value?ActiveWidth:IdleWidth;
-        var height=value?ActiveHeight:IdleHeight;
+        var width=value?ActiveWidth:(idleHovered?IdleHoverWidth:IdleWidth);
+        var height=value?ActiveHeight:(idleHovered?IdleHoverHeight:IdleHeight);
         var duration=SystemParameters.ClientAreaAnimation?TimeSpan.FromMilliseconds(180):TimeSpan.Zero;
         var ease=new QuadraticEase{EasingMode=EasingMode.EaseOut};
         pill.BeginAnimation(FrameworkElement.WidthProperty,new DoubleAnimation(width,duration){EasingFunction=ease});
         pill.BeginAnimation(FrameworkElement.HeightProperty,new DoubleAnimation(height,duration){EasingFunction=ease});
         compact.BeginAnimation(OpacityProperty,new DoubleAnimation(value?1:0,duration){EasingFunction=ease});
-        pill.CornerRadius=new CornerRadius(value?18:IdleHeight/2);
+        pill.CornerRadius=new CornerRadius(value?18:(idleHovered?IdleHoverHeight/2:IdleHeight/2));
         pill.Padding=value?new Thickness(12,7,12,7):new Thickness(0);
         // The pill size changed: anchor it again so the window always contains it.
         SeatPillInWindow();

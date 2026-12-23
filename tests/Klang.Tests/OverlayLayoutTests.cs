@@ -512,6 +512,12 @@ public sealed class OverlayLayoutTests
                 Assert.True(capsule.Contains(bounds), $"{System.Windows.Automation.AutomationProperties.GetName(button)} lies outside the idle capsule: {bounds}.");
             }
             SaveOverlayPreview(overlay, "overlay-idle-preview.png");
+            // A dismissal while the pointer is still on the pill keeps the capsule:
+            // collapsing it would squeeze the controls into the thin bar.
+            overlay.Dismiss();
+            Pump(TimeSpan.FromMilliseconds(260));
+            Assert.True(overlay.IdleControlsVisible);
+            Assert.Equal(RecordingOverlay.IdleHoverHeight, pill.ActualHeight, 1);
             // Leaving collapses it back to the thin bar.
             overlay.SetIdleHover(false);
             Pump(TimeSpan.FromMilliseconds(220));

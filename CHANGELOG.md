@@ -11,6 +11,9 @@ All notable changes to Klang are documented here. Versions follow
 - The tray menu is skinned like the reference menu: one near-black panel, text-only rows, inset separators and quiet shortcut hints.
 
 ### Fixed
+- The pill no longer squeezes the microphone and menu into the thin bar when a dictation ends while the pointer is still on it.
+
+### Fixed
 - Back-to-back dictations in the same window no longer glue together: one separating space is inserted when the previous delivery ended without whitespace.
 
 ## [0.1.13] - 2026-12-23
