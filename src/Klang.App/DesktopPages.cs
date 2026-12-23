@@ -26,17 +26,6 @@ public sealed partial class MainWindow
         return template;
     }
 
-    /// <summary>The Stitch lockup: small app mark plus a calm wordmark.</summary>
-    private FrameworkElement BrandLockup()
-    {
-        var stack=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-        stack.Children.Add(Ui.Logo(32));
-        var wordmark=new TextBlock{Text="Klang",FontSize=Ui.Tokens.FontHeadline,FontFamily=Ui.Tokens.DisplayFont,FontWeight=FontWeights.Normal,Margin=new Thickness(12,0,0,0),VerticalAlignment=VerticalAlignment.Center};
-        wordmark.SetResourceReference(TextBlock.ForegroundProperty,"TextPrimary");
-        stack.Children.Add(wordmark);
-        return stack;
-    }
-
     private UIElement BuildNavigationRail()
     {
         Button NavButton(string label,string key,string path)
@@ -64,23 +53,18 @@ public sealed partial class MainWindow
             button.Background = Brushes.Transparent;
             button.SetResourceReference(Control.ForegroundProperty,"TextSecondary");
             railButtons[key]=button;
-            button.ToolTip=label;
             AutomationProperties.SetName(button,label);
             return button;
         }
 
-        // Align the mark with the navigation rows instead of pinning it to the rail edge.
-        var brand=new Border{Child=BrandLockup(),Margin=new Thickness(0,18,0,36),HorizontalAlignment=HorizontalAlignment.Left,Cursor=System.Windows.Input.Cursors.Hand,ToolTip="Doppelklick: Sidebar ein- oder ausklappen",Background=Brushes.Transparent};
-        // The brand sits inside the 38 px caption area. Without this flag Windows treats
-        // a double-click as "maximize" before the WPF handler ever sees it.
-        System.Windows.Shell.WindowChrome.SetIsHitTestVisibleInChrome(brand,true);
-        System.Windows.Automation.AutomationProperties.SetName(brand,"Sidebar ein- oder ausklappen");
-        brand.MouseLeftButtonDown+=(_,e)=>{ if(e.ClickCount==2){ ToggleNavigationRail(); e.Handled=true; } };
+        // The rail is always the compact icon rail: just the waveform mark at the top.
+        var brand=new Border{Child=Ui.SidebarMark(28),Margin=new Thickness(0,16,0,18),HorizontalAlignment=HorizontalAlignment.Center,Background=Brushes.Transparent};
+        System.Windows.Automation.AutomationProperties.SetName(brand,"Klang");
         navigationBrand=brand;
         var main=new StackPanel{Margin=new Thickness(0,0,0,0),VerticalAlignment=VerticalAlignment.Top};
         foreach(var (label,key,path) in new[]
         {
-            ("Diktat","DictationHome",Ui.MicSvgIcon),
+            ("Home","DictationHome",Ui.HomeSvgIcon),
             ("Dateien","Files",Ui.FilesSvgIcon),
             ("Verlauf","History",Ui.HistorySvgIcon),
             ("Insights","Insights",Ui.BarChartSvgIcon),
@@ -117,7 +101,7 @@ public sealed partial class MainWindow
         panel.Children.Add(main);
         var rail=new Border
         {
-            Width=224,
+            Width=64,
             Child=panel,
             BorderThickness=new Thickness(0),
             Padding=new Thickness(0)

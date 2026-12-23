@@ -52,6 +52,7 @@ internal static class Ui
     internal const string FilesSvgIcon = "files";
     internal const string FolderOpenSvgIcon = "folder-open";
     internal const string HistorySvgIcon = "history";
+    internal const string HomeSvgIcon = "home";
     internal const string MicSvgIcon = "mic";
     internal const string MinimizeSvgIcon = "minimize";
     internal const string MoreHorizontalSvgIcon = "more-horizontal";

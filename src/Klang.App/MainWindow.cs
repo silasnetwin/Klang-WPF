@@ -58,9 +58,6 @@ public sealed partial class MainWindow : ThemedWindow
     private TextBlock? sidebarBackendText;
     private System.Windows.Shapes.Ellipse? sidebarStatusDot;
     private bool compactNavigation;
-    // Starts collapsed on every launch: the icon rail is the default, and the
-    // double-click on the brand expands it until the user toggles again.
-    private bool? sidebarCollapsedOverride=true;
     private Grid? pageHeader;
     private Button? pageSettingsSave;
     private string currentPage = "Overview";
@@ -490,16 +487,6 @@ public sealed partial class MainWindow : ThemedWindow
         if (name == "DictationHome") UpdateHome();
         UpdateFooter();
     }
-    /// <summary>The labelled rail needs this width; below it only the icons remain.</summary>
-    internal static bool UseCompactNavigation(double width) => width < 840;
-
-    /// <summary>Double-click on the brand: collapse an open rail, expand a collapsed one.</summary>
-    internal void ToggleNavigationRail()
-    {
-        sidebarCollapsedOverride=!compactNavigation;
-        ApplyNavigationLayout();
-    }
-    internal void ClearNavigationOverride()=>sidebarCollapsedOverride=null;
     internal double NavigationRailWidth=>mainNavigationRail?.Width??0;
     /// <summary>The footer text lines are only rendered on the expanded rail.</summary>
     internal bool NavigationStatusTextVisible=>sidebarSystemLine is { Visibility: Visibility.Visible };
@@ -514,8 +501,6 @@ public sealed partial class MainWindow : ThemedWindow
         if (sidebarStatusDot is not null)
             sidebarStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,
                 c.Paused ? "Warning" : cloud ? "Accent" : c.UsesGpu ? "Success" : "TextTertiary");
-        if (sidebarStatusBadge is not null)
-            sidebarStatusBadge.ToolTip = sidebarModelText.Text + " · " + sidebarBackendText.Text;
     }
 
     /// <summary>Paint the selected destination; hover never replaces this state.</summary>
@@ -525,68 +510,56 @@ public sealed partial class MainWindow : ThemedWindow
         {
             var isSelected=key==currentPage||(key=="Settings"&&IsSettingsPage(currentPage));
             if(isSelected)button.SetResourceReference(Control.BackgroundProperty,"SurfaceSelected");else button.Background=Brushes.Transparent;
-            // With a label the accent bar carries the state; in the icon rail the icon itself does.
-            button.SetResourceReference(Control.ForegroundProperty,isSelected?(compactNavigation?"Accent":"TextPrimary"):"TextSecondary");
+            // The icon rail has no labels: the icon itself carries the selected state.
+            button.SetResourceReference(Control.ForegroundProperty,isSelected?"Accent":"TextSecondary");
             button.FontWeight=isSelected?FontWeights.SemiBold:FontWeights.Normal;
-            if(railIndicators.TryGetValue(key,out var indicator))
-                indicator.Visibility=isSelected&&!compactNavigation?Visibility.Visible:Visibility.Collapsed;
         }
     }
 
     /// <summary>
-    /// Full labelled rail on wide windows, an icon-only rail below 840 px. The same buttons
-    /// stay clickable in both modes; only their labels and padding collapse.
+    /// The rail is always the compact icon rail - there is no labelled mode. The layout is
+    /// configured once; every later call is a no-op.
     /// </summary>
     private void ApplyNavigationLayout()
     {
-        if(mainNavigationRail is null)return;
-        var width=ActualWidth>0?ActualWidth:Width;
-        // A double-click on the logo wins over the window-width rule until the user
-        // toggles again; resizing alone does not undo an explicit choice.
-        var compact=sidebarCollapsedOverride ?? UseCompactNavigation(width);
-        var targetWidth=compact?64:224;
-        // Resizing fires continuously: rebuilding the brand bitmap and every label on
-        // each tick would make the window janky. Only a mode change does real work.
-        if(compact==compactNavigation&&Math.Abs(mainNavigationRail.Width-targetWidth)<.5)return;
-        compactNavigation=compact;
-        mainNavigationRail.Width=targetWidth;
-        if(navigationPanel is not null)navigationPanel.Margin=compact?new Thickness(8,0,8,0):new Thickness(24,0,24,0);
+        if(mainNavigationRail is null||compactNavigation)return;
+        compactNavigation=true;
+        mainNavigationRail.Width=64;
+        if(navigationPanel is not null)navigationPanel.Margin=new Thickness(8,0,8,0);
         if(appLayout is not null)appLayout.ColumnDefinitions[0].Width=GridLength.Auto;
         if(navigationBrand is not null)
         {
             // Narrow rail: the transparent waveform mark, not the square app tile.
-            navigationBrand.Child=compact?Ui.SidebarMark(28):BrandLockup();
-            // Keep the brand Border itself as the hit target: the child image must not
-            // swallow the double-click that belongs to the sidebar toggle.
+            navigationBrand.Child=Ui.SidebarMark(28);
             if(navigationBrand.Child is UIElement logo)logo.IsHitTestVisible=false;
-            navigationBrand.Margin=compact?new Thickness(0,16,0,18):new Thickness(0,18,0,36);
-            navigationBrand.HorizontalAlignment=compact?HorizontalAlignment.Center:HorizontalAlignment.Left;
+            navigationBrand.Margin=new Thickness(0,16,0,18);
+            navigationBrand.HorizontalAlignment=HorizontalAlignment.Center;
         }
         foreach(var button in railButtons.Values)
         {
-            if(button.Tag is TextBlock label)label.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
-            button.HorizontalContentAlignment=compact?HorizontalAlignment.Center:HorizontalAlignment.Left;
-            button.Padding=compact?new Thickness(0):new Thickness(16,4,12,4);            if(button.Content is StackPanel stack)stack.HorizontalAlignment=compact?HorizontalAlignment.Center:HorizontalAlignment.Left;
-            button.ToolTip=button.Tag is TextBlock text?text.Text:null;
+            if(button.Tag is TextBlock label)label.Visibility=Visibility.Collapsed;
+            button.HorizontalContentAlignment=HorizontalAlignment.Center;
+            button.Padding=new Thickness(0);
+            if(button.Content is StackPanel stack)stack.HorizontalAlignment=HorizontalAlignment.Center;
         }
         if(sidebarStatusBadge is not null)
         {
-            sidebarStatusBadge.Width=compact?30:double.NaN;
-            sidebarStatusBadge.Height=compact?30:double.NaN;
-            sidebarStatusBadge.Padding=compact?new Thickness(0):new Thickness(9,6,9,6);
-            sidebarStatusBadge.HorizontalAlignment=compact?HorizontalAlignment.Center:HorizontalAlignment.Stretch;
+            sidebarStatusBadge.Width=30;
+            sidebarStatusBadge.Height=30;
+            sidebarStatusBadge.Padding=new Thickness(0);
+            sidebarStatusBadge.HorizontalAlignment=HorizontalAlignment.Center;
         }
-        if(sidebarStatusTextPanel is not null)sidebarStatusTextPanel.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
-        // The system line has no room in the 64 px rail and wrapped into the footer.
-        if(sidebarSystemLine is not null)sidebarSystemLine.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
-        if(sidebarStatusContent is not null)sidebarStatusContent.HorizontalAlignment=compact?HorizontalAlignment.Center:HorizontalAlignment.Left;
+        // The footer text lines have no room in the 64 px rail.
+        if(sidebarStatusTextPanel is not null)sidebarStatusTextPanel.Visibility=Visibility.Collapsed;
+        if(sidebarSystemLine is not null)sidebarSystemLine.Visibility=Visibility.Collapsed;
+        if(sidebarStatusContent is not null)sidebarStatusContent.HorizontalAlignment=HorizontalAlignment.Center;
         if(sidebarStatusDot is not null)
         {
-            sidebarStatusDot.Margin=compact?new Thickness(0):new Thickness(0,4,8,0);
-            sidebarStatusDot.VerticalAlignment=compact?VerticalAlignment.Center:VerticalAlignment.Top;
+            sidebarStatusDot.Margin=new Thickness(0);
+            sidebarStatusDot.VerticalAlignment=VerticalAlignment.Center;
         }
-        if(contentGrid is not null)contentGrid.Margin=compact?Ui.Tokens.CompactPagePadding:Ui.Tokens.PagePadding;
-        heading.FontSize=compact?22:Ui.Tokens.FontPageTitle;
+        if(contentGrid is not null)contentGrid.Margin=Ui.Tokens.CompactPagePadding;
+        heading.FontSize=22;
         RefreshNavigationSelection();
     }
     private void OnHistoryChanged()

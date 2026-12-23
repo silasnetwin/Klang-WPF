@@ -265,9 +265,9 @@ public partial class App : Application
                 WindowCapture.Save(window,Path.Combine(Brand.DataRoot,"small-"+destination+".png"));
             }
             window.Navigate("General");content.UpdateLayout();
-            var brandToggle=Controls<Border>(window).FirstOrDefault(border=>AutomationProperties.GetName(border)=="Sidebar ein- oder ausklappen");
-            if(brandToggle is null||!System.Windows.Shell.WindowChrome.GetIsHitTestVisibleInChrome(brandToggle))
-                throw new InvalidOperationException("The sidebar brand is not a clickable client area.");
+            var brandMark=Controls<Border>(window).FirstOrDefault(border=>AutomationProperties.GetName(border)=="Klang");
+            if(brandMark is null)
+                throw new InvalidOperationException("The sidebar brand mark was not rendered.");
             var settingsSearch=Controls<TextBox>(window).FirstOrDefault(x=>AutomationProperties.GetName(x)=="Einstellungen durchsuchen")
                 ??throw new InvalidOperationException("The settings search field was not rendered.");
             settingsSearch.Text="transcription history";content.UpdateLayout();

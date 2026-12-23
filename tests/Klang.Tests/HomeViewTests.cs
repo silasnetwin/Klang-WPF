@@ -168,14 +168,6 @@ public sealed class HomeViewTests
         => Assert.StartsWith(expected, AppController.GroqStatusText(hasKey, invalid));
 
     [Theory]
-    [InlineData(760, true)]
-    [InlineData(839, true)]
-    [InlineData(840, false)]
-    [InlineData(1080, false)]
-    public void TheRailOnlyCollapsesWhenTheWindowIsNarrow(double width, bool compact)
-        => Assert.Equal(compact, MainWindow.UseCompactNavigation(width));
-
-    [Theory]
     [InlineData("MCP")]
     [InlineData("Mini")]
     [InlineData("Highlights")]

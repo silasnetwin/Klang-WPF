@@ -19,6 +19,8 @@ window.KLANG_I18N = {
     "unreleased.date": "In progress",
     "unreleased.tag": "Next version",
     "unreleased.1": "Back-to-back dictations in the same window no longer glue together – one separating space is inserted between the sentences.",
+    "unreleased.2": "The sidebar is permanently the compact icon rail – “Diktat” is now “Home” with a house icon, and the large sidebar is gone.",
+    "unreleased.3": "No more hover texts on the sidebar.",
 
     "v0113.1": "Update installation hardened: the installer waits until every Klang process has ended, retries the file swap on short-lived locks and logs the reason if it still fails.",
     "v0113.2": "A clearer error message – and Klang restarts automatically after a failed update instead of leaving you without the app.",
@@ -119,6 +121,8 @@ window.KLANG_I18N = {
     "unreleased.date": "En cours",
     "unreleased.tag": "Prochaine version",
     "unreleased.1": "Les dictées successives dans la même fenêtre ne se collent plus – un espace séparateur est inséré entre les phrases.",
+    "unreleased.2": "La barre latérale est désormais toujours la barre d'icônes compacte – « Diktat » devient « Home » avec une icône de maison, la grande barre latérale a disparu.",
+    "unreleased.3": "Plus de textes au survol dans la barre latérale.",
 
     "v0113.1": "Installation des mises à jour sécurisée : l'installateur attend que tous les processus Klang soient terminés, réessaie l'échange de fichiers en cas de verrouillage passager et consigne la raison en cas d'échec.",
     "v0113.2": "Un message d'erreur plus clair – et Klang redémarre automatiquement après une mise à jour échouée, au lieu de vous laisser sans application.",

@@ -14,7 +14,7 @@ internal static class SvgRepoIcons
 
     private static readonly string[] IconNames =
     [
-        "bar-chart", "copy", "files", "folder-open", "history", "mic", "minimize",
+        "bar-chart", "copy", "files", "folder-open", "history", "home", "mic", "minimize",
         "more-horizontal", "pin", "refresh-cw", "search", "settings", "square", "undo", "x"
     ];
 

@@ -5,6 +5,9 @@ All notable changes to Klang are documented here. Versions follow
 
 ## [Unreleased]
 
+### Changed
+- The navigation rail is permanently compact: the first destination is "Home" with a house icon, the rail never expands, and it no longer shows hover texts.
+
 ### Fixed
 - Back-to-back dictations in the same window no longer glue together: one separating space is inserted when the previous delivery ended without whitespace.
 
