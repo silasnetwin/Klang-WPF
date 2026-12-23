@@ -4,7 +4,7 @@ namespace Klang.Core;
 
 public static class Brand
 {
-    public const string Name = "Klang", Publisher = "SilasNet", Version = "0.1.14";
+    public const string Name = "Klang", Publisher = "SilasNet", Version = "0.1.15";
     public const string Website = "https://klang.silasnet.win";
     public const string SourceCode = "https://github.com/silasnetwin/Klang-WPF";
     public static string DataRoot => Environment.GetEnvironmentVariable("KLANG_DATA_ROOT") is string root&&!string.IsNullOrWhiteSpace(root)?Path.GetFullPath(root):Path.Combine(Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), Publisher, Name);
@@ -575,3 +575,4 @@ public static class TextProcessing
     }
     private static string Stamp(TimeSpan t, bool vtt) => $"{(int)t.TotalHours:00}:{t.Minutes:00}:{t.Seconds:00}{(vtt ? '.' : ',')}{t.Milliseconds:000}";
 }
+

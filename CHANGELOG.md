@@ -3,6 +3,13 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
+## [0.1.15] - 2026-12-24
+
+### Fixed
+- Trailing hallucinated words at the end of a dictation are removed more reliably (for example prompt/name leaks after silence), without touching the dictated text.
+
+### Changed
+- klang.silasnet.win now opens a real landing page; the full changelog lives at /changelog/.
 ## [0.1.14] - 2026-12-23
 
 ### Fixed
@@ -355,3 +362,4 @@ All notable changes to Klang are documented here. Versions follow
 
 - First internal build of the Klang shell: dictation, history, models, meeting capture,
   local rewriting, updater scaffolding.
+

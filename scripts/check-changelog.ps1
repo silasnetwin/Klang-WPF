@@ -4,12 +4,12 @@
     Verifies that every released version appears on the public changelog site.
 
 .DESCRIPTION
-    Reads the data-version attributes of site/index.html and compares them with
+    Reads the data-version attributes of site/changelog/index.html and compares them with
     the v* git tags. Fails when a release is missing, a version appears twice, or
     the newest release is not the first entry. The Pages deployment and the pull
     request validation run this, so the changelog can never silently drop a release.
 #>
-param([string]$Site = 'site/index.html')
+param([string]$Site = 'site/changelog/index.html')
 $ErrorActionPreference = 'Stop'
 $root = Split-Path -Parent $PSScriptRoot
 $sitePath = if ([IO.Path]::IsPathRooted($Site)) { $Site } else { Join-Path $root $Site }
@@ -37,3 +37,4 @@ if ($failures.Count -gt 0) {
     exit 1
 }
 Write-Host "Changelog check passed: $($tags.Count) released versions on the site, newest $newest first."
+

@@ -1,720 +1,198 @@
-<!doctype html>
+<!DOCTYPE html>
 <html lang="de">
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>Changelog · Klang</title>
-<meta name="description" content="Alles Neue, Verbesserte und Behobene in Klang – Version für Version.">
-<meta name="theme-color" content="#faf8f5">
-<meta property="og:title" content="Klang · Changelog">
-<meta property="og:description" content="Alles Neue, Verbesserte und Behobene in Klang – Version für Version.">
-<meta property="og:type" content="website">
-<link rel="icon" href="assets/favicon.ico">
-<style>
-  *, *::before, *::after { margin: 0; padding: 0; box-sizing: border-box; }
-  [hidden] { display: none !important; }
-
-  :root {
-    --bg: #faf8f5;
-    --bg-card: #ffffff;
-    --text: #1a1a1a;
-    --text-secondary: #6b6b6b;
-    --accent: #0369a1;
-    --accent-bg: #eef6fc;
-    --border: #e0dcd7;
-    --serif: Georgia, 'Times New Roman', serif;
-    --sans: 'Segoe UI', system-ui, -apple-system, sans-serif;
-    /* Version numbers: clean, tabular digits instead of the old-style serif figures. */
-    --mono: 'Cascadia Mono', 'Cascadia Code', Consolas, ui-monospace, 'SF Mono', monospace;
-  }
-
-  body {
-    font-family: var(--sans);
-    background: var(--bg);
-    color: var(--text);
-    line-height: 1.6;
-  }
-
-  a:focus-visible,
-  button:focus-visible,
-  input:focus-visible {
-    outline: 2px solid var(--accent);
-    outline-offset: 3px;
-    border-radius: 4px;
-  }
-
-  .page-header {
-    position: relative;
-    text-align: center;
-    padding: 80px 24px 48px;
-  }
-
-  /* Language switcher and settings gear, top right. */
-  .topbar {
-    position: absolute;
-    top: 18px;
-    right: 24px;
-    display: flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-  .lang {
-    display: inline-flex;
-    gap: 2px;
-    padding: 3px;
-    border-radius: 100px;
-    background: var(--accent-bg);
-  }
-
-  .lang button {
-    appearance: none;
-    border: 0;
-    background: transparent;
-    font: 600 0.72rem var(--sans);
-    letter-spacing: 0.5px;
-    color: var(--text-secondary);
-    padding: 5px 9px;
-    border-radius: 100px;
-    cursor: pointer;
-    transition: background 0.18s, color 0.18s;
-  }
-
-  .lang button:hover { color: var(--text); }
-
-  .lang button.active {
-    background: #fff;
-    color: var(--accent);
-    box-shadow: 0 1px 3px rgba(0,0,0,.08);
-  }
-
-  .settings-wrap { position: relative; }
-
-  .gear {
-    appearance: none;
-    border: 1px solid var(--border);
-    background: var(--bg-card);
-    color: var(--text-secondary);
-    width: 34px;
-    height: 34px;
-    border-radius: 50%;
-    display: grid;
-    place-items: center;
-    cursor: pointer;
-    transition: color 0.18s, border-color 0.18s, transform 0.3s;
-  }
-
-  .gear:hover { color: var(--text); border-color: var(--text-secondary); }
-  .gear[aria-expanded="true"] { color: var(--accent); border-color: var(--accent); transform: rotate(30deg); }
-
-  .settings-panel {
-    position: absolute;
-    top: 44px;
-    right: 0;
-    width: 250px;
-    background: var(--bg-card);
-    border: 1px solid var(--border);
-    border-radius: 14px;
-    box-shadow: 0 18px 50px -18px rgba(20, 24, 33, 0.35);
-    padding: 16px;
-    text-align: left;
-    z-index: 30;
-  }
-
-  .settings-panel h2 {
-    font-family: var(--sans);
-    font-size: 0.72rem;
-    font-weight: 700;
-    letter-spacing: 0.09em;
-    text-transform: uppercase;
-    color: var(--text-secondary);
-    margin-bottom: 12px;
-  }
-
-  .setting-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 14px;
-    font-size: 0.88rem;
-    cursor: pointer;
-    user-select: none;
-  }
-
-  .setting-row input {
-    position: absolute;
-    opacity: 0;
-    width: 1px;
-    height: 1px;
-  }
-
-  .switch {
-    flex: none;
-    width: 36px;
-    height: 21px;
-    border-radius: 999px;
-    background: var(--border);
-    position: relative;
-    transition: background 0.18s;
-  }
-
-  .switch::after {
-    content: '';
-    position: absolute;
-    top: 2px;
-    left: 2px;
-    width: 17px;
-    height: 17px;
-    border-radius: 50%;
-    background: #fff;
-    box-shadow: 0 1px 2px rgba(0,0,0,.25);
-    transition: transform 0.18s;
-  }
-
-  .setting-row input:checked + .switch { background: var(--accent); }
-  .setting-row input:checked + .switch::after { transform: translateX(15px); }
-  .setting-row input:focus-visible + .switch { outline: 2px solid var(--accent); outline-offset: 2px; }
-
-  .page-header .brand {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-family: var(--serif);
-    font-size: 1.2rem;
-    text-decoration: none;
-    color: var(--text);
-    margin-bottom: 24px;
-  }
-
-  .page-header .brand img {
-    width: 28px;
-    height: 28px;
-    border-radius: 6px;
-  }
-
-  .page-header h1 {
-    font-family: var(--serif);
-    font-size: clamp(2rem, 4vw, 3rem);
-    font-weight: 400;
-    margin-bottom: 12px;
-  }
-
-  .page-header .lede {
-    color: var(--text-secondary);
-    font-size: 1.05rem;
-    max-width: 480px;
-    margin: 0 auto;
-  }
-
-  /* Timeline */
-  .changelog {
-    max-width: 720px;
-    margin: 0 auto;
-    padding: 0 24px 80px;
-  }
-
-  .release {
-    position: relative;
-    padding-left: 36px;
-    padding-bottom: 48px;
-    border-left: 2px solid var(--border);
-    scroll-margin-top: 24px;
-  }
-
-  .release:last-child {
-    border-left-color: transparent;
-    padding-bottom: 0;
-  }
-
-  .release::before {
-    content: '';
-    position: absolute;
-    left: -7px;
-    top: 4px;
-    width: 12px;
-    height: 12px;
-    border-radius: 50%;
-    background: var(--accent);
-    border: 2px solid var(--bg);
-  }
-
-  .release.minor::before {
-    background: var(--border);
-    width: 10px;
-    height: 10px;
-    left: -6px;
-    top: 5px;
-  }
-
-  .release:target .release-header {
-    animation: target-flash 1.2s ease;
-  }
-
-  @keyframes target-flash {
-    0% { background: var(--accent-bg); }
-    100% { background: transparent; }
-  }
-
-  @media (prefers-reduced-motion: reduce) {
-    .release:target .release-header { animation: none; }
-  }
-
-  .release-header {
-    display: flex;
-    align-items: baseline;
-    gap: 12px;
-    margin-bottom: 12px;
-    flex-wrap: wrap;
-    border-radius: 6px;
-  }
-
-  .release-version {
-    font-family: var(--mono);
-    font-size: 1.18rem;
-    font-weight: 600;
-    letter-spacing: -0.02em;
-    font-variant-numeric: tabular-nums;
-  }
-
-  .release-date {
-    font-size: 0.82rem;
-    color: var(--text-secondary);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .release-tag {
-    display: inline-block;
-    font-size: 0.7rem;
-    font-weight: 700;
-    text-transform: uppercase;
-    letter-spacing: 0.5px;
-    padding: 3px 10px;
-    border-radius: 100px;
-    background: var(--accent-bg);
-    color: var(--accent);
-  }
-
-  .release-body ul {
-    list-style: none;
-    display: flex;
-    flex-direction: column;
-    gap: 8px;
-  }
-
-  .release-body li {
-    position: relative;
-    padding-left: 22px;
-    font-size: 0.92rem;
-    color: var(--text);
-    line-height: 1.55;
-  }
-
-  .release-body li.new { --marker: 74, 186, 130; }
-  .release-body li.improved { --marker: 91, 155, 213; }
-  .release-body li.fixed { --marker: 232, 168, 56; }
-
-  /* Fallback marker in front of each entry (also used when the highlighter is off). */
-  .release-body li::before {
-    content: '';
-    position: absolute;
-    left: 0;
-    top: 8px;
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-    background: rgb(var(--marker));
-  }
-
-  /* Highlighter: a hand-drawn marker stroke behind the words instead of the dots. */
-  body.marker .release-body li.marked { padding-left: 0; }
-  body.marker .release-body li::before { display: none; }
-  body.marker .release-body li .mark {
-    background-image: linear-gradient(100deg,
-      rgba(var(--marker), 0) 0%,
-      rgba(var(--marker), 0.20) 1.6%,
-      rgba(var(--marker), 0.20) 96.4%,
-      rgba(var(--marker), 0) 100%);
-    border-radius: 0.35em 0.55em 0.4em 0.3em;
-    box-decoration-break: clone;
-    -webkit-box-decoration-break: clone;
-    padding: 0.02em 0.22em 0.08em;
-    margin: 0 -0.14em;
-  }
-
-  .release-body code {
-    font-family: var(--mono);
-    font-size: 0.86em;
-    background: #f1efe9;
-    border: 1px solid var(--border);
-    border-radius: 4px;
-    padding: 1px 5px;
-    overflow-wrap: anywhere;
-  }
-
-  .legend {
-    display: flex;
-    gap: 20px;
-    justify-content: center;
-    margin-bottom: 48px;
-    flex-wrap: wrap;
-  }
-
-  .legend-item {
-    display: flex;
-    align-items: center;
-    gap: 6px;
-    font-size: 0.8rem;
-    color: var(--text-secondary);
-  }
-
-  .legend-dot {
-    width: 8px;
-    height: 8px;
-    border-radius: 50%;
-  }
-
-  .legend-dot.new { background: #4aba82; }
-  .legend-dot.improved { background: #5b9bd5; }
-  .legend-dot.fixed { background: #e8a838; }
-
-  footer {
-    border-top: 1px solid var(--border);
-    padding: 32px 24px;
-  }
-
-  .footer-inner {
-    max-width: 720px;
-    margin: 0 auto;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: 16px;
-    flex-wrap: wrap;
-  }
-
-  .footer-inner a {
-    color: var(--text-secondary);
-    text-decoration: none;
-    font-size: 0.85rem;
-  }
-
-  .footer-inner a:hover { color: var(--text); }
-
-  .footer-copy {
-    color: var(--text-secondary);
-    font-size: 0.8rem;
-  }
-
-  @media (max-width: 560px) {
-    .page-header { padding: 96px 16px 32px; }
-    .topbar { top: 14px; right: 14px; }
-    .release-header { flex-direction: column; gap: 4px; }
-    .footer-inner { justify-content: center; text-align: center; }
-    .settings-panel { width: min(250px, calc(100vw - 44px)); }
-  }
-</style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Klang – Sprache zu Text für Windows</title>
+  <meta name="description" content="Klang verwandelt Sprache in sauberen Text – direkt in jeder Windows-App. Lokal, privat, ohne Abo.">
+  <meta name="color-scheme" content="dark light">
+  <meta property="og:title" content="Klang – Sprechen statt tippen.">
+  <meta property="og:description" content="Diktat, Umschreiben und Meeting-Notizen für Windows. Lokal auf deinem PC.">
+  <meta property="og:url" content="https://klang.silasnet.win">
+  <meta property="og:image" content="https://klang.silasnet.win/assets/brand/icon.png">
+  <link rel="icon" type="image/png" href="assets/brand/icon.png">
+  <style>
+    :root{--bg:#0b1017;--bg2:#111925;--card:#131c28;--line:rgba(255,255,255,.09);--text:#eef4fb;--muted:#9fb0c5;--accent:#6fe3c2;--accent2:#8ab8ff;--shadow:0 20px 60px rgba(0,0,0,.28);--radius:22px;--max:1120px}
+    *{box-sizing:border-box} html{scroll-behavior:smooth}
+    body{margin:0;font-family:ui-sans-serif,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;color:var(--text);background:
+      radial-gradient(900px 500px at 15% -10%, rgba(111,227,194,.18), transparent 60%),
+      radial-gradient(700px 420px at 90% 10%, rgba(138,184,255,.16), transparent 60%),
+      linear-gradient(180deg,#0a0f16 0%,#0d141d 100%);line-height:1.5}
+    a{color:inherit;text-decoration:none}
+    .wrap{max-width:var(--max);margin:0 auto;padding:0 24px}
+    .nav{display:flex;align-items:center;justify-content:space-between;gap:20px;padding:22px 0;position:sticky;top:0;backdrop-filter:blur(14px);background:rgba(10,15,22,.55);border-bottom:1px solid rgba(255,255,255,.04);z-index:5}
+    .brand{display:flex;align-items:center;gap:12px;font-weight:700;font-size:1.1rem;letter-spacing:.01em}
+    .brand img{width:34px;height:34px;border-radius:10px}
+    .nav-links{display:flex;align-items:center;gap:22px;color:var(--muted);font-size:.95rem}
+    .nav-links a:hover{color:var(--text)}
+    .btn{display:inline-flex;align-items:center;gap:10px;padding:13px 20px;border-radius:14px;font-weight:650;border:1px solid transparent;transition:transform .15s ease,background .15s ease,border-color .15s ease}
+    .btn:hover{transform:translateY(-1px)}
+    .btn-primary{background:var(--text);color:#0b1017}
+    .btn-ghost{border-color:var(--line);color:var(--text);background:rgba(255,255,255,.03)}
+    .hero{padding:72px 0 28px;display:grid;grid-template-columns:1.1fr .9fr;gap:34px;align-items:end}
+    .eyebrow{display:inline-flex;align-items:center;gap:10px;color:var(--muted);font-size:.92rem;margin:0 0 18px}
+    .eyebrow::before{content:"";width:8px;height:8px;border-radius:50%;background:var(--accent);box-shadow:0 0 0 6px rgba(111,227,194,.1)}
+    h1{font-size:clamp(2.6rem,6vw,4.8rem);line-height:1.02;letter-spacing:-.04em;margin:0 0 20px;max-width:760px}
+    h1 em{font-style:normal;color:#b9cbe2}
+    .lede{font-size:1.15rem;color:var(--muted);max-width:640px;margin:0 0 28px}
+    .hero-actions{display:flex;flex-wrap:wrap;gap:14px;align-items:center;margin-bottom:18px}
+    .fine{color:#8296ad;font-size:.9rem;margin:0}
+    .preview{background:linear-gradient(180deg,rgba(255,255,255,.06),rgba(255,255,255,.02));border:1px solid var(--line);border-radius:28px;padding:18px;box-shadow:var(--shadow)}
+    .window{background:#0f1722;border:1px solid rgba(255,255,255,.08);border-radius:20px;overflow:hidden}
+    .win-bar{display:flex;align-items:center;gap:8px;padding:14px 16px;border-bottom:1px solid rgba(255,255,255,.07);color:var(--muted);font-size:.86rem}
+    .dots{display:flex;gap:7px;margin-right:8px}.dots i{width:10px;height:10px;border-radius:50%;background:#334252;display:block}
+    .win-body{padding:26px 24px 24px;min-height:280px;display:flex;flex-direction:column;justify-content:space-between;gap:24px}
+    .wave{display:flex;align-items:flex-end;gap:5px;height:54px;margin:8px 0 10px}
+    .wave span{width:7px;border-radius:99px;background:linear-gradient(180deg,var(--accent),#4dc7ff);height:18px;opacity:.9}
+    .wave span:nth-child(2){height:34px}.wave span:nth-child(3){height:52px}.wave span:nth-child(4){height:28px}
+    .wave span:nth-child(5){height:44px}.wave span:nth-child(6){height:22px}.wave span:nth-child(7){height:38px}
+    .wave span:nth-child(8){height:16px}.wave span:nth-child(9){height:30px}
+    .transcript{font-size:1.1rem;line-height:1.8;color:#dbe7f5;margin:0}
+    .transcript .live{color:var(--accent)}
+    .pill{display:inline-flex;align-items:center;gap:10px;align-self:flex-start;padding:10px 14px;border-radius:999px;background:rgba(111,227,194,.1);color:#bff5e6;font-size:.86rem;border:1px solid rgba(111,227,194,.18)}
+    .pill b{width:8px;height:8px;border-radius:50%;background:var(--accent);display:block}
+    .section{padding:54px 0}
+    .section-head{margin-bottom:26px}
+    .tag{color:#8ea4bc;font-size:.82rem;font-weight:700;letter-spacing:.12em;text-transform:uppercase}
+    h2{font-size:clamp(1.8rem,3.6vw,3rem);line-height:1.1;letter-spacing:-.03em;margin:10px 0 12px}
+    .sub{color:var(--muted);max-width:680px;margin:0;font-size:1.04rem}
+    .grid{display:grid;grid-template-columns:repeat(3,1fr);gap:18px}
+    .card{background:rgba(255,255,255,.03);border:1px solid var(--line);border-radius:var(--radius);padding:24px}
+    .icon{width:42px;height:42px;border-radius:12px;display:grid;place-items:center;background:rgba(111,227,194,.1);color:var(--accent);margin-bottom:16px;font-size:1.1rem}
+    .card h3{margin:0 0 8px;font-size:1.08rem}
+    .card p{margin:0;color:var(--muted);font-size:.96rem}
+    .split{display:grid;grid-template-columns:1fr 1fr;gap:18px}
+    .big-card{padding:30px;min-height:220px}
+    .big-card p{max-width:520px}
+    .list{margin:18px 0 0;padding:0;list-style:none;display:grid;gap:10px;color:#d6e3f2}
+    .list li{display:flex;gap:10px}.list li::before{content:"✓";color:var(--accent);font-weight:700}
+    .cta{padding:34px 0 70px}
+    .cta-box{display:flex;align-items:center;justify-content:space-between;gap:24px;padding:30px;border-radius:28px;background:linear-gradient(135deg,rgba(111,227,194,.12),rgba(138,184,255,.08));border:1px solid rgba(255,255,255,.1)}
+    .cta-box h2{margin:0 0 8px;font-size:2rem}.cta-box p{margin:0;color:var(--muted)}
+    footer{padding:26px 0 44px;color:#89a0b9;border-top:1px solid rgba(255,255,255,.06);font-size:.92rem}
+    .foot{display:flex;justify-content:space-between;gap:16px;flex-wrap:wrap}
+    .foot-links{display:flex;gap:18px;flex-wrap:wrap}
+    .foot a:hover{color:var(--text)}
+    @media (max-width:960px){.hero,.split{grid-template-columns:1fr}.grid{grid-template-columns:1fr}.nav-links{display:none}.hero{padding-top:42px}}
+    @media (max-width:640px){.cta-box{flex-direction:column;align-items:flex-start}.lede{font-size:1.05rem}}
+  </style>
 </head>
 <body>
-
-<header class="page-header">
-  <div class="topbar">
-    <div class="lang" role="group" aria-label="Sprache">
-      <button type="button" data-lang="de" aria-pressed="true" class="active" title="Deutsch">DE</button>
-      <button type="button" data-lang="en" aria-pressed="false" title="English">EN</button>
-      <button type="button" data-lang="fr" aria-pressed="false" title="Français">FR</button>
-    </div>
-    <div class="settings-wrap">
-      <button type="button" class="gear" id="gear" aria-label="Einstellungen" aria-expanded="false" aria-controls="settings-panel" data-i18n-aria="settings.title">
-        <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <circle cx="12" cy="12" r="3"/>
-          <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/>
-        </svg>
-      </button>
-      <div class="settings-panel" id="settings-panel" hidden>
-        <h2 data-i18n="settings.title">Einstellungen</h2>
-        <label class="setting-row">
-          <span data-i18n="settings.marker">Textmarker statt Punkte</span>
-          <input type="checkbox" id="marker-toggle" checked>
-          <span class="switch" aria-hidden="true"></span>
-        </label>
+  <div class="wrap">
+    <nav class="nav">
+      <a class="brand" href="/">
+        <img src="assets/brand/icon.png" alt="" width="34" height="34">
+        <span>Klang</span>
+      </a>
+      <div class="nav-links">
+        <a href="#funktionen">Funktionen</a>
+        <a href="#privat">Privat</a>
+        <a href="/changelog/">Changelog</a>
+        <a href="https://github.com/silasnetwin/Klang-WPF">GitHub</a>
       </div>
-    </div>
+      <a class="btn btn-primary" href="https://github.com/silasnetwin/Klang-WPF/releases/latest">Download</a>
+    </nav>
+
+    <main>
+      <section class="hero">
+        <div>
+          <p class="eyebrow">Sprache-zu-Text für Windows</p>
+          <h1>Sprechen.<br><em>Tippen sparen.</em></h1>
+          <p class="lede">Klang macht aus deiner Stimme sauberen Text – direkt in der App, die du gerade nutzt. Diktieren, umschreiben und transkribieren, lokal auf deinem PC.</p>
+          <div class="hero-actions">
+            <a class="btn btn-primary" href="https://github.com/silasnetwin/Klang-WPF/releases/latest">Für Windows laden</a>
+            <a class="btn btn-ghost" href="/changelog/">Was ist neu?</a>
+          </div>
+          <p class="fine">Kostenlos · Kein Konto · Windows 10 &amp; 11 · Lokal &amp; privat</p>
+        </div>
+        <div class="preview" aria-hidden="true">
+          <div class="window">
+            <div class="win-bar"><span class="dots"><i></i><i></i><i></i></span> Klang</div>
+            <div class="win-body">
+              <div>
+                <div class="wave"><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span></div>
+                <p class="transcript">„Schick mir bitte den Entwurf bis Freitag.<span class="live"> Ich ergänze die Zahlen gleich.“</span></p>
+              </div>
+              <div class="pill"><b></b> Lokal erkannt · bereit zum Einfügen</div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section" id="funktionen">
+        <div class="section-head">
+          <div class="tag">Funktionen</div>
+          <h2>Ein Werkzeug. Jeder Text.</h2>
+          <p class="sub">Klang sitzt im Hintergrund und hilft dort, wo du ohnehin schreibst – ohne Cloud-Zwang und ohne Konto.</p>
+        </div>
+        <div class="grid">
+          <article class="card">
+            <div class="icon">🎙️</div>
+            <h3>Diktieren</h3>
+            <p>Sprich einfach drauflos. Klang fügt den erkannten Text direkt in die aktive App ein.</p>
+          </article>
+          <article class="card">
+            <div class="icon">✦</div>
+            <h3>Umschreiben</h3>
+            <p>Markierten Text glätten, kürzen oder professioneller formulieren – ohne Copy-Paste-Chaos.</p>
+          </article>
+          <article class="card">
+            <div class="icon">📝</div>
+            <h3>Transkribieren</h3>
+            <p>Aufnahmen und Sprache in lesbaren Text verwandeln – praktisch für Notizen und Meetings.</p>
+          </article>
+        </div>
+      </section>
+
+      <section class="section" id="privat">
+        <div class="split">
+          <article class="card big-card">
+            <div class="tag">Privat</div>
+            <h2>Deine Stimme bleibt bei dir.</h2>
+            <p class="sub">Klang ist lokal-first: Erkennung läuft auf deinem eigenen Rechner. Keine Konten, keine Telemetrie, keine versteckten Cloud-Pflichtwege.</p>
+            <ul class="list">
+              <li>Offline nutzbar</li>
+              <li>Keine Anmeldung</li>
+              <li>Kein Abo</li>
+            </ul>
+          </article>
+          <article class="card big-card">
+            <div class="tag">Für Windows</div>
+            <h2>Gemacht für den Alltag am PC.</h2>
+            <p class="sub">Klang ist eine native Windows-App und funktioniert in den Programmen, die du schon verwendest – Mail, Chat, Editor, Browser.</p>
+            <ul class="list">
+              <li>Windows 10 &amp; 11</li>
+              <li>Funktioniert in jeder App</li>
+              <li>Schnell per Hotkey</li>
+            </ul>
+          </article>
+        </div>
+      </section>
+
+      <section class="cta">
+        <div class="cta-box">
+          <div>
+            <h2>Bereit, weniger zu tippen?</h2>
+            <p>Lade Klang herunter und probier es direkt aus.</p>
+          </div>
+          <div class="hero-actions" style="margin:0">
+            <a class="btn btn-primary" href="https://github.com/silasnetwin/Klang-WPF/releases/latest">Download</a>
+            <a class="btn btn-ghost" href="/changelog/">Changelog</a>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="foot">
+        <div>© 2026 SilasNet · Klang</div>
+        <div class="foot-links">
+          <a href="/changelog/">Changelog</a>
+          <a href="https://github.com/silasnetwin/Klang-WPF">GitHub</a>
+          <a href="https://github.com/silasnetwin/Klang-WPF/releases/latest">Download</a>
+        </div>
+      </div>
+    </footer>
   </div>
-  <a class="brand" href="https://klang.silasnet.win">
-    <img src="assets/klang-logo.png" alt="Klang Logo">
-    Klang
-  </a>
-  <h1>Changelog</h1>
-  <p class="lede" data-i18n="page.subtitle">Alles Neue, Verbesserte und Behobene – Version für Version.</p>
-</header>
-
-<main class="changelog">
-  <div class="legend">
-    <span class="legend-item"><span class="legend-dot new"></span> <span data-i18n="legend.new">Neu</span></span>
-    <span class="legend-item"><span class="legend-dot improved"></span> <span data-i18n="legend.improved">Verbessert</span></span>
-    <span class="legend-item"><span class="legend-dot fixed"></span> <span data-i18n="legend.fixed">Behoben</span></span>
-  </div>
-
-  <section class="release" id="v0-1-14" data-version="0.1.14">
-    <div class="release-header">
-      <h2 class="release-version">0.1.14</h2>
-      <time class="release-date" datetime="2026-12-23">23. Dezember 2026</time>
-      <span class="release-tag" data-i18n="tag.latest">Neueste</span>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="fixed" data-i18n="v0114.1">Aufeinanderfolgende Diktate im selben Fenster kleben nicht mehr aneinander – zwischen den Sätzen wird automatisch ein Leerzeichen eingefügt.</li>
-        <li class="improved" data-i18n="v0114.2">Die Seitenleiste ist dauerhaft die kompakte Icon-Leiste – „Diktat“ heißt jetzt „Home“ mit Haus-Icon, eine große Sidebar gibt es nicht mehr.</li>
-        <li class="improved" data-i18n="v0114.3">Keine Hover-Texte mehr an der Seitenleiste.</li>
-        <li class="improved" data-i18n="v0114.4">Das Tray-Menü ist im Stil der Referenz neu gestaltet: ein fast schwarzes Panel mit text-only Zeilen, dezenten Trennlinien und ruhigen Shortcut-Hinweisen.</li>
-        <li class="improved" data-i18n="v0114.5">Das Tray-Menü ist jetzt deutlich kompakter: schmalere Zeilen, kleinere Schrift, feinere Chevrons und ein eigener, scharf gerenderter Zeilen-Stil statt der großen Standard-Einträge.</li>
-        <li class="fixed" data-i18n="v0114.6">Der Hover im Tray-Menü war deckend gelb und unlesbar – jetzt ist er ein dezentes Klang-Blau mit weißem Text.</li>
-        <li class="improved" data-i18n="v0114.7">Beim Hover über die Idle-Pill öffnet sich jetzt ein Schnellzugriff-Kasten mit Design-Umschalter, Monitor-Wechsel und Pause – die Pill bleibt dabei der schmale Balken, und beim Weggehen klappt alles sauber zusammen.</li>
-        <li class="improved" data-i18n="v0114.8">Der Status-Punkt unten in der Seitenleiste ist entfernt – die Leiste zeigt nur noch Marke und Navigation.</li>
-        <li class="improved" data-i18n="v0114.9">Der Schnellzugriff ist aufgewertet: Icons pro Zeile, ein segmentierter Design-Umschalter (Dunkel/Hell) und ein echter Toggle-Schalter für Pause.</li>
-        <li class="improved" data-i18n="v0114.10">Feinschliff im Schnellzugriff: Der Pause-Schalter gleitet animiert und die Zeilen reagieren dezent auf Hover.</li>
-        <li class="fixed" data-i18n="v0114.11">Der Hover-Schnellzugriff öffnet jetzt zuverlässig: kürzere Wartezeit und eine Schließ-Gnadenfrist – kein Flackern und kein zehnmaliges Anlaufen mehr.</li>
-        <li class="improved" data-i18n="v0114.12">Die Idle-Pill hat jetzt eine unsichtbare, abgerundete Hover-Zone um sich herum – sie bleibt optisch der schmale Balken, lässt sich aber viel leichter treffen und halten.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-13" data-version="0.1.13">
-    <div class="release-header">
-      <h2 class="release-version">0.1.13</h2>
-      <time class="release-date" datetime="2026-12-23">23. Dezember 2026</time>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="fixed" data-i18n="v0113.1">Update-Installation abgesichert: Der Installer wartet, bis alle Klang-Prozesse beendet sind, wiederholt den Datei-Tausch bei kurzfristigen Sperren und loggt den Grund, falls es doch scheitert.</li>
-        <li class="fixed" data-i18n="v0113.2">Klarere Fehlermeldung auf Deutsch – und Klang wird nach einem fehlgeschlagenen Update automatisch wieder gestartet.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-12" data-version="0.1.12">
-    <div class="release-header">
-      <h2 class="release-version">0.1.12</h2>
-      <time class="release-date" datetime="2026-12-23">23. Dezember 2026</time>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="improved" data-i18n="v0112.1">Die Idle-Pill bleibt der schmale Balken – die Kapsel mit Mikrofon und Menü-Chevron erscheint nur noch beim Hover, und der Pfeil schwingt dabei sanft auf und ab.</li>
-        <li class="fixed" data-i18n="v0112.2">Die Pill wirft keinen abgeschnittenen Schatten mehr – das harte dunkle Viereck um sie herum ist entfernt.</li>
-        <li class="fixed" data-i18n="v0112.3">Die Pill zeigt keine Hover-Texte mehr an („Menü“, „Diktieren“, „Abbrechen“ …) – nirgends.</li>
-        <li class="improved" data-i18n="v0112.4">Titlebar und Seitenleiste in einer durchgehenden Fläche, ohne Trennlinie – die Titlebar ist etwas höher als die native Caption.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-11" data-version="0.1.11">
-    <div class="release-header">
-      <h2 class="release-version">0.1.11</h2>
-      <time class="release-date" datetime="2026-12-23">23. Dezember 2026</time>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="improved" data-i18n="v0111.1">Neue Idle-Pill: eine kompakte Kapsel mit Mikrofon-Button und rundem Menü-Chevron statt des schmalen Strichs.</li>
-        <li class="fixed" data-i18n="v0111.2">Das Pill-Menü schließt jetzt, sobald du in eine andere App klickst (zum Beispiel zurück in Chrome).</li>
-        <li class="improved" data-i18n="v0111.3">Die Seitenleiste startet eingeklappt als Icon-Leiste; der Status-Text unten links erscheint nur noch bei ausgeklappter Leiste.</li>
-        <li class="improved" data-i18n="v0111.4">Titlebar und Seitenleiste teilen sich jetzt dieselbe Hintergrundfläche – ein durchgehender Streifen bis zu den Fenster-Buttons.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-10" data-version="0.1.10">
-    <div class="release-header">
-      <h2 class="release-version">0.1.10</h2>
-      <time class="release-date" datetime="2026-12-23">23. Dezember 2026</time>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="improved" data-i18n="v0110.1">Die Pill folgt dem Mauszeiger: Im Leerlauf erscheint sie auf dem Monitor, über dem die Maus ist, und wechselt live mit, sobald der Zeiger auf einen anderen Bildschirm wandert. Während eines Diktats bleibt sie am Monitor des Zielfensters.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-9" data-version="0.1.9">
-    <div class="release-header">
-      <h2 class="release-version">0.1.9</h2>
-      <time class="release-date" datetime="2026-12-22">22. Dezember 2026</time>
-      <span class="release-tag" data-i18n="tag.highlight">Highlight</span>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="new" data-i18n="v019.1">Neues Studio-Design für Hauptansicht, Verlauf, Dateien, Insights und Einstellungen – Glasflächen, zentrale Design-Tokens, ruhige Sidebar und ein durchgängiges Karten-Layout.</li>
-        <li class="improved" data-i18n="v019.2">Aufnahme-Pill überarbeitet: 10-Balken-Visualizer, Pause/Fortsetzen und konstante Breite. Beim Pausieren bleibt die Wellenform als flache Basislinie sichtbar.</li>
-        <li class="new" data-i18n="v019.3">Debug-Suffix <code>[SEC: … | Confidence: …]</code> direkt am eingefügten Text – dauerhaft pro Verlaufseintrag gespeichert.</li>
-        <li class="fixed" data-i18n="v019.4">Live-Chunker verwerfen fremdsprachige Halluzinationen lokaler Whisper-Modelle – im Zweifel wird die komplette Aufnahme neu transkribiert.</li>
-        <li class="improved" data-i18n="v019.5">Smart Cleanup löst Selbstkorrekturen standardmäßig über Groq auf, wenn ein Key hinterlegt ist. Der Offline-Fallback deckt jetzt auch Zahlen, Einheiten, Namen und einfache Satzkorrekturen ab.</li>
-        <li class="fixed" data-i18n="v019.6">Groß-/Kleinschreibung beim Zusammenführen von Chunks und nach Kommas.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-8" data-version="0.1.8">
-    <div class="release-header">
-      <h2 class="release-version">0.1.8</h2>
-      <time class="release-date" datetime="2026-12-22">22. Dezember 2026</time>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="new" data-i18n="v018.1">Debug-Modus speichert Sekunden und Confidence pro Verlaufseintrag und hängt das Suffix in eckigen Klammern an den eingefügten Text.</li>
-        <li class="improved" data-i18n="v018.2">Selbstkorrekturen werden verallgemeinert aufgelöst – verkettet, für mehrere Stellen und mit optionalem Groq-Smart-Cleanup. Mengen und Komma-Marker werden akzeptiert, Chunk-Zusammenführungen bleiben klein geschrieben.</li>
-        <li class="improved" data-i18n="v018.3">Smart Cleanup mit erweitertem Offline-Fallback für Zahlen, Einheiten, Namen und Sätze.</li>
-        <li class="improved" data-i18n="v018.4">Die Modellauswahl zeigt Latenz und gemessene Referenz-Genauigkeit pro Modell; die Latenz wird pro Diktat gespeichert.</li>
-        <li class="fixed" data-i18n="v018.5">Fremdsprachige Halluzinationen aus Hintergrund-Chunks lokaler Whisper-Modelle; unsichere Transkripte werden verworfen und stille Aufnahmen abgefangen.</li>
-        <li class="fixed" data-i18n="v018.6">Groß-/Kleinschreibung an Chunk-Grenzen und nach Kommas.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-7" data-version="0.1.7">
-    <div class="release-header">
-      <h2 class="release-version">0.1.7</h2>
-      <time class="release-date" datetime="2026-12-21">21. Dezember 2026</time>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="new" data-i18n="v017.1">Whisper-Token-Confidence in der Debug-Zeile (<code>| SEC: 0,4s | Confidence: 94%</code>).</li>
-        <li class="new" data-i18n="v017.2">Eingebettetes deutsches Referenzsample: Nach der Nutzung eines Modells misst Klang die echte Wort-Genauigkeit (100 % − WER) und cached sie mit den Timings in <code>hardware-calibration.json</code>.</li>
-        <li class="new" data-i18n="v017.3">Die Modellauswahl auf Home zeigt die gemessene Genauigkeit, sobald sie vorliegt.</li>
-        <li class="new" data-i18n="v017.4">Auch Groqs Segment-Log-Wahrscheinlichkeiten werden zu einem Confidence-Wert.</li>
-        <li class="new" data-i18n="v017.5">Confidence wird mit den Verlaufs-Metadaten gespeichert.</li>
-        <li class="new" data-i18n="v017.6">Debug-Modus hängt sein Suffix an den eingefügten Text; Verlauf und Kopieren behalten den sauberen Transkript.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-6" data-version="0.1.6">
-    <div class="release-header">
-      <h2 class="release-version">0.1.6</h2>
-      <time class="release-date" datetime="2026-12-21">21. Dezember 2026</time>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="improved" data-i18n="v016.1">Modellauswahl, Kopieren und Debug-Anzeige überarbeitet; Modell-Metriken sind sichtbar.</li>
-        <li class="fixed" data-i18n="v016.2">Fokus-Wiederherstellung des Ziels bei langen Diktaten.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-5" data-version="0.1.5">
-    <div class="release-header">
-      <h2 class="release-version">0.1.5</h2>
-      <time class="release-date" datetime="2026-12-21">21. Dezember 2026</time>
-      <span class="release-tag" data-i18n="tag.highlight">Highlight</span>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="new" data-i18n="v015.1">Studio-Redesign: einheitliche dunkle Oberfläche für Shell, Diktat-Home, History, Insights, Einstellungen, Dateien und Modelle.</li>
-        <li class="improved" data-i18n="v015.2">Chunks werden während der Aufnahme transkribiert, Audio wird in zwei statt vier Durchläufen vorbereitet, und der Whisper-Thread-Cap kommt aus einer Messreihe.</li>
-        <li class="improved" data-i18n="v015.3">Sprachmodelle werden nach Hardware-Klasse und Sprache gewählt; ein Per-PC-Baseline kalibriert die erwartete Geschwindigkeit.</li>
-        <li class="improved" data-i18n="v015.4">Qwen nutzt CUDA, wenn Runtime und VRAM es erlauben.</li>
-        <li class="new" data-i18n="v015.5">Sprecher-Turns im Verlauf, Sprecher umbenennen, Ordner-Queues für Dateien, Edit-Presets und ein CLI-Backend für die Textveredelung.</li>
-        <li class="improved" data-i18n="v015.6">Selbstkorrekturen werden bis zum Fixpunkt aufgelöst; E-Mails werden deterministisch strukturiert erkannt.</li>
-        <li class="improved" data-i18n="v015.7">Die Pill erscheint auf dem Monitor des Zielfensters und im Idle auf dem Primär-Monitor.</li>
-        <li class="improved" data-i18n="v015.8">Meetings: Die Sprecher-Diarisierung streamt, Audio-Schreibvorgänge laufen außerhalb des Aufnahme-Callbacks.</li>
-        <li class="improved" data-i18n="v015.9">Streaming-Transkript als opt-in schnelles Final; Einstellungen werden seriell geschrieben und lesbare Werte an Ort und Stelle repariert.</li>
-        <li class="fixed" data-i18n="v015.10">Längere Installer-Wartezeit beim Update; die Uninstall-Version bleibt bei unbeaufsichtigten Updates synchron.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-4" data-version="0.1.4">
-    <div class="release-header">
-      <h2 class="release-version">0.1.4</h2>
-      <time class="release-date" datetime="2026-12-19">19. Dezember 2026</time>
-      <span class="release-tag" data-i18n="tag.highlight">Highlight</span>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="new" data-i18n="v014.1">Studio-UI-Redesign der Desktop-Oberfläche (Beitrag von @syphon161).</li>
-        <li class="new" data-i18n="v014.2">Groq-Cloud-Provider für schnelle Transkription.</li>
-        <li class="new" data-i18n="v014.3">Auto-Updater mit Update-Prüfung und Installation.</li>
-        <li class="new" data-i18n="v014.4">Kompaktes Alltagsfenster: Status, Modus, Shortcut, Modell, Verarbeitungspfad, letzte Transkription, Kopieren und eine Start/Stopp-Aktion; alle Seiten über die „Go to“-Auswahl, das Tray-Menü bietet Schnellzugriffe.</li>
-        <li class="new" data-i18n="v014.5">Kompakte Einstellungen direkt im Fenster: Modus, Shortcut-Aufnahme, Mindestdauer für Push-to-Talk, Modell oder automatisches Profil, Sprache, Verarbeitungsgerät und Whisper-CPU-Threads.</li>
-        <li class="new" data-i18n="v014.6">Eigene Fenster-Chrome mit Pin-, Einstellungs-, Minimieren- und Schließen-Buttons, Klang-Marke, Privacy-Pill und Drag-Fläche.</li>
-        <li class="new" data-i18n="v014.7">Optionale Feedback-Töne (Aus / Minimal / Standard) mit Vorschau in den Audio-Einstellungen.</li>
-        <li class="new" data-i18n="v014.8">Opt-in Snippet-Expansion beim Tippen in anderen Apps – mit <code>{date}</code>, <code>{time}</code>, <code>{clipboard}</code>, längster Alternative und Schutz vor Passwortfeldern und eigenen Fenstern.</li>
-        <li class="new" data-i18n="v014.9">In-App-Hilfeseite und direkter Link zum Quellcode in „Über“.</li>
-        <li class="new" data-i18n="v014.10">Parakeet TDT 0.6B v3 läuft direkt aus dem Release-Paket: Die NeMo-Speech.cpp-Runtime ist gebündelt, 25 europäische Sprachen laufen auf der CPU.</li>
-        <li class="new" data-i18n="v014.11">Qwen3-ASR 1.7B als optionale lokale Engine: verifizierter Modell-Download, isolierter Python-Sidecar über eine authentifizierte Windows Named Pipe (kein Netzwerk-Listener), 30 Sprachen plus automatische Erkennung; die Runtime wird mitgeliefert.</li>
-        <li class="improved" data-i18n="v014.12">Ehrliche Verarbeitungsoptionen: ProcessingDevice (Automatisch/CPU/GPU) mit gemeldetem GPU-Fallback; Parakeet und Qwen bleiben CPU-only und sagen das.</li>
-        <li class="improved" data-i18n="v014.13">Optionale Mindesthaltezeit für Push-to-Talk (0,5–2,0 s) verwirft versehentliche kurze Presses.</li>
-        <li class="improved" data-i18n="v014.14">Die Sprachauswahl folgt der gewählten Engine: Qwen 30 Sprachen, Parakeet 25 europäische; ältere nicht unterstützte Einstellungen fallen auf Automatisch zurück.</li>
-        <li class="improved" data-i18n="v014.15">Ausgewählter Text bleibt bei der Bearbeitung an der Originalstelle – auch nach Fokuswechseln und Chromium-Node-Ersetzungen; ist das nicht eindeutig möglich, wird die Bearbeitung abgelehnt statt falsch eingefügt.</li>
-        <li class="improved" data-i18n="v014.16">Übersetzungen werden mit einem Erhaltungs-Vertrag wiederholt, wenn Namen oder Zahlen verloren gehen.</li>
-        <li class="fixed" data-i18n="v014.17">Der Start-Button trifft jetzt die App hinter Klang statt das eigene Fenster; Chromium behält das Caret danach.</li>
-        <li class="fixed" data-i18n="v014.18">Reiche Chromium/Electron-Composer (Discord, Slack, Teams, VS Code, ChatGPT, Notion …) bekommen ein atomares Paste statt langer Tastatur-Batches.</li>
-        <li class="fixed" data-i18n="v014.19">Eine Seiten-Auswahl im Browser wird nicht mehr als Feld-Auswahl missverstanden.</li>
-        <li class="fixed" data-i18n="v014.20">Fokus-Restore übersteht den Windows-Foreground-Lock; ein maximiertes Zielfenster bleibt maximiert.</li>
-        <li class="fixed" data-i18n="v014.21">Langsame Transkriptionen behalten ein nutzbares Einfügeziel statt komplett zu scheitern.</li>
-        <li class="fixed" data-i18n="v014.22">Der Tray-Status wirft nicht mehr bei langen Texten, Autostart wird beim ersten Start registriert, und ein zweiter Start holt das kompakte Fenster zurück.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-3" data-version="0.1.3">
-    <div class="release-header">
-      <h2 class="release-version">0.1.3</h2>
-      <time class="release-date" datetime="2026-10-22">22. Oktober 2026</time>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="new" data-i18n="v013.1">Readiness-Modell mit klaren Bezeichnungen und Erklärungen, Diagnose-Timings und 20 Regressionstests.</li>
-        <li class="improved" data-i18n="v013.2">Nativer Windows-Titelbar mit thematischer Caption, Rahmen und Ecken-Präferenz.</li>
-        <li class="improved" data-i18n="v013.3">Eine Palette für das ganze Programm (<code>Palette.cs</code>); Dark ist Standard, eine bestehende Wahl bleibt erhalten.</li>
-        <li class="improved" data-i18n="v013.4">Blaue Marke statt grüner Gradienten.</li>
-        <li class="improved" data-i18n="v013.5">Kompaktere Overview-, Models- und Settings-Seiten; das Fenster öffnet nie größer als der Bildschirm.</li>
-        <li class="fixed" data-i18n="v013.6">Das Fenster friert beim Start eines Diktats nicht mehr ein – der Deadlock zwischen Automatisierungs- und UI-Thread ist aufgelöst; fremde Apps werden mit hartem Timeout auf einem eigenen Thread inspiziert.</li>
-        <li class="fixed" data-i18n="v013.7">Kein endloses „Wird vorbereitet“ mehr: Ein fehlendes Sprachmodell ist ein klarer Zustand mit Link zur Modellseite statt eines stillen Downloads.</li>
-        <li class="fixed" data-i18n="v013.8">Das Fenster erscheint zuerst, Engine- und Modellarbeit läuft danach; Startphasen werden im Diagnose-Log festgehalten.</li>
-        <li class="fixed" data-i18n="v013.9">Ein hängendes Audiogerät blockiert den Aufnahme-Start nicht mehr.</li>
-        <li class="fixed" data-i18n="v013.10">Runde Overlay-Ecken bei jedem Treiber – ein opakes, abgerundetes Fenster statt schwarzer Ecken.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-2" data-version="0.1.2">
-    <div class="release-header">
-      <h2 class="release-version">0.1.2</h2>
-      <time class="release-date" datetime="2026-10-05">5. Oktober 2026</time>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="new" data-i18n="v012.1">Hardware-Erkennung mit automatischem Sprachprofil.</li>
-        <li class="new" data-i18n="v012.2">Voice Activity Detection, die führende und abschließende Stille trimmt.</li>
-        <li class="new" data-i18n="v012.3">Gesprochene Formatierungsbefehle und Übersetzung am Ende.</li>
-        <li class="new" data-i18n="v012.4">Vektorbasierte Icon-Pipeline für alle Windows-Icongrößen.</li>
-        <li class="fixed" data-i18n="v012.5">Automatische Spracherkennung lieferte vor der Transkription zurück und erzeugte keinen Text.</li>
-        <li class="fixed" data-i18n="v012.6">Ein lesbarer Enum-Name in <code>settings.json</code> setzt die Konfiguration nicht mehr komplett zurück.</li>
-      </ul>
-    </div>
-  </section>
-
-  <section class="release" id="v0-1-0" data-version="0.1.0">
-    <div class="release-header">
-      <h2 class="release-version">0.1.0</h2>
-      <time class="release-date" datetime="2026-09-28">28. September 2026</time>
-      <span class="release-tag" data-i18n="tag.launch">Launch</span>
-    </div>
-    <div class="release-body">
-      <ul>
-        <li class="new" data-i18n="v010.1">Erster interner Build der Klang-Shell: Diktat, Verlauf, Modelle, Meeting-Aufnahme, lokales Umschreiben und Updater-Gerüst.</li>
-      </ul>
-    </div>
-  </section>
-</main>
-
-<footer>
-  <div class="footer-inner">
-    <a href="https://klang.silasnet.win" data-i18n="footer.website">Klang-Website</a>
-    <span class="footer-copy">&copy; 2026 SilasNet</span>
-  </div>
-</footer>
-
-<script src="i18n.js"></script>
-<script src="app.js"></script>
 </body>
 </html>

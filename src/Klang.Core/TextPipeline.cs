@@ -303,6 +303,7 @@ public static class OutputPipeline
         // Code and terminal targets retain literal content, including whitespace and identifiers.
         if(!prose)return text;
         text = TextProcessing.Clean(text);
+        text = SpeechCleanup.RemoveTrailingHallucinations(text, (settings.CustomWords ?? []).Concat(settings.ImportedNames ?? []));
         if (settings.CorrectObviousMistakes)
         {
             text = SpeechCleanup.ApplyCommonGermanFixes(text);

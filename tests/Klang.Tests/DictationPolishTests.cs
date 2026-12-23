@@ -137,6 +137,22 @@ public sealed class DictationPolishTests
         => Assert.Equal(expected,OutputPipeline.Prepare(input,new AppSettings()));
 
     [Fact]
+    public void TrailingPromptLeakIsRemovedButRealTextStays()
+    {
+        var settings = new AppSettings { CustomWords = ["Klang", "SilasNet"], CorrectObviousMistakes = true, AutomaticPunctuation = true };
+        var output = OutputPipeline.Prepare("Das ist ein normaler Satz. Klang Silas Maya.", settings);
+        Assert.Equal("Das ist ein normaler Satz.", output);
+    }
+
+    [Fact]
+    public void KnownWhisperSubtitleHallucinationIsRemoved()
+    {
+        var settings = new AppSettings { CorrectObviousMistakes = true, AutomaticPunctuation = true };
+        var output = OutputPipeline.Prepare("Das funktioniert gut. Untertitel der Amara.org-Community", settings);
+        Assert.Equal("Das funktioniert gut.", output);
+    }
+
+    [Fact]
     public void GermanCasePreservesSlangAndDoesNotInventMissingWords()
     {
         const string input="Digga, ich möchte mit codex eine neue windows-anwendung entwickeln punkt ich möchte dass die rechtschreibung und grammatik automatisch verbessert werden ohne meine aussage zu verändern.";

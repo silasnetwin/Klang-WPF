@@ -124,6 +124,63 @@ public static class SpeechCleanup
     }
     public static string Correct(string text)=>ExplicitSelfCorrections.Apply(text);
 
+    // Whisper sometimes emits a short made-up tail after silence (often prompt words or subtitle
+    // boilerplate). Removing it must never touch dictated content: only a final dangling fragment
+    // is considered, and only when it is a known hallucination or is built entirely from the
+    // recognition prompt/custom vocabulary that biased the model.
+    public static string RemoveTrailingHallucinations(string text, IEnumerable<string>? promptWords = null)
+    {
+        if (string.IsNullOrWhiteSpace(text)) return text;
+        var trimmed = text.TrimEnd();
+        foreach (var pattern in TrailingHallucinations)
+        {
+            var match = pattern.Match(trimmed);
+            if (match.Success && match.Index > 0)
+            {
+                var kept = trimmed[..match.Index].TrimEnd();
+                if (kept.Length > 0) return kept;
+            }
+        }
+        var leak = PromptLeakWords(promptWords);
+        if (leak.Count == 0) return text;
+        // Only a final fragment after sentence punctuation / a line break / a long gap is suspect.
+        var tail = Regex.Match(trimmed, @"(?<=[.!?\n\r])\s+(?<tail>[^\n\r.!?]{1,80})\s*[.!?]?\s*$", RegexOptions.CultureInvariant);
+        if (!tail.Success || tail.Index < 8) return text;
+        var words = Regex.Matches(tail.Groups["tail"].Value, @"[\p{L}][\p{L}\p{N}'-]*").Select(m => m.Value).ToList();
+        if (words.Count < 2 || words.Count > 6) return text;
+        var leakHits = words.Count(word => leak.Contains(word));
+        var allLeak = leakHits == words.Count;
+        // Prompt-echo tails are usually the biased names/brand terms themselves; allow one stray
+        // capitalized name token, but only when the tail is mostly leaked prompt words.
+        var mostlyLeakNameSoup = leakHits >= 2 && leakHits >= words.Count - 1 && words.All(word => char.IsUpper(word[0]));
+        if (!allLeak && !mostlyLeakNameSoup) return text;
+        var keptTail = trimmed[..tail.Index].TrimEnd();
+        return keptTail.Length > 0 ? keptTail : text;
+    }
+
+    private static HashSet<string> PromptLeakWords(IEnumerable<string>? promptWords)
+    {
+        var words = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        void AddToken(string? value)
+        {
+            foreach (Match match in Regex.Matches(value ?? "", @"[\p{L}][\p{L}\p{N}'-]*"))
+            {
+                var token = match.Value;
+                if (token.Length > 1) words.Add(token);
+                // "SilasNet" should also count as "Silas" and "Net" so prompt-echo tails are caught.
+                foreach (var part in Regex.Split(token, @"(?<=[\p{Ll}])(?=[\p{Lu}])"))
+                    if (part.Length > 1) words.Add(part);
+            }
+        }
+        foreach (var word in promptWords ?? []) AddToken(word);
+        return words;
+    }
+
+    private static readonly Regex[] TrailingHallucinations =
+    [
+        new(@"(?:^|\s+)(?:untertitel(?:ung)?(?:\s+der\s+amara\.org-?community)?|subtitles?\s+(?:by|from)\s+.+|thanks?\s+for\s+watching(?:\s+this\s+video)?|thank\s+you\s+for\s+watching(?:\s+this\s+video)?|vielen\s+dank\s+f(?:ü|u)rs\s+zuschauen|danke\s+f(?:ü|u)rs\s+zuschauen|bitte\s+abonnieren(?:\s+sie\s+den\s+kanal)?)\s*[.!?…]*\s*$", RegexOptions.IgnoreCase | RegexOptions.CultureInvariant | RegexOptions.RightToLeft),
+    ];
+
     private static readonly TimeSpan Quick = TimeSpan.FromMilliseconds(20);
     // After a comma German continues the sentence: these are never nouns or names.
     private static readonly Regex CommaConjunction = new(@",\s+(?<word>Dass|Weil|Wenn|Aber|Oder|Und|Denn|Sondern|Obwohl|Während|Damit|Da|Eigentlich)\b", RegexOptions.CultureInvariant, Quick);
