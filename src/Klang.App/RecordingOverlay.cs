@@ -80,6 +80,14 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly Button idleMenu;
     private readonly TranslateTransform chevronSwing=new(0,0);
     private bool idleHovered;
+    // Quick settings fold out above the idle pill on hover.
+    private Border hoverBox=null!;
+    private TextBlock hoverBoxScreen=null!;
+    private Button hoverBoxTheme=null!;
+    private Button hoverBoxPause=null!;
+    private readonly TranslateTransform hoverBoxSlide=new(0,6);
+    private DispatcherTimer hoverOpen=null!;
+    private bool hoverBoxOpen, hoverBoxDismissed;
     private PointerDownWatcher? menuWatcher;
     private static readonly LinearGradientBrush GlassSurface=CreateGlassSurface();
     private static readonly LinearGradientBrush GlassEdge=CreateGlassEdge();
@@ -135,6 +143,8 @@ public sealed class RecordingOverlay : ThemedWindow
     internal int ControlsZIndex=>System.Windows.Controls.Panel.GetZIndex(compact);
     /// <summary>The mic/menu capsule is only shown while the idle pill is hovered.</summary>
     internal bool IdleControlsVisible=>idleRow.Visibility==Visibility.Visible;
+    /// <summary>The quick settings panel above the idle pill is unfolded.</summary>
+    internal bool HoverBoxOpen=>hoverBoxOpen;
     internal bool SeasonalDecorVisible=>decorHost.Visibility==Visibility.Visible&&decorHost.Content is not null;
     /// <summary>The seasonal icon is painted above the pill and needs the extra top buffer while snapped.</summary>
     internal bool SeasonalIconActive=>decorHost.Content is not null&&decorStyle.OffsetY<0;
@@ -282,12 +292,13 @@ public sealed class RecordingOverlay : ThemedWindow
         idleRow.Visibility=Visibility.Collapsed;idleRow.Opacity=0;
         pill.Child=pillLayer;
         compact.Opacity=0;
-        pill.MouseEnter+=(_,_)=>SetIdleHover(true);
-        pill.MouseLeave+=(_,_)=>SetIdleHover(false);
+        pill.MouseEnter+=(_,_)=>QueueHoverEvaluation();
+        pill.MouseLeave+=(_,_)=>QueueHoverEvaluation();
         RenderOptions.SetEdgeMode(pill, EdgeMode.Unspecified);
         pillHost.Children.Add(pill);
         var root=new Grid{ClipToBounds=false,SnapsToDevicePixels=true};
         root.Children.Add(pillHost);
+        BuildHoverBox(root);
         Content=root;
         statusIcon.Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary));
         SetStatusIcon(Ui.Icon(Ui.MicSvgIcon,12));
@@ -321,7 +332,7 @@ public sealed class RecordingOverlay : ThemedWindow
             System.Windows.Automation.AutomationProperties.SetName(timerText,"Aufnahmedauer "+text);
         },Dispatcher);timer.Stop();
         dismiss=new DispatcherTimer{Interval=TimeSpan.FromSeconds(7)};dismiss.Tick+=(_,_)=>{dismiss.Stop();if(!controller.Busy)Dismiss();};
-        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();StopChevronSwing();menuWatcher?.Dispose();menuWatcher=null;StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
+        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();hoverOpen?.Stop();StopChevronSwing();menuWatcher?.Dispose();menuWatcher=null;StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
         MaybePlaySeasonalSparkle();
     }
 
@@ -512,6 +523,7 @@ public sealed class RecordingOverlay : ThemedWindow
         if(value)
         {
             idleHovered=false;StopChevronSwing();
+            hoverBoxDismissed=false;CloseHoverBox();
             idleRow.BeginAnimation(OpacityProperty,null);idleRow.Opacity=0;
         }
         idleRow.Visibility=value||!idleHovered?Visibility.Collapsed:Visibility.Visible;
@@ -606,6 +618,170 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         chevronSwing.BeginAnimation(TranslateTransform.YProperty,null);
         chevronSwing.Y=0;
+    }
+    /// <summary>
+    /// Quick settings that fold out above the idle pill on hover: theme, monitor and the
+    /// pause switch. The box and the pill share one hover zone, so moving between them
+    /// never collapses the panel.
+    /// </summary>
+    private void BuildHoverBox(Grid root)
+    {
+        hoverBox=new Border
+        {
+            Width=208,CornerRadius=new CornerRadius(14),BorderThickness=new Thickness(1),Padding=new Thickness(12,10,12,12),
+            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
+            Margin=new Thickness(0,0,0,IdleHoverHeight+8),Visibility=Visibility.Collapsed,Opacity=0,
+            RenderTransform=hoverBoxSlide,Background=GlassSurface,BorderBrush=GlassEdge
+        };
+        System.Windows.Automation.AutomationProperties.SetName(hoverBox,"Schnellzugriff");
+        var boxStack=new StackPanel();
+        var boxHeader=new Grid();
+        var boxTitle=new TextBlock{Text="Schnellzugriff",FontSize=11,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center};
+        boxTitle.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+        boxHeader.Children.Add(boxTitle);
+        var boxClose=new Button
+        {
+            Width=18,Height=18,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
+            HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,
+            Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary)),
+            Content=Ui.Icon(Ui.CloseSvgIcon,9),
+            Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),9,Brushes.White)
+        };
+        System.Windows.Automation.AutomationProperties.SetName(boxClose,"Schnellzugriff schließen");
+        boxClose.Click+=(_,_)=>{hoverBoxDismissed=true;CloseHoverBox();};
+        boxHeader.Children.Add(boxClose);
+        boxStack.Children.Add(boxHeader);
+
+        Button BoxButton(string text,Action action)
+        {
+            var button=new Button
+            {
+                Height=24,MinWidth=0,MinHeight=0,Padding=new Thickness(9,0,9,0),Focusable=false,IsTabStop=false,
+                FontSize=11,Foreground=Brushes.White,Background=Brushes.Transparent,BorderThickness=new Thickness(0),
+                VerticalAlignment=VerticalAlignment.Center,Content=text,
+                Template=FlatButtonTemplate(new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0F)),new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x26)),7,Brushes.White)
+            };
+            button.Click+=(_,_)=>action();
+            return button;
+        }
+        TextBlock BoxLabel(string text)
+        {
+            var label=new TextBlock{Text=text,FontSize=11,VerticalAlignment=VerticalAlignment.Center,Width=66};
+            label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+            return label;
+        }
+        StackPanel BoxRow(UIElement label,params UIElement[] items)
+        {
+            var row=new StackPanel{Orientation=Orientation.Horizontal,Margin=new Thickness(0,9,0,0)};
+            row.Children.Add(label);
+            foreach(var item in items)
+            {
+                if(item is FrameworkElement element)element.Margin=new Thickness(4,0,0,0);
+                row.Children.Add(item);
+            }
+            return row;
+        }
+        hoverBoxTheme=BoxButton("Dunkel",()=>SetQuickTheme(controller.Settings.Theme=="Dark"?"Light":"Dark"));
+        System.Windows.Automation.AutomationProperties.SetName(hoverBoxTheme,"Design wechseln");
+        hoverBoxScreen=new TextBlock{FontSize=11,VerticalAlignment=VerticalAlignment.Center,MinWidth=38,TextAlignment=TextAlignment.Center};
+        hoverBoxScreen.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+        var screenButton=BoxButton("Wechseln",MoveToNextScreen);
+        System.Windows.Automation.AutomationProperties.SetName(screenButton,"Monitor wechseln");
+        hoverBoxPause=BoxButton("Pausieren",()=>{controller.Paused=!controller.Paused;UpdateHoverBoxState();});
+        System.Windows.Automation.AutomationProperties.SetName(hoverBoxPause,"Klang pausieren oder fortsetzen");
+        boxStack.Children.Add(BoxRow(BoxLabel("Design"),hoverBoxTheme));
+        boxStack.Children.Add(BoxRow(BoxLabel("Bildschirm"),hoverBoxScreen,screenButton));
+        boxStack.Children.Add(BoxRow(BoxLabel("Klang"),hoverBoxPause));
+        hoverBox.Child=boxStack;
+        root.Children.Add(hoverBox);
+        hoverBox.MouseEnter+=(_,_)=>QueueHoverEvaluation();
+        hoverBox.MouseLeave+=(_,_)=>QueueHoverEvaluation();
+        hoverOpen=new DispatcherTimer(TimeSpan.FromMilliseconds(320),DispatcherPriority.Background,(_,_)=>
+        {
+            hoverOpen.Stop();
+            if(pill.IsMouseOver||hoverBox.IsMouseOver)OpenHoverBox();
+        },Dispatcher);
+        hoverOpen.Stop();
+    }
+    /// <summary>Decides hover once the pointer move has settled, so crossing the shared edge does not flicker.</summary>
+    private void QueueHoverEvaluation() => Dispatcher.BeginInvoke(EvaluateHover,DispatcherPriority.Input);
+    private void EvaluateHover()
+    {
+        if(closed||expanded)return;
+        if(pill.IsMouseOver||hoverBox.IsMouseOver)
+        {
+            SetIdleHover(true);
+            if(!hoverBoxOpen&&!hoverBoxDismissed&&!IsVerticalLayout)hoverOpen.Start();
+            return;
+        }
+        hoverOpen.Stop();
+        hoverBoxDismissed=false;
+        SetIdleHover(false);
+        CloseHoverBox();
+    }
+    internal void OpenHoverBox()
+    {
+        if(closed||expanded||hoverBoxOpen)return;
+        hoverBoxOpen=true;
+        UpdateHoverBoxState();
+        hoverBox.Visibility=Visibility.Visible;
+        hoverBox.Measure(new Size(SafeWidth,double.PositiveInfinity));
+        var boxHeight=Math.Ceiling(hoverBox.DesiredSize.Height);
+        var top=controller.Settings.OverlaySnapPosition==OverlaySnapPosition.TopCenter;
+        hoverBox.VerticalAlignment=top?VerticalAlignment.Top:VerticalAlignment.Bottom;
+        hoverBox.Margin=top?new Thickness(0,16+IdleHoverHeight,0,0):new Thickness(0,0,0,IdleHoverHeight+8);
+        // The pill keeps its place on screen: the window grows away from the zone edge.
+        var height=top?16+IdleHoverHeight+boxHeight+8:IdleHoverHeight+8+boxHeight+16;
+        BeginAnimation(FrameworkElement.HeightProperty,null);
+        Height=Math.Max(ContentDrivenWindowSize(livePartialActive).Height,height);
+        var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
+        hoverBox.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(160)){EasingFunction=ease});
+        hoverBoxSlide.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(top?-6:6,0,TimeSpan.FromMilliseconds(160)){EasingFunction=ease});
+        PositionOverlay();
+    }
+    internal void CloseHoverBox()
+    {
+        hoverOpen.Stop();
+        if(!hoverBoxOpen)return;
+        hoverBoxOpen=false;
+        hoverBox.Visibility=Visibility.Collapsed;
+        hoverBox.BeginAnimation(OpacityProperty,null);hoverBox.Opacity=0;
+        hoverBoxSlide.BeginAnimation(TranslateTransform.YProperty,null);hoverBoxSlide.Y=6;
+        BeginAnimation(FrameworkElement.HeightProperty,null);
+        Height=ContentDrivenWindowSize(livePartialActive).Height;
+        PositionOverlay();
+    }
+    private void UpdateHoverBoxState()
+    {
+        var dark=controller.Settings.Theme switch{"Dark"=>true,"Light"=>false,_=>PaletteService.IsWindowsDark()};
+        hoverBoxTheme.Content=dark?"Dunkel":"Hell";
+        hoverBoxPause.Content=controller.Paused?"Fortsetzen":"Pausieren";
+        var screens=System.Windows.Forms.Screen.AllScreens;
+        var index=screens.Length>0?Array.IndexOf(screens,System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position)):-1;
+        hoverBoxScreen.Text=screens.Length>1?$"{Math.Max(0,index)+1} / {screens.Length}":"1";
+    }
+    private void SetQuickTheme(string theme)
+    {
+        controller.Settings.Theme=theme;
+        Theme.Apply(theme);
+        controller.SaveDesktopPreferences();
+        UpdateHoverBoxState();
+    }
+    /// <summary>Moves the idle pill to the next monitor and keeps the follow timer from pulling it back.</summary>
+    private void MoveToNextScreen()
+    {
+        var handle=new WindowInteropHelper(this).Handle;
+        if(handle==nint.Zero)return;
+        var screens=System.Windows.Forms.Screen.AllScreens;
+        if(screens.Length<2)return;
+        var current=System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position);
+        var next=screens[(Math.Max(0,Array.IndexOf(screens,current))+1)%screens.Length];
+        cursorArea=next.WorkingArea;
+        var area=next.WorkingArea;
+        var scale=SnapTargetsOverlay.MonitorScale(area);
+        var origin=OverlaySnapGeometry.TargetOrigin(controller.Settings.OverlaySnapPosition,SnapTargetsOverlay.ToDip(area,scale),new Size(Width,Height),SeasonalIconActive);
+        WindowIntegration.MoveFloatingOverlay(handle,(int)Math.Round(origin.X*scale),(int)Math.Round(origin.Y*scale),Math.Max(1,(int)Math.Ceiling(Width*scale)),Math.Max(1,(int)Math.Ceiling(Height*scale)));
+        UpdateHoverBoxState();
     }
     internal static string FormatElapsed(TimeSpan elapsed)
     {
@@ -959,6 +1135,8 @@ public sealed class RecordingOverlay : ThemedWindow
     /// </summary>
     private void ApplySnapLayout()
     {
+        // The quick settings only exist on the horizontal zones.
+        if(IsVerticalLayout&&hoverBox is not null)CloseHoverBox();
         // The side pill is the normal horizontal pill rotated by 90 degrees, so the
         // content keeps its readable horizontal layout in every zone.
         rotate.Angle=IsVerticalLayout?-90:0;

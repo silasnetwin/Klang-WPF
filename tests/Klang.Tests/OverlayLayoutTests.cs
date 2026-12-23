@@ -407,7 +407,7 @@ public sealed class OverlayLayoutTests
         root.Measure(new Size(overlay.Width, overlay.Height));
         root.Arrange(new Rect(0, 0, overlay.Width, overlay.Height));
         root.UpdateLayout();
-        var pillHost = Assert.IsType<System.Windows.Controls.Grid>(Assert.Single(root.Children));
+        var pillHost = Assert.IsType<System.Windows.Controls.Grid>(root.Children[0]);
         var pill = Assert.IsType<System.Windows.Controls.Border>(Assert.Single(pillHost.Children));
         var liveViewport = Descendants(pill).OfType<System.Windows.Controls.ScrollViewer>().Single(view => view.Content is System.Windows.Controls.TextBlock);
         return (pillHost, pill, liveViewport);
@@ -512,6 +512,17 @@ public sealed class OverlayLayoutTests
                 Assert.True(capsule.Contains(bounds), $"{System.Windows.Automation.AutomationProperties.GetName(button)} lies outside the idle capsule: {bounds}.");
             }
             SaveOverlayPreview(overlay, "overlay-idle-preview.png");
+            // The quick settings unfold above the pill and fold away cleanly.
+            overlay.OpenHoverBox();
+            Pump(TimeSpan.FromMilliseconds(220));
+            Assert.True(overlay.HoverBoxOpen);
+            Assert.True(overlay.Height > 84);
+            LayOut(overlay);
+            SaveOverlayPreview(overlay, "overlay-quicksettings-preview.png");
+            overlay.CloseHoverBox();
+            Pump(TimeSpan.FromMilliseconds(60));
+            Assert.False(overlay.HoverBoxOpen);
+            Assert.Equal(84, overlay.Height, 1);
             // A dismissal while the pointer is still on the pill keeps the capsule:
             // collapsing it would squeeze the controls into the thin bar.
             overlay.Dismiss();
