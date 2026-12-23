@@ -50,13 +50,6 @@ public sealed partial class MainWindow : ThemedWindow
     private Grid? appLayout;
     private Grid? contentGrid;
     private Border? navigationBrand;
-    private Border? sidebarStatusBadge;
-    private StackPanel? sidebarStatusContent;
-    private StackPanel? sidebarStatusTextPanel;
-    private TextBlock? sidebarSystemLine;
-    private TextBlock? sidebarModelText;
-    private TextBlock? sidebarBackendText;
-    private System.Windows.Shapes.Ellipse? sidebarStatusDot;
     private bool compactNavigation;
     private Grid? pageHeader;
     private Button? pageSettingsSave;
@@ -262,7 +255,7 @@ public sealed partial class MainWindow : ThemedWindow
     private void ScheduleFooterUpdate()
     {
         if(footerUpdate is {Status:DispatcherOperationStatus.Pending})return;
-        footerUpdate=Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{footerUpdate=null;RefreshSidebarStatus();UpdateFooter();UpdateWaveformState();}));
+        footerUpdate=Dispatcher.BeginInvoke(DispatcherPriority.Background,new Action(()=>{footerUpdate=null;UpdateFooter();UpdateWaveformState();}));
     }
     private void ControllerChanged(object? sender,PropertyChangedEventArgs e)=>ScheduleFooterUpdate();
     private void MachineChanged(OperationState state)=>ScheduleFooterUpdate();
@@ -488,20 +481,6 @@ public sealed partial class MainWindow : ThemedWindow
         UpdateFooter();
     }
     internal double NavigationRailWidth=>mainNavigationRail?.Width??0;
-    /// <summary>The footer text lines are only rendered on the expanded rail.</summary>
-    internal bool NavigationStatusTextVisible=>sidebarSystemLine is { Visibility: Visibility.Visible };
-
-    /// <summary>Compact engine status in the sidebar footer: model, backend and a state dot.</summary>
-    private void RefreshSidebarStatus()
-    {
-        if (sidebarModelText is null || sidebarBackendText is null) return;
-        var cloud = c.IsCloudActive;
-        sidebarModelText.Text = cloud ? "Groq · " + c.CloudModelName : c.SpeechModelName;
-        sidebarBackendText.Text = cloud ? "Cloud" : c.UsesGpu ? "GPU aktiv" : "CPU";
-        if (sidebarStatusDot is not null)
-            sidebarStatusDot.SetResourceReference(System.Windows.Shapes.Shape.FillProperty,
-                c.Paused ? "Warning" : cloud ? "Accent" : c.UsesGpu ? "Success" : "TextTertiary");
-    }
 
     /// <summary>Paint the selected destination; hover never replaces this state.</summary>
     private void RefreshNavigationSelection()
@@ -541,22 +520,6 @@ public sealed partial class MainWindow : ThemedWindow
             button.HorizontalContentAlignment=HorizontalAlignment.Center;
             button.Padding=new Thickness(0);
             if(button.Content is StackPanel stack)stack.HorizontalAlignment=HorizontalAlignment.Center;
-        }
-        if(sidebarStatusBadge is not null)
-        {
-            sidebarStatusBadge.Width=30;
-            sidebarStatusBadge.Height=30;
-            sidebarStatusBadge.Padding=new Thickness(0);
-            sidebarStatusBadge.HorizontalAlignment=HorizontalAlignment.Center;
-        }
-        // The footer text lines have no room in the 64 px rail.
-        if(sidebarStatusTextPanel is not null)sidebarStatusTextPanel.Visibility=Visibility.Collapsed;
-        if(sidebarSystemLine is not null)sidebarSystemLine.Visibility=Visibility.Collapsed;
-        if(sidebarStatusContent is not null)sidebarStatusContent.HorizontalAlignment=HorizontalAlignment.Center;
-        if(sidebarStatusDot is not null)
-        {
-            sidebarStatusDot.Margin=new Thickness(0);
-            sidebarStatusDot.VerticalAlignment=VerticalAlignment.Center;
         }
         if(contentGrid is not null)contentGrid.Margin=Ui.Tokens.CompactPagePadding;
         heading.FontSize=22;

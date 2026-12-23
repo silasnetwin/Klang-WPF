@@ -70,34 +70,8 @@ public sealed partial class MainWindow
             ("Insights","Insights",Ui.BarChartSvgIcon),
             ("Einstellungen","Settings",Ui.SettingsSvgIcon)
         }) main.Children.Add(NavButton(label,key,path));
-        // Footer: one quiet status line, no boxed badges.
-        var statusDot=new System.Windows.Shapes.Ellipse{Width=6,Height=6,VerticalAlignment=VerticalAlignment.Top,Margin=new Thickness(0,4,8,0)};
-        sidebarStatusDot=statusDot;
-        var modelText=new TextBlock{Text="",FontSize=11,FontFamily=Ui.Tokens.MonoFont,TextTrimming=TextTrimming.CharacterEllipsis,MaxWidth=150};
-        modelText.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        sidebarModelText=modelText;
-        var backendText=new TextBlock{Text="",FontSize=10,FontFamily=Ui.Tokens.MonoFont,Margin=new Thickness(0,1,0,0)};
-        backendText.SetResourceReference(TextBlock.ForegroundProperty,"TextTertiary");
-        sidebarBackendText=backendText;
-        var textPanel=new StackPanel();
-        textPanel.Children.Add(modelText);
-        textPanel.Children.Add(backendText);
-        sidebarStatusTextPanel=textPanel;
-        var statusContent=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-        statusContent.Children.Add(statusDot);
-        statusContent.Children.Add(textPanel);
-        sidebarStatusContent=statusContent;
-        var statusBadge=new Border{Child=statusContent,CornerRadius=new CornerRadius(0),BorderThickness=new Thickness(0),Padding=new Thickness(10,6,10,10),Margin=new Thickness(0)};
-        sidebarStatusBadge=statusBadge;
-        var footer=new StackPanel();
-        var systemLine=new TextBlock{Text="Windows · Lokal bereit",FontSize=12,FontFamily=Ui.Tokens.MonoFont,Margin=new Thickness(0,0,0,8)};
-        systemLine.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
-        sidebarSystemLine=systemLine;
-        footer.Children.Add(systemLine);
-        footer.Children.Add(statusBadge);
         var panel=new DockPanel{Margin=new Thickness(24,0,24,0)};navigationPanel=panel;
         DockPanel.SetDock(brand,Dock.Top);panel.Children.Add(brand);
-        DockPanel.SetDock(footer,Dock.Bottom);panel.Children.Add(footer);
         panel.Children.Add(main);
         var rail=new Border
         {
@@ -109,7 +83,6 @@ public sealed partial class MainWindow
         mainNavigationRail=rail;
         // Stitch rail: the low surface tone, no divider line against the title bar.
         rail.SetResourceReference(Border.BackgroundProperty,"Surface");
-        RefreshSidebarStatus();
         return rail;
     }
 

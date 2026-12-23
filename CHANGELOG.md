@@ -9,6 +9,7 @@ All notable changes to Klang are documented here. Versions follow
 - The navigation rail is permanently compact: the first destination is "Home" with a house icon, the rail never expands, and it no longer shows hover texts.
 - The tray menu is skinned like the reference menu: one near-black panel, text-only rows, inset separators and quiet shortcut hints.
 - Hovering the idle pill unfolds a quick settings box (theme, monitor switch, pause) that folds away cleanly when the pointer leaves; the pill itself stays the thin bar.
+- The sidebar footer (status dot and system line) is removed; the rail only shows the mark and the navigation.
 
 ### Fixed
 - Back-to-back dictations in the same window no longer glue together: one separating space is inserted when the previous delivery ended without whitespace.

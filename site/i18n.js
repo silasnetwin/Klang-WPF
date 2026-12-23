@@ -22,6 +22,7 @@ window.KLANG_I18N = {
     "unreleased.3": "No more hover texts on the sidebar.",
     "unreleased.4": "The tray menu is restyled after the reference menu: a near-black panel with text-only rows, quiet separators and calm shortcut hints.",
     "unreleased.5": "Hovering the idle pill opens a quick settings box with a theme switch, monitor switch and pause – the pill stays the thin bar and everything folds away cleanly when you leave.",
+    "unreleased.6": "The status dot at the bottom of the sidebar is removed – the rail only shows the mark and the navigation.",
 
     "v0113.1": "Update installation hardened: the installer waits until every Klang process has ended, retries the file swap on short-lived locks and logs the reason if it still fails.",
     "v0113.2": "A clearer error message – and Klang restarts automatically after a failed update instead of leaving you without the app.",
@@ -125,6 +126,7 @@ window.KLANG_I18N = {
     "unreleased.3": "Plus de textes au survol dans la barre latérale.",
     "unreleased.4": "Le menu de la zone de notification est redessiné d'après le menu de référence : un panneau presque noir, des lignes sans icônes, des séparateurs discrets et des raccourcis sobres.",
     "unreleased.5": "Survoler la pastille inactive ouvre un encart de réglages rapides (thème, changement d'écran, pause) – la pastille reste la fine barre et tout se replie proprement en quittant.",
+    "unreleased.6": "Le point d'état en bas de la barre latérale est supprimé – la barre n'affiche plus que la marque et la navigation.",
 
     "v0113.1": "Installation des mises à jour sécurisée : l'installateur attend que tous les processus Klang soient terminés, réessaie l'échange de fichiers en cas de verrouillage passager et consigne la raison en cas d'échec.",
     "v0113.2": "Un message d'erreur plus clair – et Klang redémarre automatiquement après une mise à jour échouée, au lieu de vous laisser sans application.",
