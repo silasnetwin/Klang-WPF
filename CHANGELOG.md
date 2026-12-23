@@ -8,6 +8,7 @@ All notable changes to Klang are documented here. Versions follow
 ### Changed
 - The idle pill is a compact capsule with a mic button and a round menu chevron.
 - The pill menu closes when a click lands in another application.
+- The navigation rail starts collapsed, hides its footer status text while compact, and the title bar shares the rail's surface brush.
 
 ## [0.1.10] - 2026-12-23
 

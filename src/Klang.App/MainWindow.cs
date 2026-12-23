@@ -51,11 +51,14 @@ public sealed partial class MainWindow : ThemedWindow
     private Border? sidebarStatusBadge;
     private StackPanel? sidebarStatusContent;
     private StackPanel? sidebarStatusTextPanel;
+    private TextBlock? sidebarSystemLine;
     private TextBlock? sidebarModelText;
     private TextBlock? sidebarBackendText;
     private System.Windows.Shapes.Ellipse? sidebarStatusDot;
     private bool compactNavigation;
-    private bool? sidebarCollapsedOverride;
+    // Starts collapsed on every launch: the icon rail is the default, and the
+    // double-click on the brand expands it until the user toggles again.
+    private bool? sidebarCollapsedOverride=true;
     private Grid? pageHeader;
     private Button? pageSettingsSave;
     private string currentPage = "Overview";
@@ -317,7 +320,9 @@ public sealed partial class MainWindow : ThemedWindow
     /// <summary>Custom caption buttons in the seamless 38 px top bar.</summary>
     private Grid BuildTitleBar()
     {
-        var bar = new Grid { Height = 38, Background = Brushes.Transparent };
+        // Same brush as the navigation rail, so sidebar and title bar read as one band.
+        var bar = new Grid { Height = 38 };
+        bar.SetResourceReference(System.Windows.Controls.Panel.BackgroundProperty, "Surface");
         var buttons = new StackPanel { Orientation = Orientation.Horizontal, HorizontalAlignment = HorizontalAlignment.Right, VerticalAlignment = VerticalAlignment.Top };
 
         System.Windows.Shapes.Path Glyph(string data, double size = 10, double thickness = 1.0, PenLineCap cap = PenLineCap.Flat, PenLineJoin join = PenLineJoin.Miter)
@@ -494,6 +499,8 @@ public sealed partial class MainWindow : ThemedWindow
     }
     internal void ClearNavigationOverride()=>sidebarCollapsedOverride=null;
     internal double NavigationRailWidth=>mainNavigationRail?.Width??0;
+    /// <summary>The footer text lines are only rendered on the expanded rail.</summary>
+    internal bool NavigationStatusTextVisible=>sidebarSystemLine is { Visibility: Visibility.Visible };
 
     /// <summary>Compact engine status in the sidebar footer: model, backend and a state dot.</summary>
     private void RefreshSidebarStatus()
@@ -568,6 +575,8 @@ public sealed partial class MainWindow : ThemedWindow
             sidebarStatusBadge.HorizontalAlignment=compact?HorizontalAlignment.Center:HorizontalAlignment.Stretch;
         }
         if(sidebarStatusTextPanel is not null)sidebarStatusTextPanel.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
+        // The system line has no room in the 64 px rail and wrapped into the footer.
+        if(sidebarSystemLine is not null)sidebarSystemLine.Visibility=compact?Visibility.Collapsed:Visibility.Visible;
         if(sidebarStatusContent is not null)sidebarStatusContent.HorizontalAlignment=compact?HorizontalAlignment.Center:HorizontalAlignment.Left;
         if(sidebarStatusDot is not null)
         {

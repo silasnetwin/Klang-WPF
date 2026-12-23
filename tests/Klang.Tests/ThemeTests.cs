@@ -191,12 +191,16 @@ public class ThemeTests
                     Assert.Contains("App & Start",settingsGroups);
                     Assert.Contains("Daten & Datenschutz",settingsGroups);
                     windowContent.Measure(new System.Windows.Size(1080,780));windowContent.Arrange(new Rect(0,0,1080,780));windowContent.UpdateLayout();
-                    // Double-click on the brand toggles the rail both ways.
+                    // The icon rail starts collapsed and hides the footer status text;
+                    // double-click on the brand toggles it both ways.
+                    Assert.Equal(64d,window.NavigationRailWidth);
+                    Assert.False(window.NavigationStatusTextVisible);
+                    window.ToggleNavigationRail();
                     Assert.Equal(224d,window.NavigationRailWidth);
+                    Assert.True(window.NavigationStatusTextVisible);
                     window.ToggleNavigationRail();
                     Assert.Equal(64d,window.NavigationRailWidth);
-                    window.ToggleNavigationRail();
-                    Assert.Equal(224d,window.NavigationRailWidth);
+                    Assert.False(window.NavigationStatusTextVisible);
                     window.ClearNavigationOverride();
                     // A null background makes the row dead to hit testing (the icon itself
                     // is not hit-testable), so every nav row needs a real transparent brush.

@@ -108,6 +108,7 @@ public sealed partial class MainWindow
         var footer=new StackPanel();
         var systemLine=new TextBlock{Text="Windows · Lokal bereit",FontSize=12,FontFamily=Ui.Tokens.MonoFont,Margin=new Thickness(0,0,0,8)};
         systemLine.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+        sidebarSystemLine=systemLine;
         footer.Children.Add(systemLine);
         footer.Children.Add(statusBadge);
         var panel=new DockPanel{Margin=new Thickness(24,0,24,0)};navigationPanel=panel;
