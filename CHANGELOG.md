@@ -8,6 +8,7 @@ All notable changes to Klang are documented here. Versions follow
 ### Changed
 - The navigation rail is permanently compact: the first destination is "Home" with a house icon, the rail never expands, and it no longer shows hover texts.
 - The tray menu is skinned like the reference menu: one near-black panel, text-only rows, inset separators and quiet shortcut hints.
+- The tray menu is much more compact now: shorter rows, smaller type, finer chevrons and its own sharply rendered row style.
 - Hovering the idle pill unfolds a quick settings box (theme, monitor switch, pause) that folds away cleanly when the pointer leaves; the pill itself stays the thin bar.
 - The sidebar footer (status dot and system line) is removed; the rail only shows the mark and the navigation.
 - The quick settings box is upgraded: icons per row, a segmented dark/light switch and a real toggle for pause.
