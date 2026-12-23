@@ -13,6 +13,9 @@ All notable changes to Klang are documented here. Versions follow
 - The quick settings box is upgraded: icons per row, a segmented dark/light switch and a real toggle for pause.
 
 ### Fixed
+- The hover quick settings open reliably now: a shorter open delay and a close grace period remove the flicker and the repeated attempts.
+
+### Fixed
 - Back-to-back dictations in the same window no longer glue together: one separating space is inserted when the previous delivery ended without whitespace.
 
 ## [0.1.13] - 2026-12-23

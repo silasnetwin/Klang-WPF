@@ -81,6 +81,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private System.Windows.Shapes.Ellipse hoverBoxPauseKnob=null!;
     private readonly TranslateTransform hoverBoxSlide=new(0,6);
     private DispatcherTimer hoverOpen=null!;
+    private DispatcherTimer hoverClose=null!;
     private bool hoverBoxOpen, hoverBoxDismissed;
     private PointerDownWatcher? menuWatcher;
     private static readonly LinearGradientBrush GlassSurface=CreateGlassSurface();
@@ -512,7 +513,7 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         hoverBox=new Border
         {
-            Width=208,CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(1),Padding=new Thickness(13,10,13,12),
+            Width=208,CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(1),Padding=new Thickness(13,10,13,13),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
             Margin=new Thickness(0,0,0,IdleHeight+8),Visibility=Visibility.Collapsed,Opacity=0,
             RenderTransform=hoverBoxSlide,Background=GlassSurface,BorderBrush=GlassEdge
@@ -535,6 +536,7 @@ public sealed class RecordingOverlay : ThemedWindow
         boxClose.Click+=(_,_)=>{hoverBoxDismissed=true;CloseHoverBox();};
         boxHeader.Children.Add(boxClose);
         boxStack.Children.Add(boxHeader);
+        boxStack.Children.Add(new Border{Height=1,Background=new SolidColorBrush(Color.FromArgb(0x0F,0xFF,0xFF,0xFF)),Margin=new Thickness(0,8,0,0)});
 
         Button BoxButton(string text,Action action,ControlTemplate? template=null)
         {
@@ -596,11 +598,20 @@ public sealed class RecordingOverlay : ThemedWindow
             return row;
         }
         hoverBoxThemeDark=BoxButton("Dunkel",()=>SetQuickTheme("Dark"),SegmentTemplate());
-        hoverBoxThemeDark.Padding=new Thickness(9,0,9,0);
+        hoverBoxThemeDark.Height=20;
+        hoverBoxThemeDark.Padding=new Thickness(10,0,10,0);
         System.Windows.Automation.AutomationProperties.SetName(hoverBoxThemeDark,"Design: Dunkel");
         hoverBoxThemeLight=BoxButton("Hell",()=>SetQuickTheme("Light"),SegmentTemplate());
-        hoverBoxThemeLight.Padding=new Thickness(9,0,9,0);
+        hoverBoxThemeLight.Height=20;
+        hoverBoxThemeLight.Padding=new Thickness(10,0,10,0);
+        hoverBoxThemeLight.Margin=new Thickness(2,0,0,0);
         System.Windows.Automation.AutomationProperties.SetName(hoverBoxThemeLight,"Design: Hell");
+        // A track behind both options reads as one segmented control.
+        var themeTrack=new Border{Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0D)),CornerRadius=new CornerRadius(8),Padding=new Thickness(2),VerticalAlignment=VerticalAlignment.Center};
+        var themeSegments=new StackPanel{Orientation=Orientation.Horizontal};
+        themeSegments.Children.Add(hoverBoxThemeDark);
+        themeSegments.Children.Add(hoverBoxThemeLight);
+        themeTrack.Child=themeSegments;
         hoverBoxScreen=new TextBlock{FontSize=11,VerticalAlignment=VerticalAlignment.Center,TextAlignment=TextAlignment.Right,Margin=new Thickness(6,0,0,0)};
         hoverBoxScreen.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
         var screenButton=BoxButton("Wechseln",MoveToNextScreen);
@@ -611,19 +622,29 @@ public sealed class RecordingOverlay : ThemedWindow
         hoverBoxPauseTrack=pauseTrack;hoverBoxPauseKnob=pauseKnob;
         System.Windows.Automation.AutomationProperties.SetName(pauseTrack,"Klang pausieren oder fortsetzen");
         pauseTrack.MouseLeftButtonUp+=(_,_)=>{controller.Paused=!controller.Paused;UpdateHoverBoxState();};
-        boxStack.Children.Add(BoxRow(BoxLabel("Design",BoxGlyph("M6,3.8 A2.2,2.2 0 1 0 6,8.2 A2.2,2.2 0 1 0 6,3.8 M6,0.8 V2 M6,10 V11.2 M0.8,6 H2 M10,6 H11.2 M2.3,2.3 L3.2,3.2 M8.8,8.8 L9.7,9.7 M9.7,2.3 L8.8,3.2 M3.2,8.8 L2.3,9.7")),hoverBoxThemeDark,hoverBoxThemeLight));
+        boxStack.Children.Add(BoxRow(BoxLabel("Design",BoxGlyph("M6,3.8 A2.2,2.2 0 1 0 6,8.2 A2.2,2.2 0 1 0 6,3.8 M6,0.8 V2 M6,10 V11.2 M0.8,6 H2 M10,6 H11.2 M2.3,2.3 L3.2,3.2 M8.8,8.8 L9.7,9.7 M9.7,2.3 L8.8,3.2 M3.2,8.8 L2.3,9.7")),themeTrack));
         boxStack.Children.Add(BoxRow(BoxLabel("Bildschirm",BoxGlyph("M1,2 H11 V8 H1 Z M4,11 H8 M6,8 V11")),hoverBoxScreen,screenButton));
         boxStack.Children.Add(BoxRow(BoxLabel("Klang",BoxGlyph("M3.5,2 V10 M8.5,2 V10",1.8)),pauseTrack));
         hoverBox.Child=boxStack;
         root.Children.Add(hoverBox);
         hoverBox.MouseEnter+=(_,_)=>QueueHoverEvaluation();
         hoverBox.MouseLeave+=(_,_)=>QueueHoverEvaluation();
-        hoverOpen=new DispatcherTimer(TimeSpan.FromMilliseconds(320),DispatcherPriority.Background,(_,_)=>
+        // Short open delay, then a grace period before closing: crossing the shared edge
+        // or a one-frame jitter must neither restart the wait nor collapse the panel.
+        hoverOpen=new DispatcherTimer(TimeSpan.FromMilliseconds(120),DispatcherPriority.Background,(_,_)=>
         {
             hoverOpen.Stop();
             if(pill.IsMouseOver||hoverBox.IsMouseOver)OpenHoverBox();
         },Dispatcher);
         hoverOpen.Stop();
+        hoverClose=new DispatcherTimer(TimeSpan.FromMilliseconds(260),DispatcherPriority.Background,(_,_)=>
+        {
+            hoverClose.Stop();
+            if(pill.IsMouseOver||hoverBox.IsMouseOver)return;
+            hoverBoxDismissed=false;
+            CloseHoverBox();
+        },Dispatcher);
+        hoverClose.Stop();
     }
     /// <summary>Decides hover once the pointer move has settled, so crossing the shared edge does not flicker.</summary>
     private void QueueHoverEvaluation() => Dispatcher.BeginInvoke(EvaluateHover,DispatcherPriority.Input);
@@ -632,12 +653,14 @@ public sealed class RecordingOverlay : ThemedWindow
         if(closed||expanded)return;
         if(pill.IsMouseOver||hoverBox.IsMouseOver)
         {
+            hoverClose.Stop();
             if(!hoverBoxOpen&&!hoverBoxDismissed&&!IsVerticalLayout)hoverOpen.Start();
             return;
         }
         hoverOpen.Stop();
+        // Already open: give the pointer a moment to come back (edge crossing, jitter).
+        if(hoverBoxOpen){hoverClose.Start();return;}
         hoverBoxDismissed=false;
-        CloseHoverBox();
     }
     internal void OpenHoverBox()
     {
