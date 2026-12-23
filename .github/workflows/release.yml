@@ -53,7 +53,7 @@ jobs:
           $version = $env:RELEASE_TAG.TrimStart('v')
           $hash = (Get-FileHash dist\Klang-Setup-x64.exe -Algorithm SHA256).Hash.ToLowerInvariant()
           Get-FileHash -LiteralPath dist\Klang-Portable-x64.zip,dist\Klang-Setup-x64.exe -Algorithm SHA256 | ForEach-Object { "$($_.Hash.ToLowerInvariant())  $([IO.Path]::GetFileName($_.Path))" } | Set-Content -LiteralPath dist\SHA256SUMS.txt
-          $manifest = @(@{ Version=$version; Channel='stable'; Url="https://github.com/silasnetwin/Klang/releases/download/$env:RELEASE_TAG/Klang-Setup-x64.exe"; Sha256=$hash })
+          $manifest = @(@{ Version=$version; Channel='stable'; Url="https://github.com/silasnetwin/Klang-WPF/releases/download/$env:RELEASE_TAG/Klang-Setup-x64.exe"; Sha256=$hash })
           $manifest | ConvertTo-Json -Depth 3 -AsArray | Set-Content -LiteralPath dist\klang-update.json -Encoding utf8
       - name: Choose release notes
         id: notes
