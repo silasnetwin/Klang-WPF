@@ -525,7 +525,7 @@ public sealed class RecordingOverlay : ThemedWindow
         // The pill size changed: anchor it again so the window always contains it.
         SeatPillInWindow();
         SeatSeasonalDecor();
-        decorHost.Visibility=value&&decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
+        decorHost.Visibility=decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
     }
     /// <summary>
     /// Quick settings that fold out above the idle pill on hover: theme, monitor and the
@@ -536,16 +536,16 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         hoverBox=new Border
         {
-            Width=224,CornerRadius=new CornerRadius(18),BorderThickness=new Thickness(1),Padding=new Thickness(12,11,12,11),
+            Width=236,CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(1),Padding=new Thickness(12,10,12,10),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
             Margin=new Thickness(0,0,0,IdleHeight+6),Visibility=Visibility.Collapsed,Opacity=0,
             RenderTransform=hoverBoxSlide,Background=GlassSurface,BorderBrush=GlassEdge,
-            Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=Colors.Black,BlurRadius=16,ShadowDepth=4,Opacity=.35,Direction=270}
+            Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=Colors.Black,BlurRadius=18,ShadowDepth=3,Opacity=.28,Direction=270}
         };
         System.Windows.Automation.AutomationProperties.SetName(hoverBox,"Schnellzugriff");
         var boxStack=new StackPanel();
         var boxHeader=new Grid{Margin=new Thickness(2,0,0,0)};
-        var boxTitle=new TextBlock{Text="Schnellzugriff",FontSize=11,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(From(Palette.Dark.TextPrimary))};
+        var boxTitle=new TextBlock{Text="Schnellzugriff",FontSize=11,FontWeight=FontWeights.Medium,VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(From(Palette.Dark.TextTertiary))};
         boxHeader.Children.Add(boxTitle);
         var boxClose=new Button
         {
@@ -559,7 +559,7 @@ public sealed class RecordingOverlay : ThemedWindow
         boxClose.Click+=(_,_)=>{hoverBoxDismissed=true;CloseHoverBox();};
         boxHeader.Children.Add(boxClose);
         boxStack.Children.Add(boxHeader);
-        boxStack.Children.Add(new Border{Height=1,Background=new SolidColorBrush(Color.FromArgb(0x0F,0xFF,0xFF,0xFF)),Margin=new Thickness(0,10,0,4)});
+        boxStack.Children.Add(new Border{Height=1,Background=new SolidColorBrush(Color.FromArgb(0x14,0xFF,0xFF,0xFF)),Margin=new Thickness(0,8,0,6)});
 
         Button BoxButton(string text,Action action,ControlTemplate? template=null)
         {
@@ -587,27 +587,25 @@ public sealed class RecordingOverlay : ThemedWindow
         }
         static UIElement BoxGlyph(string data,double thickness=1.3)
         {
-            var glyph=new System.Windows.Shapes.Path
+            return new System.Windows.Shapes.Path
             {
-                Data=Geometry.Parse(data),StrokeThickness=thickness,Width=13,Height=13,Stretch=Stretch.Uniform,
+                Data=Geometry.Parse(data),StrokeThickness=thickness,Width=12,Height=12,Stretch=Stretch.Uniform,
                 HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
                 StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
                 Stroke=new SolidColorBrush(From(Palette.Dark.TextSecondary))
             };
-            // Every row icon sits in the same quiet chip, so the three rows read as one list.
-            return new Border{Width=24,Height=24,CornerRadius=new CornerRadius(7),Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0A)),Child=glyph};
         }
         UIElement BoxLabel(string text,UIElement icon)
         {
             var stack=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
             stack.Children.Add(icon);
-            var label=new TextBlock{Text=text,FontSize=12,FontWeight=FontWeights.Medium,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(From(Palette.Dark.TextPrimary))};
+            var label=new TextBlock{Text=text,FontSize=12,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary))};
             stack.Children.Add(label);
             return stack;
         }
         Border BoxRow(UIElement label,params UIElement[] items)
         {
-            var row=new Grid{};
+            var row=new Grid{MinHeight=28};
             row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
             row.ColumnDefinitions.Add(new ColumnDefinition());
             row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
@@ -619,11 +617,7 @@ public sealed class RecordingOverlay : ThemedWindow
                 controls.Children.Add(item);
             }
             Grid.SetColumn(controls,2);row.Children.Add(controls);
-            // A quiet hover wash, like a real list row.
-            var shell=new Border{Child=row,CornerRadius=new CornerRadius(10),Padding=new Thickness(5,5,5,5),Margin=new Thickness(0,2,0,0),Background=Brushes.Transparent};
-            shell.MouseEnter+=(_,_)=>shell.Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0D));
-            shell.MouseLeave+=(_,_)=>shell.Background=Brushes.Transparent;
-            return shell;
+            return new Border{Child=row,Padding=new Thickness(2,4,2,4),Margin=new Thickness(0,1,0,0),Background=Brushes.Transparent};
         }
         hoverBoxThemeDark=BoxButton("Dunkel",()=>SetQuickTheme("Dark"),SegmentTemplate());
         hoverBoxThemeDark.Height=24;
@@ -658,13 +652,13 @@ public sealed class RecordingOverlay : ThemedWindow
         boxStack.Children.Add(BoxRow(BoxLabel("Design",BoxGlyph("M6,3.8 A2.2,2.2 0 1 0 6,8.2 A2.2,2.2 0 1 0 6,3.8 M6,0.8 V2 M6,10 V11.2 M0.8,6 H2 M10,6 H11.2 M2.3,2.3 L3.2,3.2 M8.8,8.8 L9.7,9.7 M9.7,2.3 L8.8,3.2 M3.2,8.8 L2.3,9.7")),themeTrack));
         boxStack.Children.Add(BoxRow(BoxLabel("Bildschirm",BoxGlyph("M1,2 H11 V8 H1 Z M4,11 H8 M6,8 V11")),screenChip,screenButton));
         boxStack.Children.Add(BoxRow(BoxLabel("Klang",BoxGlyph("M3.5,2 V10 M8.5,2 V10",1.8)),pauseTrack));
-        var decorCycle = BoxButton("Deko", CycleSeasonalDecor);
+        var decorCycle = BoxButton("Wechseln", CycleSeasonalDecor);
         decorCycle.Height=26;
-        decorCycle.Padding=new Thickness(12,0,12,0);
+        decorCycle.Padding=new Thickness(9,0,9,0);
         System.Windows.Automation.AutomationProperties.SetName(decorCycle, "Pillen-Deko wechseln");
         hoverBoxDecorFx = BoxButton("FX", ToggleSeasonalEffects); var decorFx = hoverBoxDecorFx;
         decorFx.Height=26;
-        decorFx.Padding=new Thickness(10,0,10,0);
+        decorFx.Padding=new Thickness(9,0,9,0);
         System.Windows.Automation.AutomationProperties.SetName(decorFx, "Deko-Effekte umschalten");
         boxStack.Children.Add(BoxRow(BoxLabel("Deko",BoxGlyph("M6,1 L7.2,4.2 L10.5,4.5 L8,6.8 L8.8,10 L6,8.1 L3.2,10 L4,6.8 L1.5,4.5 L4.8,4.2 Z")), decorFx, decorCycle));
         hoverBox.Child=boxStack;
@@ -1830,10 +1824,9 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         var settings = controller.Settings;
         var value = SeasonalCalendar.EventFor(DateTime.Now, settings.BirthdayMonth, settings.BirthdayDay, settings.SeasonalPreview);
-        if (value == SeasonalEvent.None) return null;
+        if (value == SeasonalEvent.None) { decorHost.Content = null; return null; }
         decorStyle = SeasonalAppearance.Effective(settings, value);
-        SeatSeasonalDecor();
-        return SeasonalImage(value switch
+        var element = SeasonalImage(value switch
         {
             SeasonalEvent.Birthday => "birthday-cake.png",
             SeasonalEvent.NewYear => "new-year-hat.png",
@@ -1841,6 +1834,9 @@ public sealed class RecordingOverlay : ThemedWindow
             SeasonalEvent.Valentines => "valentines-heart.png",
             _ => "easter-ears.png"
         }, decorStyle);
+        decorHost.Content = element;
+        SeatSeasonalDecor();
+        return element;
     }
     /// <summary>Anchors the icon on the pill's outer top-right corner (visual top end in side mode).</summary>
     private void SeatSeasonalDecor()
@@ -1875,7 +1871,7 @@ public sealed class RecordingOverlay : ThemedWindow
         decorHost.HorizontalAlignment = HorizontalAlignment.Right;
         decorHost.VerticalAlignment = VerticalAlignment.Top;
         var pillTop = controller.Settings.OverlaySnapPosition == OverlaySnapPosition.TopCenter ? 16 : windowH - 8 - target.Height;
-        decorHost.Margin = new Thickness(0, pillTop + decorStyle.OffsetY - insetY, sideGap - decorStyle.OffsetX - 4, 0);
+        decorHost.Margin = new Thickness(0, pillTop + decorStyle.OffsetY - insetY, sideGap - decorStyle.OffsetX - 10, 0);
     }
 
     private void SetDecorRotation(double angle)
@@ -1953,7 +1949,7 @@ public sealed class RecordingOverlay : ThemedWindow
         if (key == decorKey) return;
         decorKey = key;
         decorHost.Content = CreateSeasonalDecor(controller);
-        decorHost.Visibility = expanded && decorHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
+        decorHost.Visibility = decorHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
         // The hat may have appeared, vanished or changed size: re-seat the pill and size
         // the window again so it can never be clipped by the window edge. Before the
         // window is shown this is skipped: creating the handle early would run before
