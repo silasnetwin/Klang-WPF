@@ -77,18 +77,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly Border pill;
     private readonly Border hoverSupport;
     private readonly Grid pillLayer=new();
-    // Quick settings fold out above the idle pill on hover.
-    private Border hoverBox=null!;
-    private TextBlock hoverBoxScreen=null!;
-    private Button hoverBoxThemeDark=null!, hoverBoxThemeLight=null!;
-    private Border hoverBoxPauseTrack=null!;
-    private System.Windows.Shapes.Ellipse hoverBoxPauseKnob=null!;
-    private Button hoverBoxDecorFx=null!;
     private readonly TranslateTransform pauseKnobSlide=new(0,0);
-    private readonly TranslateTransform hoverBoxSlide=new(0,6);
-    private DispatcherTimer hoverOpen=null!;
-    private DispatcherTimer hoverClose=null!;
-    private bool hoverBoxOpen, hoverBoxDismissed;
     private PointerDownWatcher? menuWatcher;
     private static readonly LinearGradientBrush GlassSurface=CreateGlassSurface();
     private static readonly LinearGradientBrush GlassEdge=CreateGlassEdge();
@@ -143,7 +132,7 @@ public sealed class RecordingOverlay : ThemedWindow
     internal int DecorZIndex=>System.Windows.Controls.Panel.GetZIndex(decorHost);
     internal int ControlsZIndex=>System.Windows.Controls.Panel.GetZIndex(compact);
     /// <summary>The quick settings panel above the idle pill is unfolded.</summary>
-    internal bool HoverBoxOpen=>hoverBoxOpen;
+    internal bool HoverBoxOpen=>false;
     /// <summary>Invisible pointer cushion around the idle bar (also part of the hover zone).</summary>
     internal Border HoverSupportZone=>hoverSupport;
     internal bool SeasonalDecorVisible=>decorHost.Visibility==Visibility.Visible&&decorHost.Content is not null;
@@ -264,8 +253,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pillLayer.Children.Add(compact);System.Windows.Controls.Panel.SetZIndex(compact,1);
         pill.Child=pillLayer;
         compact.Opacity=0;
-        pill.MouseEnter+=(_,_)=>QueueHoverEvaluation();
-        pill.MouseLeave+=(_,_)=>QueueHoverEvaluation();
+        // hover quick settings removed; context menu remains.
         RenderOptions.SetEdgeMode(pill, EdgeMode.Unspecified);
         // The idle pill is a tiny bar; a rounded, invisible cushion around it gives
         // the pointer a forgiving target. One alpha step stays visually transparent
@@ -275,8 +263,7 @@ public sealed class RecordingOverlay : ThemedWindow
             Width=HoverSupportWidth,Height=HoverSupportHeight,CornerRadius=new CornerRadius(HoverSupportHeight/2),
             Background=new SolidColorBrush(Color.FromArgb(1,0,0,0)),Visibility=Visibility.Collapsed
         };
-        hoverSupport.MouseEnter+=(_,_)=>QueueHoverEvaluation();
-        hoverSupport.MouseLeave+=(_,_)=>QueueHoverEvaluation();
+
         pillHost.Children.Add(pill);
         var root=new Grid{ClipToBounds=false,SnapsToDevicePixels=true};
         // Decor sits outside the pill's layout rotation so it stays upright and can be
@@ -286,7 +273,6 @@ public sealed class RecordingOverlay : ThemedWindow
         System.Windows.Controls.Panel.SetZIndex(pillHost,1);
         root.Children.Add(hoverSupport);
         System.Windows.Controls.Panel.SetZIndex(hoverSupport,0);
-        BuildHoverBox(root);
         Content=root;
         statusIcon.Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary));
         SetStatusIcon(Ui.Icon(Ui.MicSvgIcon,12));
@@ -320,7 +306,7 @@ public sealed class RecordingOverlay : ThemedWindow
             System.Windows.Automation.AutomationProperties.SetName(timerText,"Aufnahmedauer "+text);
         },Dispatcher);timer.Stop();
         dismiss=new DispatcherTimer{Interval=TimeSpan.FromSeconds(7)};dismiss.Tick+=(_,_)=>{dismiss.Stop();if(!controller.Busy)Dismiss();};
-        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();hoverOpen?.Stop();menuWatcher?.Dispose();menuWatcher=null;StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
+        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();menuWatcher?.Dispose();menuWatcher=null;StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
         MaybePlaySeasonalSparkle();
     }
 
@@ -498,10 +484,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private void SetExpanded(bool value)
     {
         expanded=value;
-        if(value)
-        {
-            hoverBoxDismissed=false;CloseHoverBox();
-        }
+
         if(livePartialActive)
         {
             if(value)
@@ -529,268 +512,6 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     /// <summary>
     /// Quick settings that fold out above the idle pill on hover: theme, monitor and the
-    /// pause switch. The box and the pill share one hover zone, so moving between them
-    /// never collapses the panel.
-    /// </summary>
-    private void BuildHoverBox(Grid root)
-    {
-        hoverBox=new Border
-        {
-            Width=236,CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(1),Padding=new Thickness(12,10,12,10),
-            HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
-            Margin=new Thickness(0,0,0,IdleHeight+6),Visibility=Visibility.Collapsed,Opacity=0,
-            RenderTransform=hoverBoxSlide,Background=GlassSurface,BorderBrush=GlassEdge,
-            Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=Colors.Black,BlurRadius=18,ShadowDepth=3,Opacity=.28,Direction=270}
-        };
-        System.Windows.Automation.AutomationProperties.SetName(hoverBox,"Schnellzugriff");
-        var boxStack=new StackPanel();
-        var boxHeader=new Grid{Margin=new Thickness(2,0,0,0)};
-        var boxTitle=new TextBlock{Text="Schnellzugriff",FontSize=11,FontWeight=FontWeights.Medium,VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(From(Palette.Dark.TextTertiary))};
-        boxHeader.Children.Add(boxTitle);
-        var boxClose=new Button
-        {
-            Width=22,Height=22,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
-            HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,
-            Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary)),
-            Content=Ui.Icon(Ui.CloseSvgIcon,9),
-            Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x1A)),11,Brushes.White)
-        };
-        System.Windows.Automation.AutomationProperties.SetName(boxClose,"Schnellzugriff schließen");
-        boxClose.Click+=(_,_)=>{hoverBoxDismissed=true;CloseHoverBox();};
-        boxHeader.Children.Add(boxClose);
-        boxStack.Children.Add(boxHeader);
-        boxStack.Children.Add(new Border{Height=1,Background=new SolidColorBrush(Color.FromArgb(0x14,0xFF,0xFF,0xFF)),Margin=new Thickness(0,8,0,6)});
-
-        Button BoxButton(string text,Action action,ControlTemplate? template=null)
-        {
-            var button=new Button
-            {
-                Height=23,MinWidth=0,MinHeight=0,Padding=new Thickness(8,0,8,0),Focusable=false,IsTabStop=false,
-                FontSize=11,Foreground=Brushes.White,Background=Brushes.Transparent,BorderThickness=new Thickness(0),
-                VerticalAlignment=VerticalAlignment.Center,Content=text,
-                Template=template??FlatButtonTemplate(new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0F)),new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x26)),7,Brushes.White)
-            };
-            button.Click+=(_,_)=>action();
-            return button;
-        }
-        // A segment paints its own Background, so the selected option can light up.
-        static ControlTemplate SegmentTemplate()
-        {
-            var chrome=new FrameworkElementFactory(typeof(Border));
-            chrome.SetValue(Border.CornerRadiusProperty,new CornerRadius(8));
-            chrome.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});
-            var presenter=new FrameworkElementFactory(typeof(ContentPresenter));
-            presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);
-            presenter.SetValue(FrameworkElement.VerticalAlignmentProperty,VerticalAlignment.Center);
-            chrome.AppendChild(presenter);
-            return new ControlTemplate(typeof(Button)){VisualTree=chrome};
-        }
-        static UIElement BoxGlyph(string data,double thickness=1.3)
-        {
-            return new System.Windows.Shapes.Path
-            {
-                Data=Geometry.Parse(data),StrokeThickness=thickness,Width=12,Height=12,Stretch=Stretch.Uniform,
-                HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
-                StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
-                Stroke=new SolidColorBrush(From(Palette.Dark.TextSecondary))
-            };
-        }
-        UIElement BoxLabel(string text,UIElement icon)
-        {
-            var stack=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
-            stack.Children.Add(icon);
-            var label=new TextBlock{Text=text,FontSize=12,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary))};
-            stack.Children.Add(label);
-            return stack;
-        }
-        Border BoxRow(UIElement label,params UIElement[] items)
-        {
-            var row=new Grid{MinHeight=28};
-            row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-            row.ColumnDefinitions.Add(new ColumnDefinition());
-            row.ColumnDefinitions.Add(new ColumnDefinition{Width=GridLength.Auto});
-            row.Children.Add(label);
-            var controls=new StackPanel{Orientation=Orientation.Horizontal,HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center};
-            foreach(var item in items)
-            {
-                if(item is FrameworkElement element)element.Margin=new Thickness(6,0,0,0);
-                controls.Children.Add(item);
-            }
-            Grid.SetColumn(controls,2);row.Children.Add(controls);
-            return new Border{Child=row,Padding=new Thickness(2,4,2,4),Margin=new Thickness(0,1,0,0),Background=Brushes.Transparent};
-        }
-        hoverBoxThemeDark=BoxButton("Dunkel",()=>SetQuickTheme("Dark"),SegmentTemplate());
-        hoverBoxThemeDark.Height=24;
-        hoverBoxThemeDark.MinWidth=50;
-        hoverBoxThemeDark.Padding=new Thickness(10,0,10,0);
-        System.Windows.Automation.AutomationProperties.SetName(hoverBoxThemeDark,"Design: Dunkel");
-        hoverBoxThemeLight=BoxButton("Hell",()=>SetQuickTheme("Light"),SegmentTemplate());
-        hoverBoxThemeLight.Height=24;
-        hoverBoxThemeLight.MinWidth=50;
-        hoverBoxThemeLight.Padding=new Thickness(10,0,10,0);
-        hoverBoxThemeLight.Margin=new Thickness(2,0,0,0);
-        System.Windows.Automation.AutomationProperties.SetName(hoverBoxThemeLight,"Design: Hell");
-        // A track behind both options reads as one segmented control.
-        var themeTrack=new Border{Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0D)),CornerRadius=new CornerRadius(11),Padding=new Thickness(3),VerticalAlignment=VerticalAlignment.Center};
-        var themeSegments=new StackPanel{Orientation=Orientation.Horizontal};
-        themeSegments.Children.Add(hoverBoxThemeDark);
-        themeSegments.Children.Add(hoverBoxThemeLight);
-        themeTrack.Child=themeSegments;
-        hoverBoxScreen=new TextBlock{FontSize=11,FontFamily=Ui.Tokens.MonoFont,VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary))};
-        // The monitor counter gets its own chip, so "1 / 2" and the button never collide.
-        var screenChip=new Border{Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0A)),CornerRadius=new CornerRadius(7),Padding=new Thickness(6,3,6,3),VerticalAlignment=VerticalAlignment.Center,Child=hoverBoxScreen};
-        var screenButton=BoxButton("Wechseln",MoveToNextScreen);
-        screenButton.Height=26;
-        screenButton.Padding=new Thickness(9,0,9,0);
-        System.Windows.Automation.AutomationProperties.SetName(screenButton,"Monitor wechseln");
-        var pauseTrack=new Border{Width=38,Height=22,CornerRadius=new CornerRadius(11),BorderThickness=new Thickness(1),BorderBrush=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x14)),Cursor=System.Windows.Input.Cursors.Hand,VerticalAlignment=VerticalAlignment.Center};
-        var pauseKnob=new System.Windows.Shapes.Ellipse{Width=18,Height=18,Fill=Brushes.White,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(2,0,2,0),RenderTransform=pauseKnobSlide};
-        pauseTrack.Child=pauseKnob;
-        hoverBoxPauseTrack=pauseTrack;hoverBoxPauseKnob=pauseKnob;
-        System.Windows.Automation.AutomationProperties.SetName(pauseTrack,"Klang pausieren oder fortsetzen");
-        pauseTrack.MouseLeftButtonUp+=(_,_)=>{controller.Paused=!controller.Paused;UpdateHoverBoxState();};
-        boxStack.Children.Add(BoxRow(BoxLabel("Design",BoxGlyph("M6,3.8 A2.2,2.2 0 1 0 6,8.2 A2.2,2.2 0 1 0 6,3.8 M6,0.8 V2 M6,10 V11.2 M0.8,6 H2 M10,6 H11.2 M2.3,2.3 L3.2,3.2 M8.8,8.8 L9.7,9.7 M9.7,2.3 L8.8,3.2 M3.2,8.8 L2.3,9.7")),themeTrack));
-        boxStack.Children.Add(BoxRow(BoxLabel("Bildschirm",BoxGlyph("M1,2 H11 V8 H1 Z M4,11 H8 M6,8 V11")),screenChip,screenButton));
-        boxStack.Children.Add(BoxRow(BoxLabel("Klang",BoxGlyph("M3.5,2 V10 M8.5,2 V10",1.8)),pauseTrack));
-        var decorCycle = BoxButton("Wechseln", CycleSeasonalDecor);
-        decorCycle.Height=26;
-        decorCycle.Padding=new Thickness(9,0,9,0);
-        System.Windows.Automation.AutomationProperties.SetName(decorCycle, "Pillen-Deko wechseln");
-        hoverBoxDecorFx = BoxButton("FX", ToggleSeasonalEffects); var decorFx = hoverBoxDecorFx;
-        decorFx.Height=26;
-        decorFx.Padding=new Thickness(9,0,9,0);
-        System.Windows.Automation.AutomationProperties.SetName(decorFx, "Deko-Effekte umschalten");
-        boxStack.Children.Add(BoxRow(BoxLabel("Deko",BoxGlyph("M6,1 L7.2,4.2 L10.5,4.5 L8,6.8 L8.8,10 L6,8.1 L3.2,10 L4,6.8 L1.5,4.5 L4.8,4.2 Z")), decorFx, decorCycle));
-        hoverBox.Child=boxStack;
-        root.Children.Add(hoverBox);
-        System.Windows.Controls.Panel.SetZIndex(hoverBox,2);
-        hoverBox.MouseEnter+=(_,_)=>QueueHoverEvaluation();
-        hoverBox.MouseLeave+=(_,_)=>QueueHoverEvaluation();
-        // Short open delay, then a grace period before closing: crossing the shared edge
-        // or a one-frame jitter must neither restart the wait nor collapse the panel.
-        hoverOpen=new DispatcherTimer(TimeSpan.FromMilliseconds(120),DispatcherPriority.Background,(_,_)=>
-        {
-            hoverOpen.Stop();
-            if(PointerOverPillZone||hoverBox.IsMouseOver)OpenHoverBox();
-        },Dispatcher);
-        hoverOpen.Stop();
-        hoverClose=new DispatcherTimer(TimeSpan.FromMilliseconds(260),DispatcherPriority.Background,(_,_)=>
-        {
-            hoverClose.Stop();
-            if(PointerOverPillZone||hoverBox.IsMouseOver)return;
-            hoverBoxDismissed=false;
-            CloseHoverBox();
-        },Dispatcher);
-        hoverClose.Stop();
-    }
-    /// <summary>Decides hover once the pointer move has settled, so crossing the shared edge does not flicker.</summary>
-    private void QueueHoverEvaluation() => Dispatcher.BeginInvoke(EvaluateHover,DispatcherPriority.Input);
-    private bool PointerOverPillZone=>pill.IsMouseOver||hoverSupport.IsMouseOver;
-    private void EvaluateHover()
-    {
-        if(closed||expanded||!controller.Settings.ShowHoverQuickSettings)return;
-        if(PointerOverPillZone||hoverBox.IsMouseOver)
-        {
-            hoverClose.Stop();
-            if(!hoverBoxOpen&&!hoverBoxDismissed&&!IsVerticalLayout)hoverOpen.Start();
-            return;
-        }
-        hoverOpen.Stop();
-        // Already open: give the pointer a moment to come back (edge crossing, jitter).
-        if(hoverBoxOpen){hoverClose.Start();return;}
-        hoverBoxDismissed=false;
-    }
-    internal void OpenHoverBox()
-    {
-        if(closed||expanded||hoverBoxOpen)return;
-        hoverBoxOpen=true;
-        UpdateHoverBoxState();
-        hoverBox.Visibility=Visibility.Visible;
-        hoverBox.Measure(new Size(SafeWidth,double.PositiveInfinity));
-        var boxHeight=Math.Ceiling(hoverBox.DesiredSize.Height);
-        var top=controller.Settings.OverlaySnapPosition==OverlaySnapPosition.TopCenter;
-        hoverBox.VerticalAlignment=top?VerticalAlignment.Top:VerticalAlignment.Bottom;
-        hoverBox.Margin=top?new Thickness(0,18+IdleHeight,0,0):new Thickness(0,0,0,IdleHeight+6);
-        // The pill keeps its place on screen: the window grows away from the zone edge.
-        // The slack beyond the panel leaves room for its soft shadow.
-        var height=top?18+IdleHeight+boxHeight+8:IdleHeight+6+boxHeight+20;
-        BeginAnimation(FrameworkElement.HeightProperty,null);
-        Height=Math.Max(ContentDrivenWindowSize(livePartialActive).Height,height);
-        var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
-        hoverBox.BeginAnimation(OpacityProperty,new DoubleAnimation(0,1,TimeSpan.FromMilliseconds(160)){EasingFunction=ease});
-        hoverBoxSlide.BeginAnimation(TranslateTransform.YProperty,new DoubleAnimation(top?-6:6,0,TimeSpan.FromMilliseconds(160)){EasingFunction=ease});
-        PositionOverlay();
-    }
-    internal void CloseHoverBox()
-    {
-        hoverOpen.Stop();
-        if(!hoverBoxOpen)return;
-        hoverBoxOpen=false;
-        hoverBox.Visibility=Visibility.Collapsed;
-        hoverBox.BeginAnimation(OpacityProperty,null);hoverBox.Opacity=0;
-        hoverBoxSlide.BeginAnimation(TranslateTransform.YProperty,null);hoverBoxSlide.Y=6;
-        BeginAnimation(FrameworkElement.HeightProperty,null);
-        Height=ContentDrivenWindowSize(livePartialActive).Height;
-        PositionOverlay();
-    }
-    private void UpdateHoverBoxState()
-    {
-        var dark=controller.Settings.Theme switch{"Dark"=>true,"Light"=>false,_=>PaletteService.IsWindowsDark()};
-        PaintSegment(hoverBoxThemeDark,dark);
-        PaintSegment(hoverBoxThemeLight,!dark);
-        if(hoverBoxDecorFx is not null)
-        {
-            hoverBoxDecorFx.Background=new SolidColorBrush(controller.Settings.SeasonalEffects?Alpha(Palette.Dark.Accent,0x38):Alpha(Palette.Dark.TextPrimary,0x0D));
-            hoverBoxDecorFx.Foreground=controller.Settings.SeasonalEffects?Brushes.White:new SolidColorBrush(From(Palette.Dark.TextSecondary));
-        }
-        hoverBoxPauseTrack.Background=new SolidColorBrush(controller.Paused?Alpha(Palette.Dark.Accent,0xE6):Alpha(Palette.Dark.TextPrimary,0x1F));
-        // The knob glides between both ends instead of jumping (38 track, 18 knob, 2 inset).
-        var knobTarget=controller.Paused?16d:0d;
-        if(SystemParameters.ClientAreaAnimation)
-            pauseKnobSlide.BeginAnimation(TranslateTransform.XProperty,
-                new DoubleAnimation(pauseKnobSlide.X,knobTarget,TimeSpan.FromMilliseconds(150)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
-        else
-        {
-            pauseKnobSlide.BeginAnimation(TranslateTransform.XProperty,null);
-            pauseKnobSlide.X=knobTarget;
-        }
-        var screens=System.Windows.Forms.Screen.AllScreens;
-        var index=screens.Length>0?Array.IndexOf(screens,System.Windows.Forms.Screen.FromPoint(System.Windows.Forms.Cursor.Position)):-1;
-        hoverBoxScreen.Text=screens.Length>1?$"{Math.Max(0,index)+1} / {screens.Length}":"1";
-    }
-    private static void PaintSegment(Button button,bool selected)
-    {
-        // The selected segment is a solid raised chip; the washed-out accent tint read as a smudge.
-        button.Background=new SolidColorBrush(selected?From(Palette.Dark.SurfaceElevated):Colors.Transparent);
-        button.Foreground=selected?Brushes.White:new SolidColorBrush(From(Palette.Dark.TextSecondary));
-    }
-    private void SetQuickTheme(string theme)
-    {
-        controller.Settings.Theme=theme;
-        Theme.Apply(theme);
-        controller.SaveDesktopPreferences();
-        UpdateHoverBoxState();
-    }
-
-    private void CycleSeasonalDecor()
-    {
-        var order = new[] { "auto", "none", "christmas", "newyear", "valentines", "easter", "birthday" };
-        var current = (controller.Settings.SeasonalPreview ?? "auto").Trim().ToLowerInvariant();
-        var idx = Array.IndexOf(order, current);
-        controller.Settings.SeasonalPreview = order[(idx + 1) % order.Length];
-        controller.SaveDesktopPreferences();
-        RefreshSeasonalDecor();
-        if (controller.Settings.SeasonalEffects) MaybePlaySeasonalSparkle();
-        UpdateHoverBoxState();
-    }
-
-    private void ToggleSeasonalEffects()
-    {
-        controller.Settings.SeasonalEffects = !controller.Settings.SeasonalEffects;
-        controller.SaveDesktopPreferences();
-        if (controller.Settings.SeasonalEffects) MaybePlaySeasonalSparkle();
-        UpdateHoverBoxState();
-    }
     /// <summary>Moves the idle pill to the next monitor and keeps the follow timer from pulling it back.</summary>
     private void MoveToNextScreen()
     {
@@ -805,7 +526,6 @@ public sealed class RecordingOverlay : ThemedWindow
         var scale=SnapTargetsOverlay.MonitorScale(area);
         var origin=OverlaySnapGeometry.TargetOrigin(controller.Settings.OverlaySnapPosition,SnapTargetsOverlay.ToDip(area,scale),new Size(Width,Height),SeasonalIconActive);
         WindowIntegration.MoveFloatingOverlay(handle,(int)Math.Round(origin.X*scale),(int)Math.Round(origin.Y*scale),Math.Max(1,(int)Math.Ceiling(Width*scale)),Math.Max(1,(int)Math.Ceiling(Height*scale)));
-        UpdateHoverBoxState();
     }
     internal static string FormatElapsed(TimeSpan elapsed)
     {
@@ -1159,8 +879,6 @@ public sealed class RecordingOverlay : ThemedWindow
     /// </summary>
     private void ApplySnapLayout()
     {
-        // The quick settings only exist on the horizontal zones.
-        if(IsVerticalLayout&&hoverBox is not null)CloseHoverBox();
         // The side pill is the normal horizontal pill rotated by 90 degrees, so the
         // content keeps its readable horizontal layout in every zone.
         rotate.Angle=IsVerticalLayout?-90:0;
@@ -1788,10 +1506,6 @@ public sealed class RecordingOverlay : ThemedWindow
         fx.Click += (_, _) => { controller.Settings.SeasonalEffects = fx.IsChecked; controller.SaveDesktopPreferences(); if (fx.IsChecked) MaybePlaySeasonalSparkle(); };
         decorMenu.Items.Add(fx);
         menu.Items.Add(decorMenu);
-
-        var hoverToggle = new MenuItem { Header = "Hover-Schnellzugriff anzeigen", Foreground = ink, IsCheckable = true, IsChecked = controller.Settings.ShowHoverQuickSettings, StaysOpenOnClick = true };
-        hoverToggle.Click += (_, _) => { controller.Settings.ShowHoverQuickSettings = hoverToggle.IsChecked; if (!hoverToggle.IsChecked) CloseHoverBox(); controller.SaveDesktopPreferences(); };
-        menu.Items.Add(hoverToggle);
         menu.Items.Add(new Separator());
         var settingsItem=new MenuItem{Header="Einstellungen…",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=ink};settingsItem.Click+=(_,_)=>{ dismiss.Stop(); controller.OpenWorkspace("General"); };menu.Items.Add(settingsItem);
         var open=new MenuItem{Header="Klang öffnen",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=ink};open.Click+=(_,_)=>controller.OpenWorkspace("Overview");menu.Items.Add(open);
