@@ -132,8 +132,19 @@
     if (event.key === 'Escape' && !panel.hidden) { setPanel(false); gear.focus(); }
   });
 
+  const setupReveal = () => {
+    document.documentElement.classList.add('js-reveal');
+    const items = document.querySelectorAll('.release');
+    if (!('IntersectionObserver' in window)) { items.forEach(i => i.classList.add('visible')); return; }
+    const io = new IntersectionObserver((entries) => {
+      entries.forEach(e => { if (e.isIntersecting) { e.target.classList.add('visible'); io.unobserve(e.target); } });
+    }, { threshold: 0.08, rootMargin: '0px 0px -40px 0px' });
+    items.forEach(i => io.observe(i));
+  };
+
   setMarker(read(storageMarker) !== 'off');
   setNav(read(storageNav) !== 'off');
   refresh();
+  setupReveal();
 })();
 
