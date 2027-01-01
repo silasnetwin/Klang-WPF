@@ -133,6 +133,8 @@ public sealed class RecordingOverlay : ThemedWindow
     internal int ControlsZIndex=>System.Windows.Controls.Panel.GetZIndex(compact);
     /// <summary>The quick settings panel above the idle pill is unfolded.</summary>
     internal bool HoverBoxOpen=>false;
+    internal void OpenHoverBox() { }
+    internal void CloseHoverBox() { }
     /// <summary>Invisible pointer cushion around the idle bar (also part of the hover zone).</summary>
     internal Border HoverSupportZone=>hoverSupport;
     internal bool SeasonalDecorVisible=>decorHost.Visibility==Visibility.Visible&&decorHost.Content is not null;
@@ -1557,36 +1559,34 @@ public sealed class RecordingOverlay : ThemedWindow
     private void SeatSeasonalDecor()
     {
         if (decorHost.Content is null) return;
+        if (decorHost.Parent is not FrameworkElement root || pill.ActualWidth <= 0) return;
+        root.UpdateLayout();
+        var pillBounds = pill.TransformToAncestor(root).TransformBounds(new Rect(0, 0, pill.ActualWidth, pill.ActualHeight));
         var insetX = pill.Padding.Left + pill.BorderThickness.Left;
         var insetY = pill.Padding.Top + pill.BorderThickness.Top;
-        var target = PillTarget(livePartialActive);
         var hat = decorStyle.Size;
-        var windowW = Width > 0 ? Width : ContentDrivenWindowSize(livePartialActive).Width;
-        var windowH = Height > 0 ? Height : ContentDrivenWindowSize(livePartialActive).Height;
-        var sideGap = (windowW - target.Width) / 2; // same gap left and right of the centered pill
+        // Overlap: how much of the hat sits below the pill's top edge.
+        var overlap = Math.Max(6, hat * 0.35 + decorStyle.OffsetY - insetY);
 
         if (IsVerticalLayout)
         {
-            // Upright capsule: hat sits straight (no tilt) on the visual top end, near the outer corner.
-            // Visual pill: width = target.Height, height = target.Width, centered in window.
-            var visualW = target.Height;
-            var visualH = target.Width;
-            var visualTop = (windowH - visualH) / 2;
-            var visualLeft = (windowW - visualW) / 2;
-            var overlap = hat + decorStyle.OffsetY - insetY;
+            // Upright capsule: hat sits straight on the visual top end, near outer corner.
             SetDecorRotation(0);
             decorHost.HorizontalAlignment = HorizontalAlignment.Left;
             decorHost.VerticalAlignment = VerticalAlignment.Top;
-            decorHost.Margin = new Thickness(visualLeft + visualW - hat + decorStyle.OffsetX, visualTop - hat + overlap, 0, 0);
+            var left = pillBounds.Right - hat + decorStyle.OffsetX;
+            var top = pillBounds.Top - hat + overlap;
+            decorHost.Margin = new Thickness(left, top, 0, 0);
             return;
         }
 
-        // Top/bottom: keep the original tilted look and original corner seat.
+        // Top/bottom: keep the tilted look and seat on the pill corner.
         SetDecorRotation(decorStyle.Rotation);
-        decorHost.HorizontalAlignment = HorizontalAlignment.Right;
+        decorHost.HorizontalAlignment = HorizontalAlignment.Left;
         decorHost.VerticalAlignment = VerticalAlignment.Top;
-        var pillTop = controller.Settings.OverlaySnapPosition == OverlaySnapPosition.TopCenter ? 16 : windowH - 8 - target.Height;
-        decorHost.Margin = new Thickness(0, pillTop + decorStyle.OffsetY - insetY, sideGap - decorStyle.OffsetX - insetX - 4, 0);
+        var leftH = pillBounds.Right - hat + decorStyle.OffsetX + insetX;
+        var topH = pillBounds.Top + decorStyle.OffsetY - insetY;
+        decorHost.Margin = new Thickness(leftH, topH, 0, 0);
     }
 
     private void SetDecorRotation(double angle)
