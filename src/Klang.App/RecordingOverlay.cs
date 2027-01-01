@@ -525,7 +525,7 @@ public sealed class RecordingOverlay : ThemedWindow
         // The pill size changed: anchor it again so the window always contains it.
         SeatPillInWindow();
         SeatSeasonalDecor();
-        decorHost.Visibility=decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
+        decorHost.Visibility=expanded&&decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
     }
     /// <summary>
     /// Quick settings that fold out above the idle pill on hover: theme, monitor and the
@@ -1571,7 +1571,7 @@ public sealed class RecordingOverlay : ThemedWindow
             liveScroll.BeginAnimation(FrameworkElement.MaxHeightProperty,null);liveScroll.MaxHeight=textViewport;
         }
         SeatSeasonalDecor();
-        decorHost.Visibility=decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
+        decorHost.Visibility=expanded&&decorHost.Content is not null?Visibility.Visible:Visibility.Collapsed;
         ApplyWindowSize(live:true,animate:animated);
     }
     /// <summary>Drops the live text and optionally restores the pill shape for the current state.</summary>
@@ -1950,7 +1950,7 @@ public sealed class RecordingOverlay : ThemedWindow
         if (key == decorKey) return;
         decorKey = key;
         decorHost.Content = CreateSeasonalDecor(controller);
-        decorHost.Visibility = decorHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
+        decorHost.Visibility = expanded && decorHost.Content is not null ? Visibility.Visible : Visibility.Collapsed;
         // The hat may have appeared, vanished or changed size: re-seat the pill and size
         // the window again so it can never be clipped by the window edge. Before the
         // window is shown this is skipped: creating the handle early would run before
