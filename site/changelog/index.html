@@ -213,79 +213,50 @@
   }
   .version-nav {
     position: fixed;
-    left: 18px;
-    top: 96px;
-    bottom: 24px;
-    width: 250px;
+    left: 28px;
+    top: 110px;
+    width: 210px;
     z-index: 20;
-    border: 1px solid rgba(3,105,161,.14);
-    background: linear-gradient(180deg, rgba(255,255,255,.92), rgba(243,248,252,.88));
-    backdrop-filter: blur(14px);
-    -webkit-backdrop-filter: blur(14px);
-    border-radius: 22px;
-    padding: 16px 14px 14px;
-    box-shadow: 0 18px 50px rgba(3,105,161,.10), 0 2px 0 rgba(255,255,255,.8) inset;
-    overflow: auto;
-    scrollbar-width: thin;
-    transition: transform .35s cubic-bezier(.2,.8,.2,1), opacity .25s ease;
-  }
-  .version-nav::before {
-    content: '';
-    position: absolute; inset: 0; border-radius: 22px; pointer-events: none;
-    background:
-      linear-gradient(rgba(3,105,161,.06) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(3,105,161,.06) 1px, transparent 1px);
-    background-size: 28px 28px;
-    mask-image: radial-gradient(circle at 30% 10%, black 0%, rgba(0,0,0,.55) 55%, transparent 100%);
+    padding: 0;
+    transition: transform .28s ease, opacity .2s ease;
   }
   .version-nav h2 {
-    position: relative;
     font-family: var(--sans);
-    font-size: 0.72rem;
-    font-weight: 800;
-    letter-spacing: 0.14em;
+    font-size: 0.68rem;
+    font-weight: 700;
+    letter-spacing: 0.12em;
     text-transform: uppercase;
-    color: var(--accent);
-    margin: 4px 6px 14px;
+    color: var(--text-secondary);
+    margin: 0 0 12px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
   }
   .version-grid {
-    position: relative;
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 10px;
+    gap: 8px;
   }
   .version-link {
-    position: relative;
     display: flex;
     align-items: center;
     justify-content: center;
-    min-height: 42px;
-    padding: 10px 10px;
-    border: 1px solid rgba(3,105,161,.12);
-    border-radius: 12px;
-    background: rgba(255,255,255,.72);
-    color: #1f2a33;
+    min-height: 36px;
+    padding: 7px 8px;
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    background: var(--bg-card);
+    color: var(--text-secondary);
     text-decoration: none;
     font-family: var(--mono);
-    font-size: 0.78rem;
-    font-weight: 700;
-    letter-spacing: .01em;
-    transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease, background .18s ease, color .18s ease;
-    overflow: hidden;
+    font-size: 0.74rem;
+    font-weight: 500;
+    transition: color .15s ease, border-color .15s ease, background .15s ease, transform .15s ease;
   }
-  .version-link::after{
-    content:''; position:absolute; inset:-40% auto auto -30%; width:60%; height:180%;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,.7), transparent);
-    transform: translateX(-120%) rotate(18deg);
-    transition: transform .45s ease;
-  }
-  .version-link:hover { transform: translateY(-2px) scale(1.01); border-color: rgba(3,105,161,.45); color: var(--accent); background: #f4faff; box-shadow: 0 10px 24px rgba(3,105,161,.12); }
-  .version-link:hover::after{ transform: translateX(260%) rotate(18deg); }
-  .version-link.active { border-color: var(--accent); color: var(--accent); background: linear-gradient(180deg,#eef7ff,#ffffff); box-shadow: 0 0 0 1px rgba(3,105,161,.18), 0 10px 26px rgba(3,105,161,.14); }
-  .version-link.wip { font-family: var(--sans); font-size: 0.76rem; letter-spacing: 0; }
+  .version-link:hover { color: var(--accent); border-color: #b9d7ea; background: var(--accent-bg); transform: translateY(-1px); }
+  .version-link.active { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); font-weight: 700; }
+  .version-link.wip { font-family: var(--sans); font-size: 0.74rem; }
 
   .changelog-layout.no-nav .version-nav { transform: translateX(-120%); opacity: 0; pointer-events: none; }
-  .changelog-layout.no-nav .changelog { margin-left: auto; margin-right: auto; }
 
   .changelog {
     max-width: 760px;
@@ -293,10 +264,6 @@
     padding: 0;
     min-width: 0;
     transition: margin .35s cubic-bezier(.2,.8,.2,1), max-width .35s ease;
-  }
-  @media (min-width: 1380px) {
-    .changelog { margin-left: 310px; margin-right: auto; max-width: 820px; }
-    .changelog-layout.no-nav .changelog { margin-left: auto; margin-right: auto; }
   }
 
   .release {
