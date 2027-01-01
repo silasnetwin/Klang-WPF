@@ -843,6 +843,7 @@ public sealed class RecordingOverlay : ThemedWindow
         else if(value is OperationState.Transcribing or OperationState.Enhancing or OperationState.Inserting)
         {
             pillState=PillVisualState.Processing;paused=false;timer.Stop();ShowRecordingLayout(true);
+            StartAmbientFx();
             // The stage label replaces the stopped recording clock. It names what is
             // happening now without inventing a percentage the engine cannot report.
             waveform.Width=46;waveform.Visibility=Visibility.Visible;
@@ -1778,8 +1779,8 @@ public sealed class RecordingOverlay : ThemedWindow
         {
             if (!controller.Settings.SeasonalEffects) { ambientFx.Stop(); return; }
             var ev = SeasonalCalendar.EventFor(DateTime.Now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
-            if (ev == SeasonalEvent.None || !IsVisible) { ambientFx.Stop(); return; }
-            if (!ambientFx.IsEnabled) ambientFx.Start();
+            if (ev == SeasonalEvent.None) { ambientFx.Stop(); return; }
+            ambientFx.Stop();
             PlayAmbientSeasonalEffect();
         }
         catch { }
@@ -1790,27 +1791,26 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         try
         {
-            if (!controller.Settings.SeasonalEffects || !IsVisible) { ambientFx.Stop(); return; }
+            if (!controller.Settings.SeasonalEffects) return;
             var ev = SeasonalCalendar.EventFor(DateTime.Now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
             switch (ev)
             {
                 case SeasonalEvent.Birthday:
                     PlayBirthdayConfettiBurst();
-                    if (Random.Shared.NextDouble() < 0.5) PlayBirthdayConfettiBurst();
-                    PlayFloatingParticles(new[] { Color.FromRgb(0xFF,0x8A,0xD8), Color.FromRgb(0xFF,0xD7,0x6A), Color.FromRgb(0x7D,0xD3,0xFC), Color.FromRgb(0xA7,0xF3,0xD0) }, "🎈");
+                    PlayBirthdayConfettiBurst();
+                    PlayFloatingParticles(new[] { Color.FromRgb(0xFF,0x8A,0xD8), Color.FromRgb(0xFF,0xD7,0x6A), Color.FromRgb(0x7D,0xD3,0xFC), Color.FromRgb(0xA7,0xF3,0xD0) }, "o");
                     break;
                 case SeasonalEvent.NewYear:
                     PlayNewYearFirework();
-                    if (Random.Shared.NextDouble() < 0.4) PlayNewYearFirework();
                     break;
                 case SeasonalEvent.Christmas:
-                    PlayFallingParticles(new[] { Color.FromRgb(0xFF,0xFF,0xFF), Color.FromRgb(0xD6,0xEE,0xFF), Color.FromRgb(0xB7,0xD8,0xFF) }, 12, 2, 4);
+                    PlayFallingParticles(new[] { Color.FromRgb(0xFF,0xFF,0xFF), Color.FromRgb(0xD6,0xEE,0xFF), Color.FromRgb(0xB7,0xD8,0xFF) }, 14, 2, 4);
                     break;
                 case SeasonalEvent.Valentines:
-                    PlayFloatingParticles(new[] { Color.FromRgb(0xFF,0x7A,0xA2), Color.FromRgb(0xFF,0xB3,0xC7), Color.FromRgb(0xFF,0x4D,0x6D) }, "❤");
+                    PlayFloatingParticles(new[] { Color.FromRgb(0xFF,0x7A,0xA2), Color.FromRgb(0xFF,0xB3,0xC7), Color.FromRgb(0xFF,0x4D,0x6D) }, "<3");
                     break;
                 case SeasonalEvent.Easter:
-                    PlayFloatingParticles(new[] { Color.FromRgb(0xF9,0xD5,0xE5), Color.FromRgb(0xC7,0xF0,0xD8), Color.FromRgb(0xFF,0xF1,0xA8), Color.FromRgb(0xCF,0xE8,0xFF) }, "*");
+                    PlayFallingParticles(new[] { Color.FromRgb(0xF9,0xD5,0xE5), Color.FromRgb(0xC7,0xF0,0xD8), Color.FromRgb(0xFF,0xF1,0xA8), Color.FromRgb(0xCF,0xE8,0xFF) }, 12, 3, 5);
                     break;
             }
         }
