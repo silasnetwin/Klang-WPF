@@ -3,6 +3,14 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
+## [Unreleased]
+
+### Fixed
+- Seasonal pill decor (e.g. New Year hat) is visible again and seats upright on side-docked pills instead of hanging low or clipped.
+
+### Changed
+- Hover quick settings are simplified and now include seasonal decor/effect controls plus a right-click toggle to show or hide the hover panel.
+
 ## [0.1.16] - 2027-01-01
 
 ### Fixed
