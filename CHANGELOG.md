@@ -6,10 +6,10 @@ All notable changes to Klang are documented here. Versions follow
 ## [Unreleased]
 
 ### Fixed
-- Seasonal pill decor (e.g. New Year hat) seats upright on side-docked pills instead of hanging low or clipped, and stays hidden on the idle pill.
+- Seasonal pill decor (e.g. New Year hat, birthday cake) seats upright on side-docked pills instead of hanging low or clipped, and stays hidden on the idle pill.
 
 ### Changed
-- Hover quick settings are simplified and now include seasonal decor/effect controls plus a right-click toggle to show or hide the hover panel.
+- Pill decor is selectable from the right-click menu (motif previews, effects on/off). New Year shows a small firework burst; birthday triggers confetti bursts at recording start (toggleable).
 
 ## [0.1.16] - 2027-01-01
 
