@@ -407,8 +407,8 @@ public sealed class OverlayLayoutTests
         root.Measure(new Size(overlay.Width, overlay.Height));
         root.Arrange(new Rect(0, 0, overlay.Width, overlay.Height));
         root.UpdateLayout();
-        var pillHost = Assert.IsType<System.Windows.Controls.Grid>(root.Children[0]);
-        var pill = Assert.IsType<System.Windows.Controls.Border>(Assert.Single(pillHost.Children));
+        var pillHost = root.Children.OfType<System.Windows.Controls.Grid>().First(g => g.Children.OfType<System.Windows.Controls.Border>().Any());
+        var pill = pillHost.Children.OfType<System.Windows.Controls.Border>().Single();
         var liveViewport = Descendants(pill).OfType<System.Windows.Controls.ScrollViewer>().Single(view => view.Content is System.Windows.Controls.TextBlock);
         return (pillHost, pill, liveViewport);
     }
@@ -626,7 +626,7 @@ public sealed class OverlayLayoutTests
     private static Rect DecorRect(RecordingOverlay overlay, System.Windows.Controls.Border pill)
     {
         var root = Assert.IsType<System.Windows.Controls.Grid>(overlay.Content);
-        var image = Descendants(pill).OfType<System.Windows.Controls.Image>().First();
+        var image = Descendants(root).OfType<System.Windows.Controls.Image>().First();
         var origin = image.TransformToAncestor(root).Transform(new Point(0, 0));
         var size = image.TransformToAncestor(root).Transform(new Point(image.ActualWidth, image.ActualHeight));
         return new Rect(Math.Min(origin.X, size.X), Math.Min(origin.Y, size.Y), Math.Abs(size.X - origin.X), Math.Abs(size.Y - origin.Y));
@@ -635,7 +635,7 @@ public sealed class OverlayLayoutTests
     private static void AssertDecorUpright(RecordingOverlay overlay, System.Windows.Controls.Border pill, string context)
     {
         var root = Assert.IsType<System.Windows.Controls.Grid>(overlay.Content);
-        var image = Descendants(pill).OfType<System.Windows.Controls.Image>().First();
+        var image = Descendants(root).OfType<System.Windows.Controls.Image>().First();
         var left = image.TransformToAncestor(root).Transform(new Point(0, 0));
         var right = image.TransformToAncestor(root).Transform(new Point(image.ActualWidth, 0));
         // The artwork's own style rotation (a few degrees of tilt) is fine; a sideways
