@@ -1853,7 +1853,7 @@ public sealed class RecordingOverlay : ThemedWindow
 
         if (IsVerticalLayout)
         {
-            // Upright capsule: hat sits straight (no tilt) on the visual top end.
+            // Upright capsule: hat sits straight (no tilt) on the visual top end, near the outer corner.
             // Visual pill: width = target.Height, height = target.Width, centered in window.
             var visualW = target.Height;
             var visualH = target.Width;
@@ -1863,7 +1863,7 @@ public sealed class RecordingOverlay : ThemedWindow
             SetDecorRotation(0);
             decorHost.HorizontalAlignment = HorizontalAlignment.Left;
             decorHost.VerticalAlignment = VerticalAlignment.Top;
-            decorHost.Margin = new Thickness(visualLeft + (visualW - hat) / 2, visualTop - hat + overlap, 0, 0);
+            decorHost.Margin = new Thickness(visualLeft + visualW - hat + decorStyle.OffsetX, visualTop - hat + overlap, 0, 0);
             return;
         }
 
@@ -1872,7 +1872,7 @@ public sealed class RecordingOverlay : ThemedWindow
         decorHost.HorizontalAlignment = HorizontalAlignment.Right;
         decorHost.VerticalAlignment = VerticalAlignment.Top;
         var pillTop = controller.Settings.OverlaySnapPosition == OverlaySnapPosition.TopCenter ? 16 : windowH - 8 - target.Height;
-        decorHost.Margin = new Thickness(0, pillTop + decorStyle.OffsetY - insetY, sideGap - decorStyle.OffsetX - 10, 0);
+        decorHost.Margin = new Thickness(0, pillTop + decorStyle.OffsetY - insetY, sideGap - decorStyle.OffsetX - insetX - 4, 0);
     }
 
     private void SetDecorRotation(double angle)
@@ -1927,16 +1927,69 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         try
         {
+            if (!controller.Settings.SeasonalEffects) return;
             var now = DateTime.Now;
             var isBirthday = SeasonalCalendar.EventFor(now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview) == SeasonalEvent.Birthday;
             if (!isBirthday) return;
-            // small confetti impulse: quick colorful glow pulse
+            // glow pulse on the pill
             var glow = new System.Windows.Media.Effects.DropShadowEffect { Color = Color.FromRgb(0xFF,0x8A,0xD8), BlurRadius = 0, ShadowDepth = 0, Opacity = 0.0 };
             pill.Effect = glow;
-            var b = new DoubleAnimation(0, 22, TimeSpan.FromMilliseconds(220)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(2) };
+            var b = new DoubleAnimation(0, 24, TimeSpan.FromMilliseconds(260)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(4) };
             b.Completed += (_, _) => { pill.Effect = null; };
             glow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.BlurRadiusProperty, b);
-            glow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.OpacityProperty, new DoubleAnimation(0, 0.9, TimeSpan.FromMilliseconds(220)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(2) });
+            glow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.OpacityProperty, new DoubleAnimation(0, 0.9, TimeSpan.FromMilliseconds(260)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(4) });
+
+            // confetti bursts for the first moments of speaking
+            PlayBirthdayConfettiBurst();
+            var t1 = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(700) };
+            t1.Tick += (_,_) => { t1.Stop(); if (controller.Settings.SeasonalEffects) PlayBirthdayConfettiBurst(); };
+            t1.Start();
+            var t2 = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1500) };
+            t2.Tick += (_,_) => { t2.Stop(); if (controller.Settings.SeasonalEffects) PlayBirthdayConfettiBurst(); };
+            t2.Start();
+        }
+        catch { }
+    }
+
+    private void PlayBirthdayConfettiBurst()
+    {
+        try
+        {
+            if (!controller.Settings.SeasonalEffects) return;
+            var value = SeasonalCalendar.EventFor(DateTime.Now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
+            if (value != SeasonalEvent.Birthday || decorHost.Content is null) return;
+            var root = Content as Grid; if (root is null) return;
+            var canvas = new Canvas { IsHitTestVisible = false, Width = 180, Height = 120, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -10, 0, 0) };
+            var colors = new[] { Color.FromRgb(0xFF,0x8A,0xD8), Color.FromRgb(0xFF,0xD7,0x6A), Color.FromRgb(0x7D,0xD3,0xFC), Color.FromRgb(0xA7,0xF3,0xD0), Color.FromRgb(0xFF,0xA7,0xA7), Color.FromRgb(0xFF,0xFF,0xFF) };
+            var rand = new Random();
+            for (int i = 0; i < 18; i++)
+            {
+                var w = 3 + rand.Next(3);
+                var h = 4 + rand.Next(4);
+                var dot = new System.Windows.Shapes.Rectangle { Width = w, Height = h, RadiusX = 1, RadiusY = 1, Fill = new SolidColorBrush(colors[i % colors.Length]), Opacity = 0, RenderTransformOrigin = new Point(0.5,0.5) };
+                Canvas.SetLeft(dot, 86 + rand.Next(-10, 10)); Canvas.SetTop(dot, 55 + rand.Next(-5, 5));
+                var tg = new TransformGroup();
+                var rot = new RotateTransform(rand.Next(0, 180));
+                var tt = new TranslateTransform(0, 0);
+                tg.Children.Add(rot); tg.Children.Add(tt);
+                dot.RenderTransform = tg;
+                canvas.Children.Add(dot);
+                var angle = (i * Math.PI * 2 / 18) + (rand.NextDouble() - 0.5) * 0.4;
+                var dist = 22 + rand.Next(28);
+                var dur = TimeSpan.FromMilliseconds(700 + rand.Next(500));
+                dot.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimationUsingKeyFrames
+                {
+                    KeyFrames = { new DiscreteDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.Zero)), new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(200))), new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(dur)) }
+                });
+                tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, Math.Cos(angle) * dist, dur) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+                tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, Math.Sin(angle) * dist - 8 + rand.Next(10), dur) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+                rot.BeginAnimation(RotateTransform.AngleProperty, new DoubleAnimation(rand.Next(0,180), rand.Next(180,540), dur));
+            }
+            root.Children.Add(canvas);
+            System.Windows.Controls.Panel.SetZIndex(canvas, 5);
+            var remove = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1400) };
+            remove.Tick += (_, _) => { remove.Stop(); root.Children.Remove(canvas); };
+            remove.Start();
         }
         catch { }
     }
@@ -1981,10 +2034,11 @@ public sealed class RecordingOverlay : ThemedWindow
             }
             if (isBirthday && decorHost.Content is FrameworkElement seasonalDecor)
             {
-                // tiny confetti-like bounce on the cake at startup
+                // confetti burst + bounce for birthday
                 var tt = new TranslateTransform(0, 0);
                 seasonalDecor.RenderTransform = tt;
-                tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -2, TimeSpan.FromMilliseconds(220)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3), EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+                tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -3, TimeSpan.FromMilliseconds(220)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3), EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+                PlayBirthdayConfettiBurst();
             }
         }
         catch { }
