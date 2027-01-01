@@ -1792,7 +1792,7 @@ public sealed class RecordingOverlay : ThemedWindow
             decorHost.VerticalAlignment = VerticalAlignment.Center;
             // Push past the top end (local right) so the band overlaps the capsule edge.
             // Larger push = higher up on the visual upright pill.
-            decorHost.Margin = new Thickness(-insetX, 0, -decorStyle.OffsetX - insetX - decorStyle.Size * 3 / 4, 0);
+            decorHost.Margin = new Thickness(-insetX, 0, -decorStyle.OffsetX - insetX - decorStyle.Size * 5 / 8, 0);
             decorHost.RenderTransformOrigin = new Point(.5, .5);
             decorHost.RenderTransform = new RotateTransform(90);
             return;
