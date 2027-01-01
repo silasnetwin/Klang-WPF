@@ -11,6 +11,9 @@ All notable changes to Klang are documented here. Versions follow
 ### Changed
 - Pill decor is selectable from the right-click menu (motif previews, effects on/off). New Year shows a small firework burst; birthday triggers confetti bursts at recording start (toggleable).
 
+### Added
+- Changelog website: left-side version grid navigation for quick jumping, toggleable from the settings gear.
+
 ## [0.1.16] - 2027-01-01
 
 ### Fixed

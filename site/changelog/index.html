@@ -207,10 +207,67 @@
   }
 
   /* Timeline */
-  .changelog {
-    max-width: 720px;
+  .changelog-layout {
+    max-width: 1120px;
     margin: 0 auto;
     padding: 0 24px 80px;
+    display: grid;
+    grid-template-columns: 220px minmax(0, 1fr);
+    gap: 28px;
+    align-items: start;
+  }
+  .changelog-layout.no-nav { grid-template-columns: minmax(0, 1fr); }
+  .changelog-layout.no-nav .version-nav { display: none; }
+
+  .version-nav {
+    position: sticky;
+    top: 18px;
+    align-self: start;
+    border: 1px solid var(--border);
+    background: var(--bg-card);
+    border-radius: 14px;
+    padding: 14px 12px;
+    box-shadow: 0 4px 18px rgba(0,0,0,.04);
+  }
+  .version-nav h2 {
+    font-family: var(--sans);
+    font-size: 0.72rem;
+    font-weight: 700;
+    letter-spacing: 0.09em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    margin: 2px 6px 10px;
+  }
+  .version-grid {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 8px;
+  }
+  .version-link {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 38px;
+    padding: 8px 10px;
+    border: 1px solid var(--border);
+    border-radius: 10px;
+    background: #fcfaf7;
+    color: var(--text);
+    text-decoration: none;
+    font-family: var(--mono);
+    font-size: 0.78rem;
+    font-weight: 600;
+    transition: border-color .15s, color .15s, background .15s, transform .15s;
+  }
+  .version-link:hover { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); transform: translateY(-1px); }
+  .version-link.active { border-color: var(--accent); color: var(--accent); background: var(--accent-bg); box-shadow: inset 0 0 0 1px rgba(3,105,161,.12); }
+  .version-link.wip { font-family: var(--sans); font-size: 0.76rem; }
+
+  .changelog {
+    max-width: 720px;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
   }
 
   .release {
@@ -405,6 +462,14 @@
     font-size: 0.8rem;
   }
 
+  @media (max-width: 980px) {
+    .changelog-layout { grid-template-columns: minmax(0, 1fr); gap: 18px; }
+    .version-nav { position: static; }
+  }
+  @media (max-width: 560px) {
+    .changelog-layout { padding: 0 20px 48px; }
+    .version-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
   @media (max-width: 560px) {
     .page-header { padding: 96px 16px 32px; }
     .topbar { top: 14px; right: 14px; }
@@ -437,6 +502,11 @@
           <input type="checkbox" id="marker-toggle" checked>
           <span class="switch" aria-hidden="true"></span>
         </label>
+        <label class="setting-row" style="margin-top:10px;">
+          <span data-i18n="settings.nav">Versions-Navigation</span>
+          <input type="checkbox" id="nav-toggle" checked>
+          <span class="switch" aria-hidden="true"></span>
+        </label>
       </div>
     </div>
   </div>
@@ -448,6 +518,11 @@
   <p class="lede" data-i18n="page.subtitle">Alles Neue, Verbesserte und Behobene – Version für Version.</p>
 </header>
 
+<div class="changelog-layout" id="changelog-layout">
+  <aside class="version-nav" id="version-nav" aria-label="Versions-Navigation">
+    <h2 data-i18n="nav.title">Versionen</h2>
+    <div class="version-grid" id="version-grid"></div>
+  </aside>
 <main class="changelog">
   <div class="legend">
     <span class="legend-item"><span class="legend-dot new"></span> <span data-i18n="legend.new">Neu</span></span>
@@ -464,6 +539,7 @@
       <ul>
         <li class="fixed">Saison-Deko (z. B. Silvester-Hut, Geburtstagstorte) sitzt seitlich gerade und oben/unten sauber auf der Kante (nur im aktiven Overlay, nicht auf der Idle-Pill).</li>
         <li class="improved">Pillen-Deko per Rechtsklick w&auml;hlbar (Motive mit Vorschau, Effekte an/aus). Silvester zeigt einen kleinen Feuerwerk-Effekt; Geburtstag startet Konfetti beim Aufnahmestart (abschaltbar).</li>
+        <li class="new">Changelog-Seite: Versions-Navigation links (Gitternetz) zum schnellen Springen, im Zahnrad-Men&uuml; ein-/ausblendbar.</li>
       </ul>
     </div>
   </section>
@@ -746,6 +822,7 @@
     </div>
   </section>
 </main>
+</div>
 
 <footer>
   <div class="footer-inner">
