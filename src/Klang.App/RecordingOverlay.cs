@@ -1737,6 +1737,29 @@ public sealed class RecordingOverlay : ThemedWindow
         }
         menu.Items.Add(new Separator());
 
+        var decorMenu = new MenuItem { Header = "Pillen-Deko", Foreground = ink };
+        string currentSeason = (controller.Settings.SeasonalPreview ?? "auto").Trim().ToLowerInvariant();
+        void AddSeason(string label, string key, string? iconFile)
+        {
+            var item = new MenuItem { Header = label, Foreground = ink, IsCheckable = true, IsChecked = string.Equals(currentSeason, key, StringComparison.OrdinalIgnoreCase), StaysOpenOnClick = true, Tag = key };
+            if (iconFile is not null) item.Icon = SeasonalMenuIcon(iconFile);
+            item.Click += (_, _) => { controller.Settings.SeasonalPreview = key; controller.SaveDesktopPreferences(); RefreshSeasonalDecor(); foreach (var mi in decorMenu.Items.OfType<MenuItem>().Where(m => m.Tag is string)) mi.IsChecked = string.Equals((string?)mi.Tag, key, StringComparison.OrdinalIgnoreCase); };
+            decorMenu.Items.Add(item);
+        }
+        AddSeason("Auto (Datum)", "auto", null);
+        AddSeason("Keine", "none", null);
+        decorMenu.Items.Add(new Separator());
+        AddSeason("Weihnachten", "christmas", "santa-hat.png");
+        AddSeason("Silvester", "newyear", "new-year-hat.png");
+        AddSeason("Valentinstag", "valentines", "valentines-heart.png");
+        AddSeason("Ostern", "easter", "easter-ears.png");
+        AddSeason("Geburtstag", "birthday", "birthday-cake.png");
+        decorMenu.Items.Add(new Separator());
+        var fx = new MenuItem { Header = "Effekte (Feuerwerk/Animation)", Foreground = ink, IsCheckable = true, IsChecked = controller.Settings.SeasonalEffects, StaysOpenOnClick = true };
+        fx.Click += (_, _) => { controller.Settings.SeasonalEffects = fx.IsChecked; controller.SaveDesktopPreferences(); if (fx.IsChecked) MaybePlaySeasonalSparkle(); };
+        decorMenu.Items.Add(fx);
+        menu.Items.Add(decorMenu);
+        menu.Items.Add(new Separator());
         var settingsItem=new MenuItem{Header="Einstellungen…",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=ink};settingsItem.Click+=(_,_)=>{ dismiss.Stop(); controller.OpenWorkspace("General"); };menu.Items.Add(settingsItem);
         var open=new MenuItem{Header="Klang öffnen",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=ink};open.Click+=(_,_)=>controller.OpenWorkspace("Overview");menu.Items.Add(open);
         var reset=new MenuItem{Header="Position zurücksetzen",Icon=Ui.Icon(Ui.RetrySvgIcon,14),Foreground=ink};reset.Click+=(_,_)=>ResetPosition();menu.Items.Add(new Separator());menu.Items.Add(reset);
@@ -1805,7 +1828,7 @@ public sealed class RecordingOverlay : ThemedWindow
             SetDecorRotation(0);
             decorHost.HorizontalAlignment = HorizontalAlignment.Left;
             decorHost.VerticalAlignment = VerticalAlignment.Top;
-            decorHost.Margin = new Thickness(visualLeft + visualW - hat + decorStyle.OffsetX, visualTop - hat + overlap, 0, 0);
+            decorHost.Margin = new Thickness(visualLeft + (visualW - hat) / 2, visualTop - hat + overlap, 0, 0);
             return;
         }
 
@@ -1814,7 +1837,7 @@ public sealed class RecordingOverlay : ThemedWindow
         decorHost.HorizontalAlignment = HorizontalAlignment.Right;
         decorHost.VerticalAlignment = VerticalAlignment.Top;
         var pillTop = controller.Settings.OverlaySnapPosition == OverlaySnapPosition.TopCenter ? 16 : windowH - 8 - target.Height;
-        decorHost.Margin = new Thickness(0, pillTop + decorStyle.OffsetY - insetY, sideGap - decorStyle.OffsetX, 0);
+        decorHost.Margin = new Thickness(0, pillTop + decorStyle.OffsetY - insetY, sideGap - decorStyle.OffsetX - 4, 0);
     }
 
     private void SetDecorRotation(double angle)
@@ -1825,6 +1848,21 @@ public sealed class RecordingOverlay : ThemedWindow
             element.RenderTransform = new RotateTransform(angle);
         }
     }
+    private static FrameworkElement SeasonalMenuIcon(string fileName)
+    {
+        try
+        {
+            var bitmap = new BitmapImage();
+            bitmap.BeginInit();
+            bitmap.CacheOption = BitmapCacheOption.OnLoad;
+            bitmap.UriSource = new Uri($"pack://application:,,,/Klang.App;component/Assets/Seasonal/{fileName}", UriKind.Absolute);
+            bitmap.DecodePixelHeight = 28;
+            bitmap.EndInit();
+            bitmap.Freeze();
+            return new System.Windows.Controls.Image { Source = bitmap, Width = 16, Height = 16, Stretch = Stretch.Uniform };
+        }
+        catch { return new Grid { Width = 16, Height = 16 }; }
+    }
     /// <summary>High-resolution seasonal artwork, decoded once and scaled with high quality.</summary>
     private static FrameworkElement SeasonalImage(string fileName, SeasonalIconStyle style)
     {
@@ -1833,8 +1871,7 @@ public sealed class RecordingOverlay : ThemedWindow
             Width = style.Size,
             Height = style.Size,
             Stretch = Stretch.Uniform,
-            RenderTransformOrigin = new System.Windows.Point(0.5, 0.5),
-            RenderTransform = new RotateTransform(style.Rotation)
+            RenderTransformOrigin = new System.Windows.Point(0.5, 0.5)
         };
         try
         {
@@ -1891,6 +1928,7 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         try
         {
+            if (!controller.Settings.SeasonalEffects) return;
             var now = DateTime.Now;
             var seasonal = SeasonalCalendar.EventFor(now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
             var isNewYear = seasonal == SeasonalEvent.NewYear;
@@ -1904,6 +1942,7 @@ public sealed class RecordingOverlay : ThemedWindow
                 anim.Completed += (_, _) => pill.Effect = null;
                 glow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.BlurRadiusProperty, anim);
                 glow.BeginAnimation(System.Windows.Media.Effects.DropShadowEffect.OpacityProperty, new DoubleAnimation(0, 0.8, TimeSpan.FromMilliseconds(500)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(2) });
+                PlayNewYearFirework();
             }
             if (isBirthday && decorHost.Content is FrameworkElement seasonalDecor)
             {
@@ -1916,4 +1955,40 @@ public sealed class RecordingOverlay : ThemedWindow
         catch { }
     }
 
+    private void PlayNewYearFirework()
+    {
+        try
+        {
+            if (!controller.Settings.SeasonalEffects || !IsVisible) return;
+            var value = SeasonalCalendar.EventFor(DateTime.Now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
+            if (value != SeasonalEvent.NewYear || decorHost.Content is null) return;
+            var root = Content as Grid; if (root is null) return;
+            var canvas = new Canvas { IsHitTestVisible = false, Width = 120, Height = 70, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
+            var colors = new[] { Color.FromRgb(0xFF,0xD7,0x6A), Color.FromRgb(0xFF,0x8A,0x5B), Color.FromRgb(0x7D,0xD3,0xFC), Color.FromRgb(0xFF,0xFF,0xFF) };
+            var rand = new Random();
+            for (int i = 0; i < 10; i++)
+            {
+                var dot = new System.Windows.Shapes.Ellipse { Width = 3, Height = 3, Fill = new SolidColorBrush(colors[i % colors.Length]), Opacity = 0 };
+                Canvas.SetLeft(dot, 58); Canvas.SetTop(dot, 45);
+                canvas.Children.Add(dot);
+                var angle = i * Math.PI * 2 / 10;
+                var dist = 18 + rand.Next(10);
+                var tx = new TranslateTransform(0, 0);
+                dot.RenderTransform = tx;
+                var dur = TimeSpan.FromMilliseconds(500 + rand.Next(200));
+                dot.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimationUsingKeyFrames
+                {
+                    KeyFrames = { new DiscreteDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(0))), new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(dur)) }
+                });
+                tx.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, Math.Cos(angle) * dist, dur) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+                tx.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, Math.Sin(angle) * dist - 10, dur) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+            }
+            root.Children.Add(canvas);
+            System.Windows.Controls.Panel.SetZIndex(canvas, 5);
+            var remove = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+            remove.Tick += (_, _) => { remove.Stop(); root.Children.Remove(canvas); };
+            remove.Start();
+        }
+        catch { }
+    }
 }

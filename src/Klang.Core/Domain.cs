@@ -179,6 +179,8 @@ public sealed class AppSettings
     public string SeasonalPreview { get; set; } = "auto";
     /// <summary>Per-icon size/offset overrides from the dev dashboard.</summary>
     public Dictionary<string, SeasonalIconTuning> SeasonalTuning { get; set; } = new();
+    /// <summary>Play small seasonal animations (fireworks, birthday sparkle).</summary>
+    public bool SeasonalEffects { get; set; } = true;
     /// <summary>Legacy preference retained for file compatibility. Model grammar is review-only.</summary>
     public bool LocalGrammarEnabled {get;set;}
     public string LocalGrammarModel {get;set;}="qwen3.5:4b";
@@ -410,7 +412,7 @@ public sealed class AppSettings
         OutputCasing = defaults.OutputCasing; AutomaticPunctuation = defaults.AutomaticPunctuation; SpokenPunctuation = defaults.SpokenPunctuation;
         CorrectObviousMistakes = defaults.CorrectObviousMistakes; SpokenInstructions = defaults.SpokenInstructions; ShowSuccessConfirmation = defaults.ShowSuccessConfirmation;
         ShowLiveTextInPill = defaults.ShowLiveTextInPill; UseLiveTextAsFinal = defaults.UseLiveTextAsFinal; SelectionActions = defaults.SelectionActions; DiarizeDictations = defaults.DiarizeDictations; DiarizeFileExports = defaults.DiarizeFileExports; RemoveFillers = defaults.RemoveFillers;
-        BirthdayMonth = defaults.BirthdayMonth; BirthdayDay = defaults.BirthdayDay; SeasonalPreview = defaults.SeasonalPreview;
+        BirthdayMonth = defaults.BirthdayMonth; BirthdayDay = defaults.BirthdayDay; SeasonalPreview = defaults.SeasonalPreview; SeasonalEffects = defaults.SeasonalEffects;
         QuietMode = defaults.QuietMode; TypingWordsPerMinute = defaults.TypingWordsPerMinute; AppAwareFormatting = defaults.AppAwareFormatting; HistoryRetentionDays = defaults.HistoryRetentionDays;
         Theme = defaults.Theme; ProcessingDevice = defaults.ProcessingDevice; CpuThreads = defaults.CpuThreads; FastDecoding = defaults.FastDecoding; ParakeetThreads = defaults.ParakeetThreads;
         QuietParakeetThreads = defaults.QuietParakeetThreads; SpokenActionTimeoutSeconds = defaults.SpokenActionTimeoutSeconds; MinHoldMs = defaults.MinHoldMs;
