@@ -780,6 +780,7 @@ public sealed class RecordingOverlay : ThemedWindow
         controller.Settings.SeasonalPreview = order[(idx + 1) % order.Length];
         controller.SaveDesktopPreferences();
         RefreshSeasonalDecor();
+        if (controller.Settings.SeasonalEffects) MaybePlaySeasonalSparkle();
         UpdateHoverBoxState();
     }
 
@@ -1771,7 +1772,7 @@ public sealed class RecordingOverlay : ThemedWindow
         {
             var item = new MenuItem { Header = label, Foreground = ink, IsCheckable = true, IsChecked = string.Equals(currentSeason, key, StringComparison.OrdinalIgnoreCase), StaysOpenOnClick = true, Tag = key };
             if (iconFile is not null) item.Icon = SeasonalMenuIcon(iconFile);
-            item.Click += (_, _) => { controller.Settings.SeasonalPreview = key; controller.SaveDesktopPreferences(); RefreshSeasonalDecor(); foreach (var mi in decorMenu.Items.OfType<MenuItem>().Where(m => m.Tag is string)) mi.IsChecked = string.Equals((string?)mi.Tag, key, StringComparison.OrdinalIgnoreCase); };
+            item.Click += (_, _) => { controller.Settings.SeasonalPreview = key; controller.SaveDesktopPreferences(); RefreshSeasonalDecor(); foreach (var mi in decorMenu.Items.OfType<MenuItem>().Where(m => m.Tag is string)) mi.IsChecked = string.Equals((string?)mi.Tag, key, StringComparison.OrdinalIgnoreCase); if (controller.Settings.SeasonalEffects) MaybePlaySeasonalSparkle(); };
             decorMenu.Items.Add(item);
         }
         AddSeason("Auto (Datum)", "auto", null);
@@ -1993,33 +1994,42 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         try
         {
-            if (!controller.Settings.SeasonalEffects || !IsVisible) return;
+            if (!controller.Settings.SeasonalEffects) return;
             var value = SeasonalCalendar.EventFor(DateTime.Now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
             if (value != SeasonalEvent.NewYear || decorHost.Content is null) return;
             var root = Content as Grid; if (root is null) return;
-            var canvas = new Canvas { IsHitTestVisible = false, Width = 120, Height = 70, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top };
-            var colors = new[] { Color.FromRgb(0xFF,0xD7,0x6A), Color.FromRgb(0xFF,0x8A,0x5B), Color.FromRgb(0x7D,0xD3,0xFC), Color.FromRgb(0xFF,0xFF,0xFF) };
+            var canvas = new Canvas { IsHitTestVisible = false, Width = 140, Height = 90, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -8, 0, 0) };
+            var colors = new[] { Color.FromRgb(0xFF,0xD7,0x6A), Color.FromRgb(0xFF,0x8A,0x5B), Color.FromRgb(0x7D,0xD3,0xFC), Color.FromRgb(0xA7,0xF3,0xD0), Color.FromRgb(0xFF,0xFF,0xFF) };
             var rand = new Random();
-            for (int i = 0; i < 10; i++)
+            for (int i = 0; i < 14; i++)
             {
-                var dot = new System.Windows.Shapes.Ellipse { Width = 3, Height = 3, Fill = new SolidColorBrush(colors[i % colors.Length]), Opacity = 0 };
-                Canvas.SetLeft(dot, 58); Canvas.SetTop(dot, 45);
+                var size = i % 3 == 0 ? 4.0 : 3.0;
+                var dot = new System.Windows.Shapes.Ellipse { Width = size, Height = size, Fill = new SolidColorBrush(colors[i % colors.Length]), Opacity = 0 };
+                Canvas.SetLeft(dot, 68); Canvas.SetTop(dot, 52);
                 canvas.Children.Add(dot);
-                var angle = i * Math.PI * 2 / 10;
-                var dist = 18 + rand.Next(10);
+                var angle = i * Math.PI * 2 / 14;
+                var dist = 16 + rand.Next(16);
                 var tx = new TranslateTransform(0, 0);
                 dot.RenderTransform = tx;
-                var dur = TimeSpan.FromMilliseconds(500 + rand.Next(200));
+                var dur = TimeSpan.FromMilliseconds(550 + rand.Next(250));
                 dot.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimationUsingKeyFrames
                 {
-                    KeyFrames = { new DiscreteDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(0))), new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(dur)) }
+                    KeyFrames = { new DiscreteDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(0))), new LinearDoubleKeyFrame(1, KeyTime.FromTimeSpan(TimeSpan.FromMilliseconds(180))), new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(dur)) }
                 });
                 tx.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, Math.Cos(angle) * dist, dur) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
-                tx.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, Math.Sin(angle) * dist - 10, dur) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+                tx.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, Math.Sin(angle) * dist - 12, dur) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
             }
+            // small rocket trail
+            var trail = new System.Windows.Shapes.Ellipse { Width = 3, Height = 8, Fill = new SolidColorBrush(Color.FromRgb(0xFF,0xD7,0x6A)), Opacity = 0.9 };
+            Canvas.SetLeft(trail, 68); Canvas.SetTop(trail, 58);
+            trail.RenderTransform = new TranslateTransform(0, 0);
+            canvas.Children.Add(trail);
+            ((TranslateTransform)trail.RenderTransform).BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(10, -8, TimeSpan.FromMilliseconds(220)) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+            trail.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimation(0.9, 0, TimeSpan.FromMilliseconds(260)));
+
             root.Children.Add(canvas);
             System.Windows.Controls.Panel.SetZIndex(canvas, 5);
-            var remove = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(900) };
+            var remove = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1000) };
             remove.Tick += (_, _) => { remove.Stop(); root.Children.Remove(canvas); };
             remove.Start();
         }
