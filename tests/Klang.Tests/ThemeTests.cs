@@ -48,7 +48,13 @@ public class ThemeTests
             {
                 var app = new Application { ShutdownMode = ShutdownMode.OnExplicitShutdown };
                 app.Resources.MergedDictionaries.Add(new ResourceDictionary { Source = new Uri("/Klang.App;component/Themes/Controls.xaml", UriKind.Relative) });
-                var settings = new AppSettings(); using var models = new ModelManager(Path.Combine(root, "models")); using var audio = new AudioCaptureService(); using var speech = new WhisperEngine(); using var writing = new LocalEnhancementEngine(); using var hotkeys = new GlobalHotkeyService(); using var ducker = new AudioDucker(); var clipboard = new FakeClipboardService();
+                var settings = new AppSettings();
+                // The exact overlay heights asserted below are the undecorated ones; the
+                // seasonal preview is enabled explicitly further down. Without this the
+                // test only passed outside the seasonal windows (e.g. it failed on Jan 1
+                // when the New Year hat grows the window from 84 to 86).
+                settings.SeasonalPreview = "none";
+                using var models = new ModelManager(Path.Combine(root, "models")); using var audio = new AudioCaptureService(); using var speech = new WhisperEngine(); using var writing = new LocalEnhancementEngine(); using var hotkeys = new GlobalHotkeyService(); using var ducker = new AudioDucker(); var clipboard = new FakeClipboardService();
                 using var controller = new AppController(settings, new SettingsStore(root), new HistoryRepository(root), models, audio, speech, writing, clipboard, new TextInsertionService(clipboard), hotkeys, ducker,notes:new NoteRepository(root));
                 foreach (var iconName in SvgRepoIcons.Names)
                 {

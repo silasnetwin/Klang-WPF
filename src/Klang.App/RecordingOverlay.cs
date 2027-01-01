@@ -379,7 +379,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pillState=PillVisualState.Recording;timerText.Text="0:04";timerText.Visibility=Visibility.Visible;
         UseCompact();SetExpanded(true);ShowRecordingLayout(true);
         UpdateRecIndicator();UpdateActionAvailability();
-        stopButton.Content=PauseGlyph();waveform.Visibility=Visibility.Visible;
+        stopButton.Content=PauseGlyph();CounterRotateGlyph(stopButton.Content);waveform.Visibility=Visibility.Visible;
         caption.Text="";
         waveform.BeginDemo();
         Reveal();
@@ -389,7 +389,7 @@ public sealed class RecordingOverlay : ThemedWindow
         pillState=PillVisualState.Paused;timerText.Text="0:04";timerText.Visibility=Visibility.Visible;
         UseCompact();SetExpanded(true);ShowRecordingLayout(true);
         UpdateRecIndicator();UpdateActionAvailability();
-        stopButton.Content=ResumeGlyph();
+        stopButton.Content=ResumeGlyph();CounterRotateGlyph(stopButton.Content);
         // A dim flat baseline instead of an empty hole: the pill keeps its width.
         waveform.Visibility=Visibility.Visible;
         caption.Text="";
@@ -533,30 +533,30 @@ public sealed class RecordingOverlay : ThemedWindow
     {
         hoverBox=new Border
         {
-            Width=208,CornerRadius=new CornerRadius(16),BorderThickness=new Thickness(1),Padding=new Thickness(13,10,13,13),
+            Width=224,CornerRadius=new CornerRadius(18),BorderThickness=new Thickness(1),Padding=new Thickness(12,11,12,11),
             HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Bottom,
-            Margin=new Thickness(0,0,0,IdleHeight+8),Visibility=Visibility.Collapsed,Opacity=0,
-            RenderTransform=hoverBoxSlide,Background=GlassSurface,BorderBrush=GlassEdge
+            Margin=new Thickness(0,0,0,IdleHeight+6),Visibility=Visibility.Collapsed,Opacity=0,
+            RenderTransform=hoverBoxSlide,Background=GlassSurface,BorderBrush=GlassEdge,
+            Effect=new System.Windows.Media.Effects.DropShadowEffect{Color=Colors.Black,BlurRadius=16,ShadowDepth=4,Opacity=.35,Direction=270}
         };
         System.Windows.Automation.AutomationProperties.SetName(hoverBox,"Schnellzugriff");
         var boxStack=new StackPanel();
-        var boxHeader=new Grid{Margin=new Thickness(0,0,0,2)};
-        var boxTitle=new TextBlock{Text="Schnellzugriff",FontSize=10,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center};
-        boxTitle.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+        var boxHeader=new Grid{Margin=new Thickness(2,0,0,0)};
+        var boxTitle=new TextBlock{Text="Schnellzugriff",FontSize=11,FontWeight=FontWeights.SemiBold,VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(From(Palette.Dark.TextPrimary))};
         boxHeader.Children.Add(boxTitle);
         var boxClose=new Button
         {
-            Width=16,Height=16,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
+            Width=22,Height=22,MinWidth=0,MinHeight=0,Padding=new Thickness(0),Focusable=false,IsTabStop=false,
             HorizontalAlignment=HorizontalAlignment.Right,VerticalAlignment=VerticalAlignment.Center,
             Background=Brushes.Transparent,BorderThickness=new Thickness(0),Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary)),
-            Content=Ui.Icon(Ui.CloseSvgIcon,8),
-            Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x24)),8,Brushes.White)
+            Content=Ui.Icon(Ui.CloseSvgIcon,9),
+            Template=FlatButtonTemplate(Brushes.Transparent,new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x1A)),11,Brushes.White)
         };
         System.Windows.Automation.AutomationProperties.SetName(boxClose,"Schnellzugriff schließen");
         boxClose.Click+=(_,_)=>{hoverBoxDismissed=true;CloseHoverBox();};
         boxHeader.Children.Add(boxClose);
         boxStack.Children.Add(boxHeader);
-        boxStack.Children.Add(new Border{Height=1,Background=new SolidColorBrush(Color.FromArgb(0x0F,0xFF,0xFF,0xFF)),Margin=new Thickness(0,8,0,0)});
+        boxStack.Children.Add(new Border{Height=1,Background=new SolidColorBrush(Color.FromArgb(0x0F,0xFF,0xFF,0xFF)),Margin=new Thickness(0,10,0,4)});
 
         Button BoxButton(string text,Action action,ControlTemplate? template=null)
         {
@@ -574,7 +574,7 @@ public sealed class RecordingOverlay : ThemedWindow
         static ControlTemplate SegmentTemplate()
         {
             var chrome=new FrameworkElementFactory(typeof(Border));
-            chrome.SetValue(Border.CornerRadiusProperty,new CornerRadius(7));
+            chrome.SetValue(Border.CornerRadiusProperty,new CornerRadius(8));
             chrome.SetBinding(Border.BackgroundProperty,new System.Windows.Data.Binding("Background"){RelativeSource=new System.Windows.Data.RelativeSource(System.Windows.Data.RelativeSourceMode.TemplatedParent)});
             var presenter=new FrameworkElementFactory(typeof(ContentPresenter));
             presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty,HorizontalAlignment.Center);
@@ -584,20 +584,21 @@ public sealed class RecordingOverlay : ThemedWindow
         }
         static UIElement BoxGlyph(string data,double thickness=1.3)
         {
-            return new System.Windows.Shapes.Path
+            var glyph=new System.Windows.Shapes.Path
             {
-                Data=Geometry.Parse(data),StrokeThickness=thickness,Width=12,Height=12,Stretch=Stretch.Uniform,
+                Data=Geometry.Parse(data),StrokeThickness=thickness,Width=13,Height=13,Stretch=Stretch.Uniform,
                 HorizontalAlignment=HorizontalAlignment.Center,VerticalAlignment=VerticalAlignment.Center,
                 StrokeStartLineCap=PenLineCap.Round,StrokeEndLineCap=PenLineCap.Round,StrokeLineJoin=PenLineJoin.Round,
                 Stroke=new SolidColorBrush(From(Palette.Dark.TextSecondary))
             };
+            // Every row icon sits in the same quiet chip, so the three rows read as one list.
+            return new Border{Width=24,Height=24,CornerRadius=new CornerRadius(7),Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0A)),Child=glyph};
         }
         UIElement BoxLabel(string text,UIElement icon)
         {
             var stack=new StackPanel{Orientation=Orientation.Horizontal,VerticalAlignment=VerticalAlignment.Center};
             stack.Children.Add(icon);
-            var label=new TextBlock{Text=text,FontSize=11,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center};
-            label.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+            var label=new TextBlock{Text=text,FontSize=12,FontWeight=FontWeights.Medium,Margin=new Thickness(8,0,0,0),VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(From(Palette.Dark.TextPrimary))};
             stack.Children.Add(label);
             return stack;
         }
@@ -616,38 +617,43 @@ public sealed class RecordingOverlay : ThemedWindow
             }
             Grid.SetColumn(controls,2);row.Children.Add(controls);
             // A quiet hover wash, like a real list row.
-            var shell=new Border{Child=row,CornerRadius=new CornerRadius(6),Padding=new Thickness(4,1,4,1),Margin=new Thickness(0,5,0,0),Background=Brushes.Transparent};
-            shell.MouseEnter+=(_,_)=>shell.Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x09));
+            var shell=new Border{Child=row,CornerRadius=new CornerRadius(10),Padding=new Thickness(5,5,5,5),Margin=new Thickness(0,2,0,0),Background=Brushes.Transparent};
+            shell.MouseEnter+=(_,_)=>shell.Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0D));
             shell.MouseLeave+=(_,_)=>shell.Background=Brushes.Transparent;
             return shell;
         }
         hoverBoxThemeDark=BoxButton("Dunkel",()=>SetQuickTheme("Dark"),SegmentTemplate());
-        hoverBoxThemeDark.Height=20;
+        hoverBoxThemeDark.Height=24;
+        hoverBoxThemeDark.MinWidth=50;
         hoverBoxThemeDark.Padding=new Thickness(10,0,10,0);
         System.Windows.Automation.AutomationProperties.SetName(hoverBoxThemeDark,"Design: Dunkel");
         hoverBoxThemeLight=BoxButton("Hell",()=>SetQuickTheme("Light"),SegmentTemplate());
-        hoverBoxThemeLight.Height=20;
+        hoverBoxThemeLight.Height=24;
+        hoverBoxThemeLight.MinWidth=50;
         hoverBoxThemeLight.Padding=new Thickness(10,0,10,0);
         hoverBoxThemeLight.Margin=new Thickness(2,0,0,0);
         System.Windows.Automation.AutomationProperties.SetName(hoverBoxThemeLight,"Design: Hell");
         // A track behind both options reads as one segmented control.
-        var themeTrack=new Border{Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0D)),CornerRadius=new CornerRadius(8),Padding=new Thickness(2),VerticalAlignment=VerticalAlignment.Center};
+        var themeTrack=new Border{Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0D)),CornerRadius=new CornerRadius(11),Padding=new Thickness(3),VerticalAlignment=VerticalAlignment.Center};
         var themeSegments=new StackPanel{Orientation=Orientation.Horizontal};
         themeSegments.Children.Add(hoverBoxThemeDark);
         themeSegments.Children.Add(hoverBoxThemeLight);
         themeTrack.Child=themeSegments;
-        hoverBoxScreen=new TextBlock{FontSize=11,VerticalAlignment=VerticalAlignment.Center,TextAlignment=TextAlignment.Right,Margin=new Thickness(6,0,0,0)};
-        hoverBoxScreen.SetResourceReference(TextBlock.ForegroundProperty,"TextSecondary");
+        hoverBoxScreen=new TextBlock{FontSize=11,FontFamily=Ui.Tokens.MonoFont,VerticalAlignment=VerticalAlignment.Center,Foreground=new SolidColorBrush(From(Palette.Dark.TextSecondary))};
+        // The monitor counter gets its own chip, so "1 / 2" and the button never collide.
+        var screenChip=new Border{Background=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x0A)),CornerRadius=new CornerRadius(7),Padding=new Thickness(6,3,6,3),VerticalAlignment=VerticalAlignment.Center,Child=hoverBoxScreen};
         var screenButton=BoxButton("Wechseln",MoveToNextScreen);
+        screenButton.Height=26;
+        screenButton.Padding=new Thickness(9,0,9,0);
         System.Windows.Automation.AutomationProperties.SetName(screenButton,"Monitor wechseln");
-        var pauseTrack=new Border{Width=32,Height=18,CornerRadius=new CornerRadius(9),Cursor=System.Windows.Input.Cursors.Hand,VerticalAlignment=VerticalAlignment.Center};
-        var pauseKnob=new System.Windows.Shapes.Ellipse{Width=14,Height=14,Fill=Brushes.White,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(2,0,2,0),RenderTransform=pauseKnobSlide};
+        var pauseTrack=new Border{Width=38,Height=22,CornerRadius=new CornerRadius(11),BorderThickness=new Thickness(1),BorderBrush=new SolidColorBrush(Alpha(Palette.Dark.TextPrimary,0x14)),Cursor=System.Windows.Input.Cursors.Hand,VerticalAlignment=VerticalAlignment.Center};
+        var pauseKnob=new System.Windows.Shapes.Ellipse{Width=18,Height=18,Fill=Brushes.White,VerticalAlignment=VerticalAlignment.Center,HorizontalAlignment=HorizontalAlignment.Left,Margin=new Thickness(2,0,2,0),RenderTransform=pauseKnobSlide};
         pauseTrack.Child=pauseKnob;
         hoverBoxPauseTrack=pauseTrack;hoverBoxPauseKnob=pauseKnob;
         System.Windows.Automation.AutomationProperties.SetName(pauseTrack,"Klang pausieren oder fortsetzen");
         pauseTrack.MouseLeftButtonUp+=(_,_)=>{controller.Paused=!controller.Paused;UpdateHoverBoxState();};
         boxStack.Children.Add(BoxRow(BoxLabel("Design",BoxGlyph("M6,3.8 A2.2,2.2 0 1 0 6,8.2 A2.2,2.2 0 1 0 6,3.8 M6,0.8 V2 M6,10 V11.2 M0.8,6 H2 M10,6 H11.2 M2.3,2.3 L3.2,3.2 M8.8,8.8 L9.7,9.7 M9.7,2.3 L8.8,3.2 M3.2,8.8 L2.3,9.7")),themeTrack));
-        boxStack.Children.Add(BoxRow(BoxLabel("Bildschirm",BoxGlyph("M1,2 H11 V8 H1 Z M4,11 H8 M6,8 V11")),hoverBoxScreen,screenButton));
+        boxStack.Children.Add(BoxRow(BoxLabel("Bildschirm",BoxGlyph("M1,2 H11 V8 H1 Z M4,11 H8 M6,8 V11")),screenChip,screenButton));
         boxStack.Children.Add(BoxRow(BoxLabel("Klang",BoxGlyph("M3.5,2 V10 M8.5,2 V10",1.8)),pauseTrack));
         hoverBox.Child=boxStack;
         root.Children.Add(hoverBox);
@@ -698,9 +704,10 @@ public sealed class RecordingOverlay : ThemedWindow
         var boxHeight=Math.Ceiling(hoverBox.DesiredSize.Height);
         var top=controller.Settings.OverlaySnapPosition==OverlaySnapPosition.TopCenter;
         hoverBox.VerticalAlignment=top?VerticalAlignment.Top:VerticalAlignment.Bottom;
-        hoverBox.Margin=top?new Thickness(0,16+IdleHeight,0,0):new Thickness(0,0,0,IdleHeight+8);
+        hoverBox.Margin=top?new Thickness(0,18+IdleHeight,0,0):new Thickness(0,0,0,IdleHeight+6);
         // The pill keeps its place on screen: the window grows away from the zone edge.
-        var height=top?16+IdleHeight+boxHeight+8:IdleHeight+8+boxHeight+16;
+        // The slack beyond the panel leaves room for its soft shadow.
+        var height=top?18+IdleHeight+boxHeight+8:IdleHeight+6+boxHeight+20;
         BeginAnimation(FrameworkElement.HeightProperty,null);
         Height=Math.Max(ContentDrivenWindowSize(livePartialActive).Height,height);
         var ease=new CubicEase{EasingMode=EasingMode.EaseOut};
@@ -726,8 +733,8 @@ public sealed class RecordingOverlay : ThemedWindow
         PaintSegment(hoverBoxThemeDark,dark);
         PaintSegment(hoverBoxThemeLight,!dark);
         hoverBoxPauseTrack.Background=new SolidColorBrush(controller.Paused?Alpha(Palette.Dark.Accent,0xE6):Alpha(Palette.Dark.TextPrimary,0x1F));
-        // The knob glides between both ends instead of jumping.
-        var knobTarget=controller.Paused?14d:0d;
+        // The knob glides between both ends instead of jumping (38 track, 18 knob, 2 inset).
+        var knobTarget=controller.Paused?16d:0d;
         if(SystemParameters.ClientAreaAnimation)
             pauseKnobSlide.BeginAnimation(TranslateTransform.XProperty,
                 new DoubleAnimation(pauseKnobSlide.X,knobTarget,TimeSpan.FromMilliseconds(150)){EasingFunction=new QuadraticEase{EasingMode=EasingMode.EaseOut}});
@@ -742,7 +749,8 @@ public sealed class RecordingOverlay : ThemedWindow
     }
     private static void PaintSegment(Button button,bool selected)
     {
-        button.Background=new SolidColorBrush(selected?Alpha(Palette.Dark.Accent,0x38):Colors.Transparent);
+        // The selected segment is a solid raised chip; the washed-out accent tint read as a smudge.
+        button.Background=new SolidColorBrush(selected?From(Palette.Dark.SurfaceElevated):Colors.Transparent);
         button.Foreground=selected?Brushes.White:new SolidColorBrush(From(Palette.Dark.TextSecondary));
     }
     private void SetQuickTheme(string theme)
@@ -1049,7 +1057,7 @@ public sealed class RecordingOverlay : ThemedWindow
             ShowRecordingLayout(true);
             UpdateRecIndicator();UpdateActionAvailability();
             waveform.Width=54;waveform.Visibility=Visibility.Visible;
-            stopButton.Content=PauseGlyph();
+            stopButton.Content=PauseGlyph();CounterRotateGlyph(stopButton.Content);
             System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme pausieren");
             if(resuming)clock.Start();
             else{clock.Restart();lastTimerText="0:00";timerText.Text="0:00";}
@@ -1069,7 +1077,7 @@ public sealed class RecordingOverlay : ThemedWindow
             // Keep the waveform in place while paused: a dim, flat baseline keeps the
             // pill's width stable and avoids an empty black hole between timer and actions.
             waveform.BeginPaused();waveform.Visibility=Visibility.Visible;
-            stopButton.Content=ResumeGlyph();
+            stopButton.Content=ResumeGlyph();CounterRotateGlyph(stopButton.Content);
             System.Windows.Automation.AutomationProperties.SetName(stopButton,"Aufnahme fortsetzen");
             timerText.Visibility=Visibility.Visible;
             UpdateRecIndicator();UpdateActionAvailability();
@@ -1125,6 +1133,11 @@ public sealed class RecordingOverlay : ThemedWindow
         // The side pill is the normal horizontal pill rotated by 90 degrees, so the
         // content keeps its readable horizontal layout in every zone.
         rotate.Angle=IsVerticalLayout?-90:0;
+        // A zone change alone (dragging the pill to another edge) must re-seat the
+        // seasonal hat and counter-rotate the glyphs: without this the hat kept its
+        // side seating after returning to the bottom and hung rotated off the corner.
+        SeatSeasonalDecor();
+        CounterRotateGlyphs();
         SeatPillInWindow();
         // The processing stage label shares the clock slot; give it the extra room.
         waveform.Width=pillState==PillVisualState.Processing?46:54;
@@ -1132,6 +1145,27 @@ public sealed class RecordingOverlay : ThemedWindow
         ConfigureRecordingRow();
         ConfigureStatusRow();
     }
+    /// <summary>
+    /// In the side zones the whole pill is rotated by -90 degrees, which turns the small
+    /// action glyphs sideways (pause becomes "="). Counter-rotating just the glyphs by
+    /// +90 degrees keeps them upright to the viewer while text and waveform stay along
+    /// the pill's axis. No-op for the horizontal zones.
+    /// </summary>
+    private void CounterRotateGlyphs()
+    {
+        CounterRotateGlyph(cancelButton.Content);
+        CounterRotateGlyph(finishButton.Content);
+        CounterRotateGlyph(stopButton.Content);
+        CounterRotateGlyph(statusIcon.Content);
+    }
+
+    private void CounterRotateGlyph(object? content)
+    {
+        if (content is not FrameworkElement element) return;
+        element.RenderTransformOrigin = new Point(.5, .5);
+        element.RenderTransform = IsVerticalLayout ? new RotateTransform(90) : null;
+    }
+
     /// <summary>
     /// Anchors the pill inside its transparent window: the bottom zone keeps its pill on
     /// the bottom edge, the top zone on the top edge, and the side zones centre the
@@ -1357,6 +1391,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private void SetStatusIcon(UIElement? icon)
     {
         statusIcon.Content=icon;
+        CounterRotateGlyph(icon);
         statusIcon.Visibility=icon is null?Visibility.Collapsed:Visibility.Visible;
     }
     private void SetStatus(string title,string description,string foreground="OverlayInk")
@@ -1755,7 +1790,9 @@ public sealed class RecordingOverlay : ThemedWindow
             // and move it from the local top-right corner to the middle of the top end.
             decorHost.HorizontalAlignment = HorizontalAlignment.Right;
             decorHost.VerticalAlignment = VerticalAlignment.Center;
-            // Push it past the top end so it sits on the capsule instead of covering it.
+            // Push it past the top end so it sits on the capsule's top corner: the band
+            // overlaps the end (the artwork has transparent padding at its base) and the
+            // cone stands above it, as on the horizontal pill's top-right corner.
             decorHost.Margin = new Thickness(-insetX, 0, -decorStyle.OffsetX - insetX - decorStyle.Size / 2, 0);
             decorHost.RenderTransformOrigin = new Point(.5, .5);
             decorHost.RenderTransform = new RotateTransform(90);

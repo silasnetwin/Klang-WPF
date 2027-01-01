@@ -556,6 +556,95 @@ public sealed class OverlayLayoutTests
         finally { overlay.Close(); }
     });
 
+    [Fact]
+    public void SeasonalDecorReseatsWhenTheZoneChangesDuringRecording() => RunWithController(controller =>
+    {
+        controller.Settings.OverlaySnapPosition = OverlaySnapPosition.BottomCenter;
+        controller.Settings.SeasonalPreview = "newyear";
+        var overlay = new RecordingOverlay(controller);
+        controller.AttachOverlay(overlay);
+        try
+        {
+            overlay.SetState(OperationState.Recording);
+            // Let the expand animation settle: mid-animation the pill is narrower and
+            // everything anchored to its right edge is still travelling.
+            Pump(TimeSpan.FromMilliseconds(300));
+            Assert.True(overlay.SeasonalDecorVisible);
+            // Dragging to the side zone: only the snap layout runs (no new state, no
+            // SetExpanded), exactly like SnapToNearestZone after a drop.
+            controller.Settings.OverlaySnapPosition = OverlaySnapPosition.RightCenter;
+            ApplySnapLayout(overlay);
+            overlay.Width = OverlaySnapGeometry.VerticalWindowWidth;
+            overlay.Height = OverlaySnapGeometry.VerticalWindowHeight + 80;
+            var (pillHost, pill, _) = LayOut(overlay);
+            SaveOverlayPreview(overlay, "overlay-side-hat-preview.png");
+            var sideDecor = DecorRect(overlay, pill);
+            Assert.True(sideDecor.Top >= -0.5 && sideDecor.Bottom <= overlay.Height + 0.5,
+                $"side: hat {sideDecor} escapes the window height {overlay.Height:0.#}");
+            Assert.True(sideDecor.Left >= -0.5 && sideDecor.Right <= overlay.Width + 0.5,
+                $"side: hat {sideDecor} escapes the window width {overlay.Width:0.#}");
+            AssertDecorUpright(overlay, pill, "side");
+            // The action glyphs counter-rotate against the pill's -90 degrees so they
+            // stay upright to the viewer (pause is two vertical bars, not "=").
+            Assert.Equal(90, GlyphRotation(pill));
+
+            // Dragging back to the bottom must seat the hat again (regression: it kept
+            // the side seating and hung rotated off the pill's lower right corner).
+            controller.Settings.OverlaySnapPosition = OverlaySnapPosition.BottomCenter;
+            ApplySnapLayout(overlay);
+            overlay.Width = OverlaySnapGeometry.HorizontalWindowWidth;
+            overlay.Height = OverlaySnapGeometry.HorizontalWindowHeight + 40;
+            (pillHost, pill, _) = LayOut(overlay);
+            SaveOverlayPreview(overlay, "overlay-bottom-hat-after-side-preview.png");
+            var pillRect = PillRect(overlay, pillHost, pill);
+            var bottomDecor = DecorRect(overlay, pill);
+            Assert.True(bottomDecor.Top >= -0.5 && bottomDecor.Right <= overlay.Width + 0.5,
+                $"bottom: hat {bottomDecor} escapes the window {overlay.Width:0.#}x{overlay.Height:0.#}");
+            // The normal seat overlaps the pill's top edge by roughly 20 px (the band
+            // rests on the corner); the stale side seating hung far below that.
+            Assert.True(bottomDecor.Bottom <= pillRect.Top + 28,
+                $"bottom: hat {bottomDecor} must sit on the pill top {pillRect.Top:0.#}, not hang beside it");
+            AssertDecorUpright(overlay, pill, "bottom");
+            Assert.Equal(0, GlyphRotation(pill));
+            overlay.SetState(OperationState.Idle);
+        }
+        finally { overlay.Close(); }
+    });
+
+    private static void ApplySnapLayout(RecordingOverlay overlay) =>
+        typeof(RecordingOverlay).GetMethod("ApplySnapLayout", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(overlay, null);
+
+    private static double GlyphRotation(System.Windows.Controls.Border pill)
+    {
+        var stop = Descendants(pill).OfType<System.Windows.Controls.Button>()
+            .Single(button => System.Windows.Automation.AutomationProperties.GetAutomationId(button) == "KlangRecordAction");
+        var glyph = Assert.IsAssignableFrom<FrameworkElement>(stop.Content);
+        return (glyph.RenderTransform as System.Windows.Media.RotateTransform)?.Angle ?? 0;
+    }
+
+    private static Rect DecorRect(RecordingOverlay overlay, System.Windows.Controls.Border pill)
+    {
+        var root = Assert.IsType<System.Windows.Controls.Grid>(overlay.Content);
+        var image = Descendants(pill).OfType<System.Windows.Controls.Image>().First();
+        var origin = image.TransformToAncestor(root).Transform(new Point(0, 0));
+        var size = image.TransformToAncestor(root).Transform(new Point(image.ActualWidth, image.ActualHeight));
+        return new Rect(Math.Min(origin.X, size.X), Math.Min(origin.Y, size.Y), Math.Abs(size.X - origin.X), Math.Abs(size.Y - origin.Y));
+    }
+
+    private static void AssertDecorUpright(RecordingOverlay overlay, System.Windows.Controls.Border pill, string context)
+    {
+        var root = Assert.IsType<System.Windows.Controls.Grid>(overlay.Content);
+        var image = Descendants(pill).OfType<System.Windows.Controls.Image>().First();
+        var left = image.TransformToAncestor(root).Transform(new Point(0, 0));
+        var right = image.TransformToAncestor(root).Transform(new Point(image.ActualWidth, 0));
+        // The artwork's own style rotation (a few degrees of tilt) is fine; a sideways
+        // hat would run top-to-bottom instead of left-to-right.
+        Assert.True(right.X > left.X && Math.Abs(right.Y - left.Y) < (right.X - left.X) * .27,
+            $"{context}: hat is not upright (left {left}, right {right})");
+        _ = pill;
+    }
+
     /// <summary>Writes a PNG of the overlay content when KLANG_OVERLAY_PREVIEW names an output folder.</summary>
     private static void SaveOverlayPreview(RecordingOverlay overlay, string fileName)
     {

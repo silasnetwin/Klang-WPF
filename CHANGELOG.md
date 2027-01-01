@@ -3,6 +3,15 @@
 All notable changes to Klang are documented here. Versions follow
 [Semantic Versioning](https://semver.org/); dates use ISO 8601.
 
+## [0.1.16] - 2027-01-01
+
+### Fixed
+- The seasonal hat now re-seats when the pill is dragged to another screen edge: it no longer keeps its side seating at the bottom and hangs rotated off the pill's corner.
+- In the side zones the action glyphs (pause, resume, check, cancel, status) are counter-rotated and stay upright instead of turning sideways with the pill ("=" instead of pause).
+
+### Changed
+- The hover quick settings panel is professionally restyled: icon chips per row, a solid segmented theme switch, a monitor counter chip, a larger pause toggle and a soft shadow, sitting closer against the idle bar.
+
 ## [0.1.15] - 2026-12-24
 
 ### Fixed
