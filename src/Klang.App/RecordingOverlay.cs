@@ -294,7 +294,7 @@ public sealed class RecordingOverlay : ThemedWindow
         SetStatus("Bereit","Auf diesem PC");
         RefreshSeasonalDecor();
         SourceInitialized+=(_,_)=>{var handle=new WindowInteropHelper(this).Handle;WindowIntegration.MakeNonActivating(handle);WindowIntegration.RemoveOverlayFrame(handle);PositionOverlay();};
-        SizeChanged+=(_,_)=>{ if(!pointerDown)PositionOverlay(); };
+        SizeChanged+=(_,_)=>{ if(!pointerDown)PositionOverlay(); SeatSeasonalDecor(); };
         DpiChanged+=(_,_)=>{ if(!pointerDown)PositionOverlay(); };
         MouseRightButtonUp+=(_,e)=>{e.Handled=true;OpenOverlayContextMenu();};
         MouseLeftButtonDown+=BeginPointer;
@@ -1789,39 +1789,40 @@ public sealed class RecordingOverlay : ThemedWindow
         var insetY = pill.Padding.Top + pill.BorderThickness.Top;
         var target = PillTarget(livePartialActive);
         var hat = decorStyle.Size;
-        // Overlap keeps the band sitting on the pill edge (same formula for every motif).
-        var overlap = hat + decorStyle.OffsetY - insetY;
-        decorHost.RenderTransform = null;
+        var windowW = Width > 0 ? Width : ContentDrivenWindowSize(livePartialActive).Width;
+        var windowH = Height > 0 ? Height : ContentDrivenWindowSize(livePartialActive).Height;
+        var sideGap = (windowW - target.Width) / 2; // same gap left and right of the centered pill
 
         if (IsVerticalLayout)
         {
-            // Pill is rotated -90°: visual width = target.Height, visual height = target.Width.
-            // Place the hat at the visual top end, centered on the capsule.
+            // Upright capsule: hat sits straight (no tilt) on the visual top end.
+            // Visual pill: width = target.Height, height = target.Width, centered in window.
             var visualW = target.Height;
             var visualH = target.Width;
-            var hatLeftFromPillCenter = visualW / 2 + decorStyle.OffsetX - hat / 2;
-            var windowH = Height > 0 ? Height : ContentDrivenWindowSize(livePartialActive).Height;
-            var bottom = (windowH - visualH) / 2 + visualH - overlap;
-            decorHost.HorizontalAlignment = HorizontalAlignment.Center;
-            decorHost.VerticalAlignment = VerticalAlignment.Bottom;
-            decorHost.Margin = new Thickness(hatLeftFromPillCenter * 2, 0, 0, Math.Max(0, bottom));
+            var visualTop = (windowH - visualH) / 2;
+            var visualLeft = (windowW - visualW) / 2;
+            var overlap = hat + decorStyle.OffsetY - insetY;
+            SetDecorRotation(0);
+            decorHost.HorizontalAlignment = HorizontalAlignment.Left;
+            decorHost.VerticalAlignment = VerticalAlignment.Top;
+            decorHost.Margin = new Thickness(visualLeft + visualW - hat + decorStyle.OffsetX, visualTop - hat + overlap, 0, 0);
             return;
         }
 
-        var shiftX = target.Width / 2 + decorStyle.OffsetX - hat / 2;
-        if (controller.Settings.OverlaySnapPosition == OverlaySnapPosition.TopCenter)
+        // Top/bottom: keep the original tilted look and original corner seat.
+        SetDecorRotation(decorStyle.Rotation);
+        decorHost.HorizontalAlignment = HorizontalAlignment.Right;
+        decorHost.VerticalAlignment = VerticalAlignment.Top;
+        var pillTop = controller.Settings.OverlaySnapPosition == OverlaySnapPosition.TopCenter ? 16 : windowH - 8 - target.Height;
+        decorHost.Margin = new Thickness(0, pillTop + decorStyle.OffsetY - insetY, sideGap - decorStyle.OffsetX, 0);
+    }
+
+    private void SetDecorRotation(double angle)
+    {
+        if (decorHost.Content is FrameworkElement element)
         {
-            var top = 16 + decorStyle.OffsetY - insetY;
-            decorHost.HorizontalAlignment = HorizontalAlignment.Center;
-            decorHost.VerticalAlignment = VerticalAlignment.Top;
-            decorHost.Margin = new Thickness(shiftX * 2, top, 0, 0);
-        }
-        else
-        {
-            var bottom = 8 + target.Height - overlap;
-            decorHost.HorizontalAlignment = HorizontalAlignment.Center;
-            decorHost.VerticalAlignment = VerticalAlignment.Bottom;
-            decorHost.Margin = new Thickness(shiftX * 2, 0, 0, Math.Max(0, bottom));
+            element.RenderTransformOrigin = new Point(0.5, 0.5);
+            element.RenderTransform = new RotateTransform(angle);
         }
     }
     /// <summary>High-resolution seasonal artwork, decoded once and scaled with high quality.</summary>

@@ -576,6 +576,7 @@ public sealed class OverlayLayoutTests
             ApplySnapLayout(overlay);
             overlay.Width = OverlaySnapGeometry.VerticalWindowWidth;
             overlay.Height = OverlaySnapGeometry.VerticalWindowHeight + 80;
+            SeatSeasonalDecor(overlay);
             var (pillHost, pill, _) = LayOut(overlay);
             SaveOverlayPreview(overlay, "overlay-side-hat-preview.png");
             var sideDecor = DecorRect(overlay, pill);
@@ -594,6 +595,7 @@ public sealed class OverlayLayoutTests
             ApplySnapLayout(overlay);
             overlay.Width = OverlaySnapGeometry.HorizontalWindowWidth;
             overlay.Height = OverlaySnapGeometry.HorizontalWindowHeight + 40;
+            SeatSeasonalDecor(overlay);
             (pillHost, pill, _) = LayOut(overlay);
             SaveOverlayPreview(overlay, "overlay-bottom-hat-after-side-preview.png");
             var pillRect = PillRect(overlay, pillHost, pill);
@@ -613,6 +615,10 @@ public sealed class OverlayLayoutTests
 
     private static void ApplySnapLayout(RecordingOverlay overlay) =>
         typeof(RecordingOverlay).GetMethod("ApplySnapLayout", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
+            .Invoke(overlay, null);
+
+    private static void SeatSeasonalDecor(RecordingOverlay overlay) =>
+        typeof(RecordingOverlay).GetMethod("SeatSeasonalDecor", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance)!
             .Invoke(overlay, null);
 
     private static double GlyphRotation(System.Windows.Controls.Border pill)
