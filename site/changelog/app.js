@@ -76,47 +76,14 @@
     write(storageMarker, on ? 'on' : 'off');
   };
 
-  const navToggle = document.getElementById('nav-toggle');
-  const layout = document.getElementById('changelog-layout');
-  const grid = document.getElementById('version-grid');
-  const storageNav = 'klang-changelog-nav';
-  const setNav = on => {
-    if (layout) layout.classList.toggle('no-nav', !on);
-    if (navToggle) navToggle.checked = on;
-    write(storageNav, on ? 'on' : 'off');
-  };
-  const buildNav = () => {
-    if (!grid) return;
-    grid.innerHTML = '';
-    document.querySelectorAll('.release[id]').forEach(section => {
-      const a = document.createElement('a');
-      a.className = 'version-link';
-      a.href = '#' + section.id;
-      const ver = section.dataset.version;
-      if (ver === 'unreleased') { a.classList.add('wip'); const label = translation('nav.next', language); a.textContent = label || 'Nächste'; }
-      else a.textContent = ver;
-      grid.appendChild(a);
-    });
-    syncNavActive();
-  };
-  const syncNavActive = () => {
-    if (!grid) return;
-    const links = [...grid.querySelectorAll('.version-link')];
-    const sections = [...document.querySelectorAll('.release[id]')];
-    let current = sections[0]?.id;
-    const y = window.scrollY + 140;
-    sections.forEach(s => { if (s.offsetTop <= y) current = s.id; });
-    links.forEach(a => a.classList.toggle('active', a.getAttribute('href') === '#' + current));
-  };
 
-  const refresh = () => { localize(language); wrapMarkers(); buildNav(); };
+
+  const refresh = () => { localize(language); wrapMarkers(); };
 
   document.querySelectorAll('.lang button').forEach(button =>
     button.addEventListener('click', () => { language = button.dataset.lang; refresh(); }));
 
   markerToggle.addEventListener('change', () => setMarker(markerToggle.checked));
-  if (navToggle) navToggle.addEventListener('change', () => setNav(navToggle.checked));
-  window.addEventListener('scroll', syncNavActive, { passive: true });
 
   const gear = document.getElementById('gear');
   const panel = document.getElementById('settings-panel');
@@ -143,7 +110,6 @@
   };
 
   setMarker(read(storageMarker) !== 'off');
-  setNav(read(storageNav) !== 'off');
   refresh();
   setupReveal();
 })();

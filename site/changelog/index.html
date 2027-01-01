@@ -207,63 +207,11 @@
   }
 
   /* Timeline */
-  .changelog-layout {
-    position: relative;
-    padding: 0 24px 80px;
-  }
-  .version-nav {
-    position: fixed;
-    left: 28px;
-    top: 110px;
-    width: 210px;
-    z-index: 20;
-    padding: 0;
-    transition: transform .28s ease, opacity .2s ease;
-  }
-  .version-nav h2 {
-    font-family: var(--sans);
-    font-size: 0.68rem;
-    font-weight: 700;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    color: var(--text-secondary);
-    margin: 0 0 12px;
-    padding-bottom: 10px;
-    border-bottom: 1px solid var(--border);
-  }
-  .version-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-  }
-  .version-link {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 36px;
-    padding: 7px 8px;
-    border: 1px solid var(--border);
-    border-radius: 8px;
-    background: var(--bg-card);
-    color: var(--text-secondary);
-    text-decoration: none;
-    font-family: var(--mono);
-    font-size: 0.74rem;
-    font-weight: 500;
-    transition: color .15s ease, border-color .15s ease, background .15s ease, transform .15s ease;
-  }
-  .version-link:hover { color: var(--accent); border-color: #b9d7ea; background: var(--accent-bg); transform: translateY(-1px); }
-  .version-link.active { color: var(--accent); border-color: var(--accent); background: var(--accent-bg); font-weight: 700; }
-  .version-link.wip { font-family: var(--sans); font-size: 0.74rem; }
-
-  .changelog-layout.no-nav .version-nav { transform: translateX(-120%); opacity: 0; pointer-events: none; }
-
   .changelog {
     max-width: 760px;
     margin: 0 auto;
-    padding: 0;
+    padding: 0 24px 80px;
     min-width: 0;
-    transition: margin .35s cubic-bezier(.2,.8,.2,1), max-width .35s ease;
   }
 
   .release {
@@ -460,16 +408,6 @@
     font-size: 0.8rem;
   }
 
-  @media (max-width: 1379px) {
-    .version-nav { position: static; width: auto; max-height: none; margin: 0 auto 20px; max-width: 760px; transform: none !important; opacity: 1; }
-    .changelog-layout.no-nav .version-nav { display: none; }
-    .changelog { margin: 0 auto; }
-  }
-  @media (max-width: 560px) {
-    .changelog-layout { padding: 0 16px 48px; }
-    .version-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
-    .version-link { min-height: 38px; font-size: 0.72rem; }
-  }
   @media (max-width: 560px) {
     .page-header { padding: 96px 16px 32px; }
     .topbar { top: 14px; right: 14px; }
@@ -502,11 +440,6 @@
           <input type="checkbox" id="marker-toggle" checked>
           <span class="switch" aria-hidden="true"></span>
         </label>
-        <label class="setting-row" style="margin-top:10px;">
-          <span data-i18n="settings.nav">Versions-Navigation</span>
-          <input type="checkbox" id="nav-toggle" checked>
-          <span class="switch" aria-hidden="true"></span>
-        </label>
       </div>
     </div>
   </div>
@@ -518,11 +451,6 @@
   <p class="lede" data-i18n="page.subtitle">Alles Neue, Verbesserte und Behobene – Version für Version.</p>
 </header>
 
-<div class="changelog-layout" id="changelog-layout">
-  <aside class="version-nav" id="version-nav" aria-label="Versions-Navigation">
-    <h2 data-i18n="nav.title">Versionen</h2>
-    <div class="version-grid" id="version-grid"></div>
-  </aside>
 <main class="changelog">
   <div class="legend">
     <span class="legend-item"><span class="legend-dot new"></span> <span data-i18n="legend.new">Neu</span></span>
@@ -539,7 +467,6 @@
       <ul>
         <li class="fixed" data-i18n="unreleased.1">Saison-Deko (z. B. Silvester-Hut, Geburtstagstorte) sitzt seitlich gerade und oben/unten sauber auf der Kante (nur im aktiven Overlay, nicht auf der Idle-Pill).</li>
         <li class="improved" data-i18n="unreleased.2">Pillen-Deko per Rechtsklick w&auml;hlbar (Motive mit Vorschau, Effekte an/aus). Silvester zeigt einen kleinen Feuerwerk-Effekt; Geburtstag startet Konfetti beim Aufnahmestart (abschaltbar).</li>
-        <li class="new" data-i18n="unreleased.3">Changelog-Seite: Versions-Navigation links (Gitternetz) zum schnellen Springen, im Zahnrad-Men&uuml; ein-/ausblendbar.</li>
       </ul>
     </div>
   </section>
@@ -822,7 +749,6 @@
     </div>
   </section>
 </main>
-</div>
 
 <footer>
   <div class="footer-inner">
