@@ -89,6 +89,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private readonly Stopwatch clock=new();
     private readonly DispatcherTimer timer;
     private readonly DispatcherTimer dismiss;
+    private readonly DispatcherTimer ambientFx;
     private readonly DispatcherTimer anchorTimer;
     private readonly DispatcherTimer cursorFollow;
     private System.Drawing.Rectangle cursorArea;
@@ -308,7 +309,8 @@ public sealed class RecordingOverlay : ThemedWindow
             System.Windows.Automation.AutomationProperties.SetName(timerText,"Aufnahmedauer "+text);
         },Dispatcher);timer.Stop();
         dismiss=new DispatcherTimer{Interval=TimeSpan.FromSeconds(7)};dismiss.Tick+=(_,_)=>{dismiss.Stop();if(!controller.Busy)Dismiss();};
-        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();anchorTimer.Stop();cursorFollow.Stop();menuWatcher?.Dispose();menuWatcher=null;StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
+        ambientFx=new DispatcherTimer{Interval=TimeSpan.FromMilliseconds(900)};ambientFx.Tick+=(_,_)=>PlayAmbientSeasonalEffect();
+        Closed+=(_,_)=>{closed=true;timer.Stop();dismiss.Stop();ambientFx.Stop();anchorTimer.Stop();cursorFollow.Stop();menuWatcher?.Dispose();menuWatcher=null;StopSnapAnimation();snapTargets?.Close();snapTargets=null;Microsoft.Win32.SystemEvents.DisplaySettingsChanged-=OnDisplaySettingsChanged;waveform.Stop();StopPulse();};
         MaybePlaySeasonalSparkle();
     }
 
@@ -821,6 +823,7 @@ public sealed class RecordingOverlay : ThemedWindow
             caption.Text="";
             System.Windows.Automation.AutomationProperties.SetName(pill,"Aufnahme läuft "+timerText.Text);
             if(!resuming)TriggerBirthdayConfetti();
+            StartAmbientFx();
         }
         else if(value==OperationState.Paused)
         {
@@ -852,7 +855,7 @@ public sealed class RecordingOverlay : ThemedWindow
         }
         else
         {
-            timer.Stop();waveform.Stop();ShowRecordingLayout(false);StopPulse();
+            timer.Stop();waveform.Stop();ShowRecordingLayout(false);StopPulse();StopAmbientFx();
             pill.BorderBrush=new SolidColorBrush(Slate);
             if(value==OperationState.Cancelled)
             {
@@ -1765,6 +1768,100 @@ public sealed class RecordingOverlay : ThemedWindow
                 tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -3, TimeSpan.FromMilliseconds(220)) { AutoReverse = true, RepeatBehavior = new RepeatBehavior(3), EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
                 PlayBirthdayConfettiBurst();
             }
+        }
+        catch { }
+    }
+
+    private void StartAmbientFx()
+    {
+        try
+        {
+            if (!controller.Settings.SeasonalEffects) { ambientFx.Stop(); return; }
+            var ev = SeasonalCalendar.EventFor(DateTime.Now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
+            if (ev == SeasonalEvent.None || !IsVisible) { ambientFx.Stop(); return; }
+            if (!ambientFx.IsEnabled) ambientFx.Start();
+            PlayAmbientSeasonalEffect();
+        }
+        catch { }
+    }
+    private void StopAmbientFx() { try { ambientFx.Stop(); } catch { } }
+
+    private void PlayAmbientSeasonalEffect()
+    {
+        try
+        {
+            if (!controller.Settings.SeasonalEffects || !IsVisible) { ambientFx.Stop(); return; }
+            var ev = SeasonalCalendar.EventFor(DateTime.Now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
+            switch (ev)
+            {
+                case SeasonalEvent.Birthday:
+                    PlayBirthdayConfettiBurst();
+                    if (Random.Shared.NextDouble() < 0.5) PlayBirthdayConfettiBurst();
+                    PlayFloatingParticles(new[] { Color.FromRgb(0xFF,0x8A,0xD8), Color.FromRgb(0xFF,0xD7,0x6A), Color.FromRgb(0x7D,0xD3,0xFC), Color.FromRgb(0xA7,0xF3,0xD0) }, "🎈");
+                    break;
+                case SeasonalEvent.NewYear:
+                    PlayNewYearFirework();
+                    if (Random.Shared.NextDouble() < 0.4) PlayNewYearFirework();
+                    break;
+                case SeasonalEvent.Christmas:
+                    PlayFallingParticles(new[] { Color.FromRgb(0xFF,0xFF,0xFF), Color.FromRgb(0xD6,0xEE,0xFF), Color.FromRgb(0xB7,0xD8,0xFF) }, 12, 2, 4);
+                    break;
+                case SeasonalEvent.Valentines:
+                    PlayFloatingParticles(new[] { Color.FromRgb(0xFF,0x7A,0xA2), Color.FromRgb(0xFF,0xB3,0xC7), Color.FromRgb(0xFF,0x4D,0x6D) }, "❤");
+                    break;
+                case SeasonalEvent.Easter:
+                    PlayFloatingParticles(new[] { Color.FromRgb(0xF9,0xD5,0xE5), Color.FromRgb(0xC7,0xF0,0xD8), Color.FromRgb(0xFF,0xF1,0xA8), Color.FromRgb(0xCF,0xE8,0xFF) }, "*");
+                    break;
+            }
+        }
+        catch { }
+    }
+
+    private void PlayFloatingParticles(Color[] colors, string glyph)
+    {
+        try
+        {
+            var root = Content as Grid; if (root is null) return;
+            var canvas = new Canvas { IsHitTestVisible = false, Width = 180, Height = 120, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -14, 0, 0) };
+            for (int i = 0; i < 6; i++)
+            {
+                var tb = new TextBlock { Text = glyph, FontSize = 10 + Random.Shared.Next(6), Opacity = 0, Foreground = new SolidColorBrush(colors[i % colors.Length]) };
+                Canvas.SetLeft(tb, 20 + Random.Shared.Next(130)); Canvas.SetTop(tb, 70 + Random.Shared.Next(30));
+                var tt = new TranslateTransform(0, 0); tb.RenderTransform = tt;
+                canvas.Children.Add(tb);
+                var dur = TimeSpan.FromMilliseconds(1200 + Random.Shared.Next(900));
+                tb.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimationUsingKeyFrames { KeyFrames = { new DiscreteDoubleKeyFrame(0.95, KeyTime.FromTimeSpan(TimeSpan.Zero)), new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(dur)) } });
+                tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, -45 - Random.Shared.Next(35), dur) { EasingFunction = new QuadraticEase { EasingMode = EasingMode.EaseOut } });
+                tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, Random.Shared.Next(-18, 18), dur));
+            }
+            root.Children.Add(canvas); System.Windows.Controls.Panel.SetZIndex(canvas, 6);
+            var remove = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1800) };
+            remove.Tick += (_, _) => { remove.Stop(); root.Children.Remove(canvas); }; remove.Start();
+        }
+        catch { }
+    }
+
+    private void PlayFallingParticles(Color[] colors, int count, double minSize, double maxSize)
+    {
+        try
+        {
+            var root = Content as Grid; if (root is null) return;
+            var canvas = new Canvas { IsHitTestVisible = false, Width = 180, Height = 140, HorizontalAlignment = HorizontalAlignment.Center, VerticalAlignment = VerticalAlignment.Top, Margin = new Thickness(0, -18, 0, 0) };
+            for (int i = 0; i < count; i++)
+            {
+                var size = minSize + Random.Shared.NextDouble() * (maxSize - minSize);
+                var dot = new System.Windows.Shapes.Ellipse { Width = size, Height = size, Fill = new SolidColorBrush(colors[i % colors.Length]), Opacity = 0 };
+                Canvas.SetLeft(dot, Random.Shared.Next(10, 170)); Canvas.SetTop(dot, Random.Shared.Next(0, 20));
+                var tt = new TranslateTransform(0, 0); dot.RenderTransform = tt;
+                canvas.Children.Add(dot);
+                var dur = TimeSpan.FromMilliseconds(1200 + Random.Shared.Next(900));
+                dot.BeginAnimation(UIElement.OpacityProperty, new DoubleAnimationUsingKeyFrames { KeyFrames = { new DiscreteDoubleKeyFrame(0.9, KeyTime.FromTimeSpan(TimeSpan.Zero)), new LinearDoubleKeyFrame(0, KeyTime.FromTimeSpan(dur)) } });
+                tt.BeginAnimation(TranslateTransform.YProperty, new DoubleAnimation(0, 60 + Random.Shared.Next(40), dur));
+                tt.BeginAnimation(TranslateTransform.XProperty, new DoubleAnimation(0, Random.Shared.Next(-15, 15), dur));
+            }
+            root.Children.Add(canvas); System.Windows.Controls.Panel.SetZIndex(canvas, 6);
+            var remove = new DispatcherTimer { Interval = TimeSpan.FromMilliseconds(1900) };
+            remove.Tick += (_, _) => { remove.Stop(); root.Children.Remove(canvas); }; remove.Start();
         }
         catch { }
     }
