@@ -29,13 +29,44 @@ jobs:
       - uses: actions/setup-dotnet@v4
         with:
           dotnet-version: '10.0.x'
+
+      - name: Cache NuGet packages
+        uses: actions/cache@v4
+        with:
+          path: ~/.nuget/packages
+          key: ${{ runner.os }}-nuget-${{ hashFiles('**/*.csproj', 'Directory.Build.props') }}
+          restore-keys: |
+            ${{ runner.os }}-nuget-
+
+      - name: Cache tools (Qwen runtime, FFmpeg)
+        uses: actions/cache@v4
+        with:
+          path: |
+            .tools/ffmpeg
+            .tools/ffmpeg.zip
+            .tools/qwen-runtime
+          key: ${{ runner.os }}-tools-${{ hashFiles('scripts/package-qwen.ps1', 'scripts/qwen-requirements.txt', 'scripts/dependencies.json', 'scripts/package-dependencies.ps1') }}
+
+      - name: Cache native build artifacts
+        uses: actions/cache@v4
+        with:
+          path: |
+            artifacts/vcpkg
+            artifacts/parakeet-build
+            artifacts/parakeet-native
+            artifacts/native-build
+            artifacts/native
+          key: ${{ runner.os }}-native-${{ hashFiles('build.ps1', 'src/Klang.Parakeet.Native/**', 'src/Klang.Transcription.Native/**', 'third_party/NeMo-Speech.cpp/vcpkg.json', 'third_party/NeMo-Speech.cpp/CMakeLists.txt', 'third_party/whisper.cpp/CMakeLists.txt', 'third_party/whisper.cpp/src/**', 'third_party/whisper.cpp/ggml/src/**', 'third_party/whisper.cpp/ggml/include/**') }}
+          restore-keys: |
+            ${{ runner.os }}-native-
+
       # A release is only published when the extension contract still passes.
       - name: Test the VS Code extension adapter
         shell: pwsh
         run: node extensions/klang-vscode/extension.test.js
       - name: Build, test and package
         shell: pwsh
-        run: ./build.ps1 -Configuration Release -UpdateFeed https://github.com/silasnetwin/Klang-WPF/releases/latest/download/klang-update.json
+        run: ./build.ps1 -Configuration Release -SkipClean -UpdateFeed https://github.com/silasnetwin/Klang-WPF/releases/latest/download/klang-update.json
       - name: Optionally sign release files
         if: ${{ env.WINDOWS_SIGNING_PFX_BASE64 != '' && env.WINDOWS_SIGNING_PASSWORD != '' }}
         shell: pwsh
