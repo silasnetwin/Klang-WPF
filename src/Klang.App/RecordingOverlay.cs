@@ -83,6 +83,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private Button hoverBoxThemeDark=null!, hoverBoxThemeLight=null!;
     private Border hoverBoxPauseTrack=null!;
     private System.Windows.Shapes.Ellipse hoverBoxPauseKnob=null!;
+    private Button hoverBoxDecorFx=null!;
     private readonly TranslateTransform pauseKnobSlide=new(0,0);
     private readonly TranslateTransform hoverBoxSlide=new(0,6);
     private DispatcherTimer hoverOpen=null!;
@@ -657,6 +658,15 @@ public sealed class RecordingOverlay : ThemedWindow
         boxStack.Children.Add(BoxRow(BoxLabel("Design",BoxGlyph("M6,3.8 A2.2,2.2 0 1 0 6,8.2 A2.2,2.2 0 1 0 6,3.8 M6,0.8 V2 M6,10 V11.2 M0.8,6 H2 M10,6 H11.2 M2.3,2.3 L3.2,3.2 M8.8,8.8 L9.7,9.7 M9.7,2.3 L8.8,3.2 M3.2,8.8 L2.3,9.7")),themeTrack));
         boxStack.Children.Add(BoxRow(BoxLabel("Bildschirm",BoxGlyph("M1,2 H11 V8 H1 Z M4,11 H8 M6,8 V11")),screenChip,screenButton));
         boxStack.Children.Add(BoxRow(BoxLabel("Klang",BoxGlyph("M3.5,2 V10 M8.5,2 V10",1.8)),pauseTrack));
+        var decorCycle = BoxButton("Deko", CycleSeasonalDecor);
+        decorCycle.Height=26;
+        decorCycle.Padding=new Thickness(12,0,12,0);
+        System.Windows.Automation.AutomationProperties.SetName(decorCycle, "Pillen-Deko wechseln");
+        hoverBoxDecorFx = BoxButton("FX", ToggleSeasonalEffects); var decorFx = hoverBoxDecorFx;
+        decorFx.Height=26;
+        decorFx.Padding=new Thickness(10,0,10,0);
+        System.Windows.Automation.AutomationProperties.SetName(decorFx, "Deko-Effekte umschalten");
+        boxStack.Children.Add(BoxRow(BoxLabel("Deko",BoxGlyph("M6,1 L7.2,4.2 L10.5,4.5 L8,6.8 L8.8,10 L6,8.1 L3.2,10 L4,6.8 L1.5,4.5 L4.8,4.2 Z")), decorFx, decorCycle));
         hoverBox.Child=boxStack;
         root.Children.Add(hoverBox);
         System.Windows.Controls.Panel.SetZIndex(hoverBox,2);
@@ -684,7 +694,7 @@ public sealed class RecordingOverlay : ThemedWindow
     private bool PointerOverPillZone=>pill.IsMouseOver||hoverSupport.IsMouseOver;
     private void EvaluateHover()
     {
-        if(closed||expanded)return;
+        if(closed||expanded||!controller.Settings.ShowHoverQuickSettings)return;
         if(PointerOverPillZone||hoverBox.IsMouseOver)
         {
             hoverClose.Stop();
@@ -734,6 +744,11 @@ public sealed class RecordingOverlay : ThemedWindow
         var dark=controller.Settings.Theme switch{"Dark"=>true,"Light"=>false,_=>PaletteService.IsWindowsDark()};
         PaintSegment(hoverBoxThemeDark,dark);
         PaintSegment(hoverBoxThemeLight,!dark);
+        if(hoverBoxDecorFx is not null)
+        {
+            hoverBoxDecorFx.Background=new SolidColorBrush(controller.Settings.SeasonalEffects?Alpha(Palette.Dark.Accent,0x38):Alpha(Palette.Dark.TextPrimary,0x0D));
+            hoverBoxDecorFx.Foreground=controller.Settings.SeasonalEffects?Brushes.White:new SolidColorBrush(From(Palette.Dark.TextSecondary));
+        }
         hoverBoxPauseTrack.Background=new SolidColorBrush(controller.Paused?Alpha(Palette.Dark.Accent,0xE6):Alpha(Palette.Dark.TextPrimary,0x1F));
         // The knob glides between both ends instead of jumping (38 track, 18 knob, 2 inset).
         var knobTarget=controller.Paused?16d:0d;
@@ -760,6 +775,25 @@ public sealed class RecordingOverlay : ThemedWindow
         controller.Settings.Theme=theme;
         Theme.Apply(theme);
         controller.SaveDesktopPreferences();
+        UpdateHoverBoxState();
+    }
+
+    private void CycleSeasonalDecor()
+    {
+        var order = new[] { "auto", "none", "christmas", "newyear", "valentines", "easter", "birthday" };
+        var current = (controller.Settings.SeasonalPreview ?? "auto").Trim().ToLowerInvariant();
+        var idx = Array.IndexOf(order, current);
+        controller.Settings.SeasonalPreview = order[(idx + 1) % order.Length];
+        controller.SaveDesktopPreferences();
+        RefreshSeasonalDecor();
+        UpdateHoverBoxState();
+    }
+
+    private void ToggleSeasonalEffects()
+    {
+        controller.Settings.SeasonalEffects = !controller.Settings.SeasonalEffects;
+        controller.SaveDesktopPreferences();
+        if (controller.Settings.SeasonalEffects) MaybePlaySeasonalSparkle();
         UpdateHoverBoxState();
     }
     /// <summary>Moves the idle pill to the next monitor and keeps the follow timer from pulling it back.</summary>
@@ -1759,6 +1793,10 @@ public sealed class RecordingOverlay : ThemedWindow
         fx.Click += (_, _) => { controller.Settings.SeasonalEffects = fx.IsChecked; controller.SaveDesktopPreferences(); if (fx.IsChecked) MaybePlaySeasonalSparkle(); };
         decorMenu.Items.Add(fx);
         menu.Items.Add(decorMenu);
+
+        var hoverToggle = new MenuItem { Header = "Hover-Schnellzugriff anzeigen", Foreground = ink, IsCheckable = true, IsChecked = controller.Settings.ShowHoverQuickSettings, StaysOpenOnClick = true };
+        hoverToggle.Click += (_, _) => { controller.Settings.ShowHoverQuickSettings = hoverToggle.IsChecked; if (!hoverToggle.IsChecked) CloseHoverBox(); controller.SaveDesktopPreferences(); };
+        menu.Items.Add(hoverToggle);
         menu.Items.Add(new Separator());
         var settingsItem=new MenuItem{Header="Einstellungen…",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=ink};settingsItem.Click+=(_,_)=>{ dismiss.Stop(); controller.OpenWorkspace("General"); };menu.Items.Add(settingsItem);
         var open=new MenuItem{Header="Klang öffnen",Icon=Ui.Icon(Ui.SettingsSvgIcon,14),Foreground=ink};open.Click+=(_,_)=>controller.OpenWorkspace("Overview");menu.Items.Add(open);
