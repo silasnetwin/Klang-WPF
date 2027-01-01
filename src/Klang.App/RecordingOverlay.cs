@@ -1787,13 +1787,12 @@ public sealed class RecordingOverlay : ThemedWindow
         if (IsVerticalLayout)
         {
             // The pill is turned upright but the accessory stays upright: counter-rotate it
-            // and move it from the local top-right corner to the middle of the top end.
+            // and place it at the top end of the upright capsule.
             decorHost.HorizontalAlignment = HorizontalAlignment.Right;
             decorHost.VerticalAlignment = VerticalAlignment.Center;
-            // Push it past the top end so it sits on the capsule's top corner: the band
-            // overlaps the end (the artwork has transparent padding at its base) and the
-            // cone stands above it, as on the horizontal pill's top-right corner.
-            decorHost.Margin = new Thickness(-insetX, 0, -decorStyle.OffsetX - insetX - decorStyle.Size / 2, 0);
+            // Push past the top end (local right) so the band overlaps the capsule edge.
+            // Larger push = higher up on the visual upright pill.
+            decorHost.Margin = new Thickness(-insetX, 0, -decorStyle.OffsetX - insetX - decorStyle.Size * 3 / 4, 0);
             decorHost.RenderTransformOrigin = new Point(.5, .5);
             decorHost.RenderTransform = new RotateTransform(90);
             return;
