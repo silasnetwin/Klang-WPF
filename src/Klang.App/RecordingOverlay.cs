@@ -1746,6 +1746,7 @@ public sealed class RecordingOverlay : ThemedWindow
         try
         {
             if (!controller.Settings.SeasonalEffects) return;
+            if (!expanded && !controller.Busy) return;
             var now = DateTime.Now;
             var seasonal = SeasonalCalendar.EventFor(now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
             var isNewYear = seasonal == SeasonalEvent.NewYear;
@@ -1792,6 +1793,7 @@ public sealed class RecordingOverlay : ThemedWindow
         try
         {
             if (!controller.Settings.SeasonalEffects) return;
+            if (!expanded && !controller.Busy) return;
             var ev = SeasonalCalendar.EventFor(DateTime.Now, controller.Settings.BirthdayMonth, controller.Settings.BirthdayDay, controller.Settings.SeasonalPreview);
             switch (ev)
             {
